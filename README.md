@@ -1,5 +1,9 @@
 # Embota
 
+<p align="center">
+  <img src="logo.png" alt="Embota Logo" />
+</p>
+
 ## What is Embota?
 
 Embota is a tiny, magical publishing house for children’s stories. Share a kid’s idea (or a parent’s prompt), and Embota turns it into a fully illustrated picture‑book—story, storyboard, style guide, and page art—ready to enjoy together.
