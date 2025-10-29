@@ -1,4 +1,15 @@
-# quieromicuento
+# Embota
+
+## What is Embota?
+
+Embota is a tiny, magical publishing house for children’s stories. Share a kid’s idea (or a parent’s prompt), and Embota turns it into a fully illustrated picture‑book—story, storyboard, style guide, and page art—ready to enjoy together.
+
+- **From spark to story**: A simple prompt becomes a warm, age‑appropriate narrative with heart and a clear moral.
+- **Cinema on the page**: The story is transformed into page layouts with bite‑sized vignette dialogue and vivid scene directions.
+- **A consistent world**: A style guide locks in palette, mood, character designs, and rendering notes for continuity.
+- **Art that smiles back**: High‑quality page illustrations are generated to match the storyboard and style, keeping faces friendly and consistent.
+
+Behind the scenes, Embota coordinates a friendly team of AI “creatives” — a storyteller, an art director, a style director, and an illustrator — who collaborate to bring each tale to life. The result is a cohesive book experience you can read, print, or share.
 
 To install dependencies:
 
