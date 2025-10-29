@@ -59,7 +59,7 @@ function fileExists(filePath: string): boolean {
 const storyCraftModel = openai("gpt-4.1");
 const structureModel = openai("gpt-4o-mini");
 const styleModel = openai("gpt-4.1-mini");
-const imageModel = openai.image("gpt-image-1-mini");
+const imageModel = openai.image("gpt-image-1");
 
 const vignetteSchema = z.object({
   vignetteId: z.string(),
@@ -262,9 +262,9 @@ async function renderPageImages({
       maxRetries: 1,
       providerOptions: {
         openai: {
-          size: "1024x1024",
-          background: "white",
-          quality: "hight",
+          size: "1536x1024",
+          background: "opaque",
+          quality: "high",
         },
       },
     });
@@ -359,6 +359,8 @@ Layout: ${layoutMap[page.layout]}.
 Art style: ${style.artStyle}.
 Mood: ${style.moodDescriptors.join(", ")}.
 Color palette: ${style.palette.join(", ")}.
+
+IMPORTANT: Maintain exact character consistency across all panels.
 Character designs: ${style.characterDesign.protagonists
     .map((c) => `${c.name}: ${c.description}`)
     .join("; ")}${
@@ -376,9 +378,13 @@ Character designs: ${style.characterDesign.protagonists
   }.
 World details: ${style.worldDetails}.
 Rendering notes: ${style.renderingNotes}.
+
+Style: Clean lines, symmetrical faces, professional children's book illustration.
+Avoid: Distorted faces, asymmetrical features, uncanny expressions.
+
 Panels:
 ${vignetteDescriptions}
-Ensure consistent characters and kid-friendly charm.`;
+Ensure consistent characters with clear, friendly facial features and kid-friendly charm.`;
 }
 
 async function createStory({

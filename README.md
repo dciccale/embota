@@ -19,7 +19,7 @@ The script orchestrates several OpenAI model calls with the [Vercel AI SDK](http
 - **Narration agent (`gpt-4.1`)** expands the kid- or parent-written prompt into a full story (≥ 8 scenes) tailored to the selected age (1–6).
 - **Storyboard agent (`gpt-4o-mini`)** restructures the narration into page layouts with detailed vignette text and imagery prompts.
 - **Style director agent (`gpt-4.1-mini`)** defines palette, mood, and character/setting descriptions for consistent illustrations.
-- **Image renderer (`gpt-image-1-mini`)** generates a composite page illustration per storyboard entry using the outline and style guidance.
+- **Image renderer (`gpt-image-1`)** generates a composite page illustration per storyboard entry using the outline and style guidance.
 
 The default entry point (`main`) demonstrates the pipeline with an example dragon story for a 5-year-old. Adjust the input prompt or age values as needed.
 
