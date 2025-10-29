@@ -1,7 +1,7 @@
 # Embota
 
 <p align="center">
-  <img src="logo.png" alt="Embota Logo" />
+  <img src="logo.png" alt="Embota Logo" width="50%" />
 </p>
 
 ## What is Embota?
