@@ -450,13 +450,23 @@ async function createStory({
 }
 
 async function main() {
-  const examplePrompt = `Create a story about a dragon that is very hungry and eats everything and the townspeople but then repents and asks for forgiveness and everyone escapes from his belly.`;
+  // Read prompt from CLI args: `bun run index.ts "your prompt here"`
+  const args = process.argv.slice(2);
+  if (args.length === 0 || !args.join(" ").trim()) {
+    console.error(
+      "Usage: bun run index.ts \"<story prompt>\"\nExample: bun run index.ts \"A curious cat explores a magical garden\""
+    );
+    process.exit(1);
+  }
+
+  // Join remaining arguments to support unquoted multi-word prompts
+  const userPrompt = args.join(" ").trim();
   const age: AgeBracket = 5;
 
   console.log("Generating story package...");
   const startedAt = Date.now();
   try {
-    const storyPackage = await createStory({ userPrompt: examplePrompt, age });
+    const storyPackage = await createStory({ userPrompt, age });
     console.log(JSON.stringify(storyPackage, null, 2));
     console.log(`Story package saved under ${OUTPUT_DIR}/story-package.json`);
   } catch (error) {

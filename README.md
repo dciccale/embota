@@ -48,3 +48,13 @@ The default entry point (`main`) demonstrates the pipeline with an example drago
 Replace `examplePrompt` and `age` in `index.ts`, or wrap `createStory({ userPrompt, age })` inside your own server or CLI interface. The returned payload includes the original narration, structured outline, style sheet, and generated images (URLs + prompts) ready for downstream use.
 
 This project was created using `bun init` in bun v1.3.0. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
+
+## Dandy The Dragon
+
+Prompt used:
+
+> Create a story about a dragon that is very hungry and eats everything and the townspeople but then repents and asks for forgiveness and everyone escapes from his belly.
+
+Output: [dandy-the-dragon.pdf](./dandy-the-dragon.pdf)
+
+![Dandy The Dragon](page-1.png)
