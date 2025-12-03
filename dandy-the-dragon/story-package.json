@@ -1,0 +1,241 @@
+{
+  "userPrompt": "Create a story about a dragon that is very hungry and eats everything and the townspeople but then repents and asks for forgiveness and everyone escapes from his belly.",
+  "narration": "**Title: Dandy the Dragon’s Big, Growly Tummy**\n\n**Scene 1: The Sleepy Sunny Valley**\n\nOnce upon a time, in a cozy valley filled with buttercup flowers and giggling streams, lived a dragon named Dandy. Dandy was big, blue, and a little bit silly. He loved naps in the sun, but most of all, Dandy loved food! \n\n**Scene 2: The Growliest Day**\n\nOne bright morning, Dandy’s tummy rumbled louder than thunder. “Oh, dear! I must be the hungriest dragon in the world!” he groaned. He tried nibbling daisies, he sampled sweet apples, but nothing filled his gurgly belly.\n\n**Scene 3: The Unexpected Snack**\n\nAs Dandy wandered toward town, his nose twitched at the most delicious smell: warm pies cooling on window sills, fresh bread, and…giggles? Dandy licked his lips. “Maybe, just maybe, I’ll find a snack here,” he thought, forgetting all about manners.\n\n**Scene 4: Gobble, Gobble!**\n\nSuddenly—gulp!—Dandy gobbled up a pie, then a loaf, then, with a giant yawn, he accidentally slurped up the baker, the mayor, and even the giggling children! Inside Dandy’s tummy, it was squishy and warm. The townsfolk bounced around, surprised but unharmed.\n\n**Scene 5: A Tummy Full of Trouble**\n\nDandy’s belly was so full, he could hardly move. From inside, he heard tiny voices:  \n“Excuse me, Mr. Dragon, it’s a bit crowded in here!”  \nDandy’s heart dropped. “Oh, scales and tails! What have I done?” he whimpered, feeling sorry and scared.\n\n**Scene 6: The Gentle Dragon’s Tears**\n\nDandy sat under a willow tree and cried big, dragon-sized tears. “I’m sorry! I was so hungry, I forgot to be careful and kind. Please forgive me!”  \nThe townsfolk inside his tummy heard his sniffles. The littlest girl, Molly, called out, “It’s okay, Dandy! We know you didn’t mean it. Maybe we can help you feel better!”\n\n**Scene 7: The Great Escape**\n\nDandy took a deep breath and tried to burp ever-so-gently.  \n*BUUUUUUURRRRRRP!*  \nOut popped the baker, the mayor, the children, and even the giggles! Everyone tumbled out, covered in pie crumbs but safe and sound.\n\n**Scene 8: Sharing and Caring**\n\nFrom that day on, Dandy learned to ask before snacking and always shared meals with his friends. The townsfolk forgave him, and together they held the grandest picnic the valley had ever seen—with plenty of food for everyone, even a hungry dragon.\n\n**Moral:**  \nIf you make a mistake, say you’re sorry, make it right, and remember: sharing is much sweeter than gobbling all by yourself!",
+  "outline": {
+    "title": "Dandy the Dragon’s Big, Growly Tummy",
+    "ageGroup": 5,
+    "synopsis": "Dandy the dragon learns a lesson about sharing and kindness when his big, growly tummy leads him to gobble up the townsfolk. He discovers the joy of sharing after making amends.",
+    "pages": [
+      {
+        "pageNumber": 1,
+        "layout": "single",
+        "vignettes": [
+          {
+            "vignetteId": "1a",
+            "bubbleText": "Dandy the Dragon loves sunny naps!",
+            "narrationGoal": "Introduce Dandy in the cozy valley.",
+            "imageryPrompt": "A big, blue dragon lounging in a colorful valley filled with buttercup flowers and a sparkling stream under a bright sun."
+          }
+        ]
+      },
+      {
+        "pageNumber": 2,
+        "layout": "split-horizontal",
+        "vignettes": [
+          {
+            "vignetteId": "2a",
+            "bubbleText": "Rumble! Dandy’s tummy is growling!",
+            "narrationGoal": "Set up Dandy's hunger problem.",
+            "imageryPrompt": "Dandy looking surprised as his big tummy rumbles dramatically, with cartoonish sound effects around him."
+          },
+          {
+            "vignetteId": "2b",
+            "bubbleText": "Nothing satisfies Dandy’s growly belly!",
+            "narrationGoal": "Illustrate Dandy trying different foods.",
+            "imageryPrompt": "Dandy nibbling on daisies and looking frustrated with uneaten apples around him."
+          }
+        ]
+      },
+      {
+        "pageNumber": 3,
+        "layout": "single",
+        "vignettes": [
+          {
+            "vignetteId": "3a",
+            "bubbleText": "What’s that delicious smell?",
+            "narrationGoal": "Show Dandy being tempted by the smell.",
+            "imageryPrompt": "Dandy sniffing the air while looking toward colorful houses, with scent wisps leading toward delicious pies."
+          }
+        ]
+      },
+      {
+        "pageNumber": 4,
+        "layout": "three-panel",
+        "vignettes": [
+          {
+            "vignetteId": "4a",
+            "bubbleText": "Gobble, gobble!",
+            "narrationGoal": "Dandy's impulsive eating moment.",
+            "imageryPrompt": "Dandy with a surprised face as he lunges toward a pie on a windowsill."
+          },
+          {
+            "vignetteId": "4b",
+            "bubbleText": "Oops! Dandy swallows the baker and townsfolk!",
+            "narrationGoal": "Highlight the chaos inside Dandy’s tummy.",
+            "imageryPrompt": "Inside Dandy's belly, a chaotic scene with surprised townsfolk bouncing around, looking confused but unharmed."
+          }
+        ]
+      },
+      {
+        "pageNumber": 5,
+        "layout": "single",
+        "vignettes": [
+          {
+            "vignetteId": "5a",
+            "bubbleText": "Oh no! What did I do?",
+            "narrationGoal": "Dandy realizes his mistake.",
+            "imageryPrompt": "A sad Dandy sitting under a willow tree with big tears rolling down his cheeks, a worried expression on his face."
+          }
+        ]
+      },
+      {
+        "pageNumber": 6,
+        "layout": "split-vertical",
+        "vignettes": [
+          {
+            "vignetteId": "6a",
+            "bubbleText": "I’m sorry! Please forgive me!",
+            "narrationGoal": "Dandy apologizes.",
+            "imageryPrompt": "Dandy with a sorrowful expression, looking up as he speaks to the townsfolk inside him."
+          },
+          {
+            "vignetteId": "6b",
+            "bubbleText": "We can help you feel better, Dandy!",
+            "narrationGoal": "Molly offers forgiveness.",
+            "imageryPrompt": "A small girl inside Dandy’s belly, smiling and calling out, showing kindness."
+          }
+        ]
+      },
+      {
+        "pageNumber": 7,
+        "layout": "grid-four",
+        "vignettes": [
+          {
+            "vignetteId": "7a",
+            "bubbleText": "Dandy takes a deep breath...",
+            "narrationGoal": "Prepare for the burp escape.",
+            "imageryPrompt": "Dandy showing effort, blowing up his cheeks and looking determined."
+          },
+          {
+            "vignetteId": "7b",
+            "bubbleText": "BUUUUUUURRRRRRP!",
+            "narrationGoal": "Dandy's mighty burp releases the townsfolk.",
+            "imageryPrompt": "A comic explosion of townsfolk emerging from Dandy in a flurry of colorful crumbs."
+          },
+          {
+            "vignetteId": "7c",
+            "bubbleText": "Everyone’s back safe and sound!",
+            "narrationGoal": "Celebrate the townsfolk’s return.",
+            "imageryPrompt": "Townsfolk cheering and laughing, dusty but happy, as they tumble onto the grass."
+          },
+          {
+            "vignetteId": "7d",
+            "bubbleText": "Dandy feels relieved!",
+            "narrationGoal": "Dandy's feeling of relief.",
+            "imageryPrompt": "Dandy smiling widely, looking down at the happy townsfolk gathered around him."
+          }
+        ]
+      },
+      {
+        "pageNumber": 8,
+        "layout": "single",
+        "vignettes": [
+          {
+            "vignetteId": "8a",
+            "bubbleText": "Let’s have a picnic together!",
+            "narrationGoal": "Conclusion and celebration.",
+            "imageryPrompt": "Dandy and townsfolk enjoying a grand picnic with a spread of colorful food, laughter, and smiles all around."
+          }
+        ]
+      }
+    ],
+    "moral": "If you make a mistake, say you’re sorry, make it right, and remember: sharing is much sweeter than gobbling all by yourself!"
+  },
+  "style": {
+    "palette": [
+      "#6CBDFF",
+      "#FFD966",
+      "#FF9A8B",
+      "#A9D18E",
+      "#FFFFFF",
+      "#FF6F91"
+    ],
+    "artStyle": "Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon",
+    "moodDescriptors": [
+      "playful",
+      "cozy",
+      "cheerful",
+      "warm",
+      "lighthearted"
+    ],
+    "characterDesign": {
+      "protagonists": [
+        {
+          "name": "Dandy the Dragon",
+          "description": "A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality."
+        },
+        {
+          "name": "Molly",
+          "description": "A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance."
+        }
+      ],
+      "supporting": [
+        {
+          "name": "Baker",
+          "description": "A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy."
+        },
+        {
+          "name": "Mayor",
+          "description": "A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly."
+        },
+        {
+          "name": "Children",
+          "description": "Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy."
+        }
+      ],
+      "antagonists": []
+    },
+    "worldDetails": "A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds.",
+    "renderingNotes": "Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually."
+  },
+  "images": [
+    {
+      "pageNumber": 1,
+      "layout": "single",
+      "imageUrl": "output/assets/page-1.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: One full-bleed illustration filling the page.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 1a: A big, blue dragon lounging in a colorful valley filled with buttercup flowers and a sparkling stream under a bright sun. (dialogue bubble: \"Dandy the Dragon loves sunny naps!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 2,
+      "layout": "split-horizontal",
+      "imageUrl": "output/assets/page-2.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: Two stacked panels, top and bottom.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 2a: Dandy looking surprised as his big tummy rumbles dramatically, with cartoonish sound effects around him. (dialogue bubble: \"Rumble! Dandy’s tummy is growling!\")\nPanel 2b: Dandy nibbling on daisies and looking frustrated with uneaten apples around him. (dialogue bubble: \"Nothing satisfies Dandy’s growly belly!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 3,
+      "layout": "single",
+      "imageUrl": "output/assets/page-3.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: One full-bleed illustration filling the page.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 3a: Dandy sniffing the air while looking toward colorful houses, with scent wisps leading toward delicious pies. (dialogue bubble: \"What’s that delicious smell?\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 4,
+      "layout": "three-panel",
+      "imageUrl": "output/assets/page-4.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: One large panel on top, two smaller panels beneath.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 4a: Dandy with a surprised face as he lunges toward a pie on a windowsill. (dialogue bubble: \"Gobble, gobble!\")\nPanel 4b: Inside Dandy's belly, a chaotic scene with surprised townsfolk bouncing around, looking confused but unharmed. (dialogue bubble: \"Oops! Dandy swallows the baker and townsfolk!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 5,
+      "layout": "single",
+      "imageUrl": "output/assets/page-5.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: One full-bleed illustration filling the page.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 5a: A sad Dandy sitting under a willow tree with big tears rolling down his cheeks, a worried expression on his face. (dialogue bubble: \"Oh no! What did I do?\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 6,
+      "layout": "split-vertical",
+      "imageUrl": "output/assets/page-6.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: Two side-by-side panels.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 6a: Dandy with a sorrowful expression, looking up as he speaks to the townsfolk inside him. (dialogue bubble: \"I’m sorry! Please forgive me!\")\nPanel 6b: A small girl inside Dandy’s belly, smiling and calling out, showing kindness. (dialogue bubble: \"We can help you feel better, Dandy!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 7,
+      "layout": "grid-four",
+      "imageUrl": "output/assets/page-7.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: Four equal panels arranged in a 2x2 grid.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 7a: Dandy showing effort, blowing up his cheeks and looking determined. (dialogue bubble: \"Dandy takes a deep breath...\")\nPanel 7b: A comic explosion of townsfolk emerging from Dandy in a flurry of colorful crumbs. (dialogue bubble: \"BUUUUUUURRRRRRP!\")\nPanel 7c: Townsfolk cheering and laughing, dusty but happy, as they tumble onto the grass. (dialogue bubble: \"Everyone’s back safe and sound!\")\nPanel 7d: Dandy smiling widely, looking down at the happy townsfolk gathered around him. (dialogue bubble: \"Dandy feels relieved!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    },
+    {
+      "pageNumber": 8,
+      "layout": "single",
+      "imageUrl": "output/assets/page-8.png",
+      "promptUsed": "Picture book page illustration for kids aged 5.\nLayout: One full-bleed illustration filling the page.\nArt style: Whimsical, rounded shapes with soft textures and gentle outlines resembling watercolor and crayon.\nMood: playful, cozy, cheerful, warm, lighthearted.\nColor palette: #6CBDFF, #FFD966, #FF9A8B, #A9D18E, #FFFFFF, #FF6F91.\n\nIMPORTANT: Maintain exact character consistency across all panels.\nCharacter designs: Dandy the Dragon: A big, friendly dragon with soft blue scales and a round, chubby tummy; big expressive eyes and a goofy smile; short, rounded horns and a fluffy tail tip; his silhouette is large and cuddly rather than fierce; usually shown with sleepy, happy, or apologetic expressions; wears a red neckerchief with white polka dots for a touch of personality.; Molly: A small, brave little girl with curly brown hair tied in pigtails; always smiling and full of empathy; wears a bright yellow dress with flower patterns and simple brown sandals; silhouette is small and energetic with a curious stance.; Supporting characters: Baker: A plump, jolly man with a white apron dusted in flour; round glasses and a big mustache; his colors are warm browns and creams; friendly demeanor with surprised expressions when inside Dandy's tummy.; Mayor: A kindly older woman with gray hair in a bun; wears a lavender dress and a simple necklace; calm eyes and gentle smile even when caught in Dandy’s belly.; Children: Group of diverse children with varying hair colors and styles; colorful, simple clothes; joyful and lively expressions; silhouettes are small and varied to show diversity and energy..\nWorld details: A cozy, bright valley filled with yellow buttercup flowers, gently flowing streams, and a quaint town with cottage-like homes featuring window sills holding warm pies and bread; the willow tree is large with softly drooping branches near the town center; natural elements have soft edges and a friendly feel; recurring motifs include food items like pies and apples, as well as gentle curves and bubbles to represent giggles and Dandy’s growly tummy sounds..\nRendering notes: Use consistent soft, watercolor textures with visible brush strokes and crayon-style outlines; characters maintain rounded, exaggerated features to convey friendliness and innocence; shadows are minimal and soft; use warm light sources to enhance coziness; ensure Dandy’s size and expressions change appropriately to show mood shifts; incorporate small, playful details like floating giggle bubbles and crumbs to tie scenes together visually..\n\nStyle: Clean lines, symmetrical faces, professional children's book illustration.\nAvoid: Distorted faces, asymmetrical features, uncanny expressions.\n\nPanels:\nPanel 8a: Dandy and townsfolk enjoying a grand picnic with a spread of colorful food, laughter, and smiles all around. (dialogue bubble: \"Let’s have a picnic together!\")\nEnsure consistent characters with clear, friendly facial features and kid-friendly charm."
+    }
+  ]
+}

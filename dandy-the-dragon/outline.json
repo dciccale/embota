@@ -1,0 +1,140 @@
+{
+  "title": "Dandy the Dragon’s Big, Growly Tummy",
+  "ageGroup": 5,
+  "synopsis": "Dandy the dragon learns a lesson about sharing and kindness when his big, growly tummy leads him to gobble up the townsfolk. He discovers the joy of sharing after making amends.",
+  "pages": [
+    {
+      "pageNumber": 1,
+      "layout": "single",
+      "vignettes": [
+        {
+          "vignetteId": "1a",
+          "bubbleText": "Dandy the Dragon loves sunny naps!",
+          "narrationGoal": "Introduce Dandy in the cozy valley.",
+          "imageryPrompt": "A big, blue dragon lounging in a colorful valley filled with buttercup flowers and a sparkling stream under a bright sun."
+        }
+      ]
+    },
+    {
+      "pageNumber": 2,
+      "layout": "split-horizontal",
+      "vignettes": [
+        {
+          "vignetteId": "2a",
+          "bubbleText": "Rumble! Dandy’s tummy is growling!",
+          "narrationGoal": "Set up Dandy's hunger problem.",
+          "imageryPrompt": "Dandy looking surprised as his big tummy rumbles dramatically, with cartoonish sound effects around him."
+        },
+        {
+          "vignetteId": "2b",
+          "bubbleText": "Nothing satisfies Dandy’s growly belly!",
+          "narrationGoal": "Illustrate Dandy trying different foods.",
+          "imageryPrompt": "Dandy nibbling on daisies and looking frustrated with uneaten apples around him."
+        }
+      ]
+    },
+    {
+      "pageNumber": 3,
+      "layout": "single",
+      "vignettes": [
+        {
+          "vignetteId": "3a",
+          "bubbleText": "What’s that delicious smell?",
+          "narrationGoal": "Show Dandy being tempted by the smell.",
+          "imageryPrompt": "Dandy sniffing the air while looking toward colorful houses, with scent wisps leading toward delicious pies."
+        }
+      ]
+    },
+    {
+      "pageNumber": 4,
+      "layout": "three-panel",
+      "vignettes": [
+        {
+          "vignetteId": "4a",
+          "bubbleText": "Gobble, gobble!",
+          "narrationGoal": "Dandy's impulsive eating moment.",
+          "imageryPrompt": "Dandy with a surprised face as he lunges toward a pie on a windowsill."
+        },
+        {
+          "vignetteId": "4b",
+          "bubbleText": "Oops! Dandy swallows the baker and townsfolk!",
+          "narrationGoal": "Highlight the chaos inside Dandy’s tummy.",
+          "imageryPrompt": "Inside Dandy's belly, a chaotic scene with surprised townsfolk bouncing around, looking confused but unharmed."
+        }
+      ]
+    },
+    {
+      "pageNumber": 5,
+      "layout": "single",
+      "vignettes": [
+        {
+          "vignetteId": "5a",
+          "bubbleText": "Oh no! What did I do?",
+          "narrationGoal": "Dandy realizes his mistake.",
+          "imageryPrompt": "A sad Dandy sitting under a willow tree with big tears rolling down his cheeks, a worried expression on his face."
+        }
+      ]
+    },
+    {
+      "pageNumber": 6,
+      "layout": "split-vertical",
+      "vignettes": [
+        {
+          "vignetteId": "6a",
+          "bubbleText": "I’m sorry! Please forgive me!",
+          "narrationGoal": "Dandy apologizes.",
+          "imageryPrompt": "Dandy with a sorrowful expression, looking up as he speaks to the townsfolk inside him."
+        },
+        {
+          "vignetteId": "6b",
+          "bubbleText": "We can help you feel better, Dandy!",
+          "narrationGoal": "Molly offers forgiveness.",
+          "imageryPrompt": "A small girl inside Dandy’s belly, smiling and calling out, showing kindness."
+        }
+      ]
+    },
+    {
+      "pageNumber": 7,
+      "layout": "grid-four",
+      "vignettes": [
+        {
+          "vignetteId": "7a",
+          "bubbleText": "Dandy takes a deep breath...",
+          "narrationGoal": "Prepare for the burp escape.",
+          "imageryPrompt": "Dandy showing effort, blowing up his cheeks and looking determined."
+        },
+        {
+          "vignetteId": "7b",
+          "bubbleText": "BUUUUUUURRRRRRP!",
+          "narrationGoal": "Dandy's mighty burp releases the townsfolk.",
+          "imageryPrompt": "A comic explosion of townsfolk emerging from Dandy in a flurry of colorful crumbs."
+        },
+        {
+          "vignetteId": "7c",
+          "bubbleText": "Everyone’s back safe and sound!",
+          "narrationGoal": "Celebrate the townsfolk’s return.",
+          "imageryPrompt": "Townsfolk cheering and laughing, dusty but happy, as they tumble onto the grass."
+        },
+        {
+          "vignetteId": "7d",
+          "bubbleText": "Dandy feels relieved!",
+          "narrationGoal": "Dandy's feeling of relief.",
+          "imageryPrompt": "Dandy smiling widely, looking down at the happy townsfolk gathered around him."
+        }
+      ]
+    },
+    {
+      "pageNumber": 8,
+      "layout": "single",
+      "vignettes": [
+        {
+          "vignetteId": "8a",
+          "bubbleText": "Let’s have a picnic together!",
+          "narrationGoal": "Conclusion and celebration.",
+          "imageryPrompt": "Dandy and townsfolk enjoying a grand picnic with a spread of colorful food, laughter, and smiles all around."
+        }
+      ]
+    }
+  ],
+  "moral": "If you make a mistake, say you’re sorry, make it right, and remember: sharing is much sweeter than gobbling all by yourself!"
+}

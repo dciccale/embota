@@ -57,7 +57,7 @@ function fileExists(filePath: string): boolean {
 }
 
 const storyCraftModel = openai("gpt-4.1");
-const structureModel = openai("gpt-4o-mini");
+const structureModel = openai("gpt-4.1"); // Complex nested schema needs a more capable model
 const styleModel = openai("gpt-4.1-mini");
 const imageModel = openai.image("gpt-image-1");
 
@@ -152,7 +152,7 @@ async function structureStoryPages({
   console.log("[2/4] Structuring pages with Clara...");
   const structuredResult = await generateObject({
     model: structureModel,
-    schema: storyOutlineModelSchema,
+    schema: storyOutlineSchema,
     system: `You are Clara, an expert children's book art director.
 You transform full narrative stories into visual-first picture book storyboards.
 - Consider child engagement for age ${age}.
@@ -161,6 +161,14 @@ You transform full narrative stories into visual-first picture book storyboards.
 - Preserve narrative continuity and flow from the provided story.
 - Ensure the story covers at least 8 pages with clear beginning, middle, climax, and resolution.
 - Conclude with a moral statement for caregivers.
+
+IMPORTANT - COVER PAGE REQUIREMENT:
+- Page 1 MUST be the COVER PAGE with layout "single".
+- The cover page vignette should have:
+  - bubbleText: The story title (exactly as provided in the title field)
+  - imageryPrompt: A compelling, eye-catching cover illustration that captures the essence of the entire story, featuring the main character(s) in a dynamic or inviting pose with key visual elements that hint at the adventure. This should be a "book cover" style illustration.
+  - narrationGoal: "Introduce the story with an inviting cover that draws children in"
+- Pages 2-8+ contain the actual story content.
 
 CRITICAL: Return ONLY the structured JSON object. Do NOT add any explanatory text, commentary, or additional suggestions before or after the JSON. The response must be ONLY valid JSON that matches the schema.`,
     prompt: `Story for adaptation:
@@ -171,7 +179,7 @@ ${story}
 Return ONLY the structured JSON object with no additional commentary.`,
   });
 
-  const hydratedOutline = storyOutlineSchema.parse(structuredResult.object);
+  const hydratedOutline = structuredResult.object;
 
   console.log(
     "[2/4] Page structure ready. Page count:",
@@ -339,6 +347,8 @@ function buildImagePrompt({
   outline: StoryOutline;
   style: StyleSheet;
 }): string {
+  const isCoverPage = page.pageNumber === 1;
+
   const layoutMap: Record<StoryOutline["pages"][number]["layout"], string> = {
     single: "One full-bleed illustration filling the page",
     "split-horizontal": "Two stacked panels, top and bottom",
@@ -354,6 +364,39 @@ function buildImagePrompt({
     )
     .join("\n");
 
+  // Special prompt for cover page
+  if (isCoverPage) {
+    return `Children's picture book COVER illustration for ages ${
+      outline.ageGroup
+    }.
+This is the FRONT COVER of the book titled "${outline.title}".
+
+Art style: ${style.artStyle}.
+Mood: ${style.moodDescriptors.join(", ")}.
+Color palette: ${style.palette.join(", ")}.
+
+COVER REQUIREMENTS:
+- Create a captivating, eye-catching book cover illustration
+- Feature the main character(s) prominently in an inviting, dynamic pose
+- Include visual elements that hint at the story's adventure and theme
+- Leave space at the top for the title text (do NOT render text in the image)
+- The composition should draw children in and make them want to read the story
+
+Character designs: ${style.characterDesign.protagonists
+      .map((c) => `${c.name}: ${c.description}`)
+      .join("; ")}.
+World details: ${style.worldDetails}.
+Rendering notes: ${style.renderingNotes}.
+
+Scene description from storyboard:
+${vignetteDescriptions}
+
+Style: Clean lines, symmetrical faces, professional children's book cover illustration.
+Avoid: Any text or letters in the image, distorted faces, asymmetrical features, uncanny expressions.
+Create a beautiful, inviting cover that captures the magic of this children's story.`;
+  }
+
+  // Regular page prompt
   return `Picture book page illustration for kids aged ${outline.ageGroup}.
 Layout: ${layoutMap[page.layout]}.
 Art style: ${style.artStyle}.
@@ -410,25 +453,22 @@ async function createStory({
     throw new Error("Narration agent returned empty text; please retry.");
   }
 
-  // Step 2: Check for existing outline and style or generate new ones
+  // Step 2: Check for existing outline or generate new one
   let outline = await loadJson<StoryOutline>("outline.json");
-  let style = await loadJson<StyleSheet>("style.json");
-
-  if (outline && style) {
-    console.log("[2/4] & [3/4] Outline and style found, loading from disk...");
+  if (outline) {
+    console.log("[2/4] Outline found, loading from disk...");
   } else {
-    const [generatedOutline, generatedStyle] = await Promise.all([
-      outline || structureStoryPages({ story: narration, age }),
-      style || craftStyleSheet({ story: narration, age }),
-    ]);
+    outline = await structureStoryPages({ story: narration, age });
+    await persistJson("outline.json", outline);
+  }
 
-    outline = generatedOutline;
-    style = generatedStyle;
-
-    await Promise.all([
-      persistJson("outline.json", outline),
-      persistJson("style.json", style),
-    ]);
+  // Step 3: Check for existing style or generate new one
+  let style = await loadJson<StyleSheet>("style.json");
+  if (style) {
+    console.log("[3/4] Style guide found, loading from disk...");
+  } else {
+    style = await craftStyleSheet({ story: narration, age });
+    await persistJson("style.json", style);
   }
 
   // Step 3: Generate images (with per-image checks inside)
@@ -451,16 +491,21 @@ async function createStory({
 
 async function main() {
   // Read prompt from CLI args: `bun run index.ts "your prompt here"`
-  const args = process.argv.slice(2);
-  if (args.length === 0 || !args.join(" ").trim()) {
-    console.error(
-      "Usage: bun run index.ts \"<story prompt>\"\nExample: bun run index.ts \"A curious cat explores a magical garden\""
-    );
-    process.exit(1);
-  }
+  // const args = process.argv.slice(2);
+  // if (args.length === 0 || !args.join(" ").trim()) {
+  //   console.error(
+  //     "Usage: bun run index.ts \"<story prompt>\"\nExample: bun run index.ts \"A curious cat explores a magical garden\""
+  //   );
+  //   process.exit(1);
+  // }
+  //
+  // // Join remaining arguments to support unquoted multi-word prompts
+  // const userPrompt = args.join(" ").trim();
 
-  // Join remaining arguments to support unquoted multi-word prompts
-  const userPrompt = args.join(" ").trim();
+  const userPrompt = await Bun.file(
+    "./roque-y-el-taller-de-las-llaves-aventureras.txt"
+  ).text();
+
   const age: AgeBracket = 5;
 
   console.log("Generating story package...");
