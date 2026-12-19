@@ -1,37 +1,108 @@
-import { SidebarInset, SidebarProvider } from "@embota/ui/components/sidebar";
-import { AppSidebar } from "@/components/app-sidebar";
-import { ChartAreaInteractive } from "@/components/chart-area-interactive";
-import { DataTable } from "@/components/data-table";
-import { SectionCards } from "@/components/section-cards";
-import { SiteHeader } from "@/components/site-header";
+"use client";
+import { api } from "@embota/backend/api";
+import { useMutation, usePaginatedQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Art,
+  label,
+  money,
+  Studio,
+  useAssets,
+  useTask,
+} from "@/components/studio";
 
-import data from "./data.json";
-
-export default function Page() {
+function Card({
+  book,
+}: {
+  book: FunctionReturnType<typeof api.books.list>["page"][number];
+}) {
+  const urls = useAssets(book._id, [book.coverKey]);
+  const remove = useMutation(api.assets.remove);
+  const { notice, busy, run } = useTask();
   return (
-    <SidebarProvider
-      style={
-        {
-          "--sidebar-width": "calc(var(--spacing) * 72)",
-          "--header-height": "calc(var(--spacing) * 12)",
-        } as React.CSSProperties
-      }
-    >
-      <AppSidebar variant="inset" />
-      <SidebarInset>
-        <SiteHeader />
-        <div className="flex flex-1 flex-col">
-          <div className="@container/main flex flex-1 flex-col gap-2">
-            <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-              <SectionCards />
-              <div className="px-4 lg:px-6">
-                <ChartAreaInteractive />
-              </div>
-              <DataTable data={data} />
-            </div>
-          </div>
+    <article className="card">
+      <Link href={"/books/" + book._id}>
+        <Art url={book.coverKey && urls[book.coverKey]} alt={book.title} />
+        <h3>{book.title}</h3>
+        <p>
+          {book.targetPageCount} pages · {book.language.toUpperCase()} · Est.{" "}
+          {money(book.totalCostMicros)}
+        </p>
+      </Link>
+      <div className="row">
+        <span className="badge">{label(book.status)}</span>
+        <button
+          type="button"
+          aria-label={"Delete " + book.title}
+          disabled={busy || book.status === "deleting"}
+          onClick={() => {
+            if (
+              confirm("Delete this book, including every page version and PDF?")
+            )
+              run(() => remove({ bookId: book._id }));
+          }}
+        >
+          <Trash2 size={16} />
+        </button>
+      </div>
+      {notice}
+    </article>
+  );
+}
+function Library() {
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.books.list,
+    {},
+    { initialNumItems: 12 },
+  );
+  const router = useRouter();
+  return (
+    <>
+      <div className="row heading">
+        <div>
+          <span className="kicker">Your library</span>
+          <h1>My books</h1>
         </div>
-      </SidebarInset>
-    </SidebarProvider>
+        <button
+          className="primary"
+          type="button"
+          onClick={() => router.push("/books/new")}
+        >
+          <Plus size={18} /> New book
+        </button>
+      </div>
+      {status === "LoadingFirstPage" ? (
+        <p>Loading books…</p>
+      ) : !results.length ? (
+        <div className="empty">
+          <h2>What happens next?</h2>
+          <p>Start your first book with a story idea or your own words.</p>
+          <Link className="button primary" href="/books/new">
+            Create my first book
+          </Link>
+        </div>
+      ) : (
+        <div className="grid">
+          {results.map((book) => (
+            <Card key={book._id} book={book} />
+          ))}
+        </div>
+      )}
+      {status === "CanLoadMore" && (
+        <button type="button" onClick={() => loadMore(12)}>
+          More books
+        </button>
+      )}
+    </>
+  );
+}
+export default function Home() {
+  return (
+    <Studio>
+      <Library />
+    </Studio>
   );
 }

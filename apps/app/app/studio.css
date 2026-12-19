@@ -1,0 +1,268 @@
+main {
+  padding-bottom: 60px;
+}
+.heading {
+  margin: 50px 0 34px;
+  overflow-wrap: anywhere;
+}
+.heading h1,
+.heading h2 {
+  margin-top: 12px;
+}
+.grid,
+.fields,
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+}
+.fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.narrow {
+  max-width: 780px;
+  margin: auto;
+}
+.stack,
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.card,
+.empty,
+.bar,
+fieldset,
+dialog {
+  background: white;
+  border: 1px solid var(--rule);
+  padding: 26px;
+  border-radius: 22px;
+  overflow-wrap: anywhere;
+}
+.empty {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 80px 20px;
+  background: #f1eddb;
+}
+.grid .card {
+  padding: 16px;
+}
+.grid img,
+.placeholder {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: #f6efd9;
+  border-radius: 12px;
+}
+.placeholder {
+  padding: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: #8c5431;
+  font:
+    24px / 1.25 Georgia,
+    serif;
+  overflow: hidden;
+}
+.grid h3,
+.columns h3 {
+  margin-top: 22px;
+}
+.badge {
+  font-size: 12px;
+  padding: 5px 12px;
+  background: #e6efe6;
+  border-radius: 22px;
+  text-transform: capitalize;
+}
+label,
+legend,
+summary {
+  font-size: 14px;
+  font-weight: 650;
+  gap: 6px;
+  cursor: pointer;
+}
+label:has([type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+input,
+select,
+textarea {
+  font: 400 16px / 1.45 system-ui;
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  background: #fffefa;
+  padding: 11px;
+  width: 100%;
+  border-radius: 11px;
+}
+input[type="checkbox"] {
+  accent-color: var(--green);
+  height: 18px;
+  width: 18px;
+}
+input[type="file"] {
+  font-size: 13px;
+}
+textarea {
+  resize: vertical;
+}
+fieldset {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  margin: 0;
+  min-width: 0;
+}
+.error {
+  color: #98290c;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prose {
+  white-space: pre-wrap;
+}
+.handle {
+  touch-action: none;
+  cursor: grab;
+}
+.bar {
+  position: sticky;
+  bottom: 12px;
+  box-shadow: 0 6px 26px #47310d14;
+  padding: 16px;
+  z-index: 2;
+}
+.leaves {
+  gap: 4px;
+}
+.leaf,
+.leaf:disabled {
+  opacity: 1;
+  background: white;
+  border-radius: 7px;
+  box-shadow: 0 10px 24px #47310d21;
+  padding: 8px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  justify-content: stretch;
+  max-width: 50%;
+}
+.cover {
+  max-width: min(660px, 100%);
+}
+.thumbs {
+  justify-content: center;
+  margin: 26px auto;
+  gap: 6px;
+}
+.thumbs button {
+  font-size: 12px;
+  padding: 7px 12px;
+}
+.art {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  width: 100%;
+}
+.panel {
+  display: flex;
+  position: absolute;
+  align-items: flex-start;
+  padding: 4% 2%;
+  overflow: hidden;
+  container-type: size;
+}
+.speech,
+.caption {
+  position: relative;
+  max-width: 92%;
+  background: #fffdf5;
+  border: 1.6px solid #252338;
+  color: #252338;
+  border-radius: 1em;
+  padding: 0.35em 0.62em;
+  text-align: center;
+  font-size: min(6cqw, 5cqh);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.speech:after {
+  content: "";
+  position: absolute;
+  background: inherit;
+  width: 0.6em;
+  height: 0.6em;
+  left: 48%;
+  bottom: -0.42em;
+  transform: rotate(45deg);
+  border-right: inherit;
+  border-bottom: inherit;
+}
+dialog {
+  margin: 0 0 0 auto;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(580px, 100vw);
+  max-width: 100%;
+  border-radius: 20px 0 0 20px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: #102d2b88;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+@media (max-width: 680px) {
+  .heading {
+    margin: 28px 0;
+  }
+  .card,
+  dialog {
+    padding: 16px;
+  }
+  .leaves {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .leaf {
+    max-width: 100%;
+    width: 100%;
+  }
+  .fields {
+    grid-template-columns: 1fr;
+  }
+  .bar {
+    bottom: 4px;
+  }
+  .stack {
+    gap: 12px;
+  }
+  .row {
+    gap: 9px;
+  }
+}
+.account {
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  padding: 8vh 0;
+}
