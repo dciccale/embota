@@ -1,72 +1,78 @@
 # Embota
 
-<p align="center">
-  <img src="logo.png" alt="Embota" width="50%" />
-</p>
+Embota makes illustrated picture books for readers aged one to eight. Start with an idea or paste a story. Review the characters and storyboard, render a draft, then edit individual illustrations and export a PDF.
 
-Embota turns a prompt into an illustrated children's book. The Bun CLI writes a story, a storyboard, a style guide and illustrated pages. It can also create a separate cover and a printable PDF. The Next.js apps are prototypes. They do not run the generator yet.
-
-[Read Dandy the Dragon](examples/dandy-the-dragon/assets/dandy-the-dragon.pdf) · [See the prompt](prompts/dandy-the-dragon.txt) · [Explore the example files](examples/dandy-the-dragon/)
+[Read Dandy the Dragon](examples/dandy-the-dragon/assets/dandy-the-dragon.pdf) · [See the prompt](prompts/dandy-the-dragon.txt)
 
 ![First page of Dandy the Dragon](examples/dandy-the-dragon/assets/page-1.png)
 
-## Install
+## Run the studio
 
-Use Bun 1.4.0 and Node.js 20.9 or later. Run all commands from the repository root.
+Use Bun 1.4 and Node.js 22 or later. Run these commands from the repository root.
 
 ```sh
 bun install --frozen-lockfile
-```
-
-## Generate a book
-
-Set `OPENAI_API_KEY` in the root `.env.local` or your shell. Story and cover generation use paid APIs. Install ImageMagick for PDF export. On macOS, use `brew install imagemagick`.
-
-Use a separate folder under `output/` for each book. Git ignores this directory.
-
-```sh
-export EMBOTA_OUTPUT_DIR=output/garden
-bun run story "A curious cat explores a magical garden"
-bun run pdf
-```
-
-Run the same story command again to resume. The CLI reuses saved narration, the outline, the style guide and existing page images. It stops if the saved prompt differs. Running `bun run story` without arguments uses the [Roque prompt](prompts/roque-y-el-taller-de-las-llaves-aventureras.txt). The default output directory is `output/`.
-
-| Command | Result |
-| --- | --- |
-| `bun run story "…"` | Writes the story, prompts, JSON files and numbered PNGs under `assets/` in the selected directory. |
-| `bun run cover` | Uses the saved outline and style to generate a separate `cover.png` with the title. |
-| `bun run pdf` | Combines all numbered `assets/page-*.png` files in numeric order into `story.pdf`. It leaves the separate cover out. |
-
-The cover and PDF commands replace their respective outputs. Generation and PDF export run outside the Turborepo cache.
-
-The generator uses the [AI SDK](https://ai-sdk.dev) with GPT-4.1 for narration and the storyboard, GPT-4.1 mini for art direction and GPT Image 1 for illustrations. The default reader age is five. The CLI accepts ages one through six in [the story source](apps/cli/src/index.ts).
-
-## Workspaces
-
-| Directory | Purpose |
-| --- | --- |
-| [apps/cli](apps/cli/) | Story, cover and PDF commands |
-| [apps/web](apps/web/) | Public Next.js site and reverse proxy for `/app` |
-| [apps/app](apps/app/) | Next.js dashboard with Clerk authentication |
-| [packages/backend](packages/backend/) | Convex schema, authentication and generated bindings |
-| [packages/ui](packages/ui/) | Shared React components, hooks and Tailwind styles |
-
-## Run the web apps
-
-The web apps use separate environment files. Keep keys out of Git.
-
-- Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL` in `apps/app/.env.local`. Optionally set `NEXT_PUBLIC_MARKETING_URL` for sign-out.
-- Set `APP_ORIGIN` in `apps/web/.env.local` to the dashboard origin without its `/app` path. The default is `http://localhost:3001`.
-- For backend development, configure `CONVEX_DEPLOYMENT` in `packages/backend/.env.local` and `CLERK_JWT_ISSUER_DOMAIN` in the Convex environment. Run `bun run dev:backend` separately to sync Convex functions.
-
-```sh
 bun run dev
 ```
 
-Open [the site](http://localhost:3000) or [the dashboard](http://localhost:3000/app). If port 3001 is busy, use `APP_PORT=3101 bun run dev`. This changes the dashboard port and the web proxy together. To run just the public site, use `bun run --filter web dev`.
+Open [the public site](http://localhost:3000) to read the Dandy and Roque samples. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun run dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
 
-## Verify changes
+### Configure a deployment
+
+1. In Clerk, enable email and Google sign-in. Create a JWT template named `convex` with audience `convex`. Use the Clerk issuer URL for the same environment as the app keys.
+2. Select your Convex deployment in `packages/backend/.env.local`. Configure its environment variables below. Run `bun run dev:backend` separately to sync the schema, functions and components.
+3. In `apps/app/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL`. Set `NEXT_PUBLIC_MARKETING_URL` for sign-out if needed. The sign-in and sign-up routes are `/app/sign-in` and `/app/sign-up`. Both return to `/app`.
+4. In `apps/web/.env.local`, set `APP_ORIGIN` to the studio origin without the path. The default is `http://localhost:3001`.
+5. Create private R2 buckets named `embota-dev` and `embota-prd`. Issue separate object read and write credentials for each bucket. Allow browser GET and HEAD requests from the respective site origins. See [the development CORS rules](packages/backend/cors.dev.json). Never put object credentials in a browser environment.
+6. In Clerk, subscribe to `user.deleted` at the deployment's Convex HTTP site URL plus `/clerk`. Save the endpoint signing secret in Convex. Check the environment before deploying production code.
+
+| Convex variable | Purpose |
+| --- | --- |
+| `CLERK_JWT_ISSUER_DOMAIN`, `CLERK_WEBHOOK_SECRET` | Authenticate sessions and verify account deletion events |
+| `OPENAI_API_KEY` | Narration, character design, storyboard and visual checks |
+| `GOOGLE_CLOUD_PROJECT`, optional `GOOGLE_CLOUD_LOCATION` | Vertex image generation, global by default |
+| `VERTEX_FEDERATION` | For a federated deployment, a private JSON object containing issuer, audience, email, subject and key. See [authentication details](packages/backend/convex/README.md). |
+| `GEMINI_API_KEY` | Direct Gemini billing when no Vertex project is set |
+| `R2_ACCOUNT_ID` or `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Private image and PDF storage |
+
+### Make and edit a book
+
+The generator uses paid services. Estimates in the library use fixed rates in the [story engine](packages/story-engine/src/index.ts). Provider invoices can differ.
+
+- Choose **New book**. Select a language, age, 1–20 interior pages, page shape and art style. **Keep my narration** skips rewriting. Review the resulting dialogue before drawing pages.
+- Edit the character descriptions or attach reference photos you have permission to use. Regenerate the sheet after changes. Approve the sheet when the appearance is correct.
+- Review layouts, speakers, dialogue and scene descriptions. Drag the handles to reorder pages. You can skip drafts or review 1K illustrations before the final 2K render.
+- Open a page to change dialogue, request a targeted image edit or choose an earlier version. Dialogue and ordering changes only require another export. Scene changes require regenerating that illustration. Check flagged images and the cover before sharing.
+- Export a digital PDF or a print PDF with ⅛ inch bleed. Choose a final version for every page first. Export includes the cover and interior pages. The supplied font supports Latin text. The print option produces RGB output for ordinary printing.
+
+Workflow progress persists when you close the browser. After an error, resolve the reported problem and retry. The workflow reuses completed steps. Deleting a book removes its stored versions and exports.
+
+## Run the CLI
+
+Use a separate output directory per story. The default is `output/v2`. Set `OPENAI_API_KEY` and either `GEMINI_API_KEY` or `GOOGLE_CLOUD_PROJECT` in your shell or root `.env.local`. Vertex uses Application Default Credentials or a short-lived `GOOGLE_OAUTH_ACCESS_TOKEN`. Keep all credentials out of Git.
+
+```sh
+export EMBOTA_OUTPUT_DIR=output/garden
+bun run story "A curious cat explores a garden" --age 4 --language en --pages 6 --aspect landscape --style Gouache --draft
+bun run story
+bun run story --page 3 --edit "Make the watering can light blue"
+bun run pdf
+```
+
+| Command | Behavior |
+| --- | --- |
+| `bun run story "…" --keep-narration` | Use the supplied narration directly. With no prompt or saved brief, the CLI uses the Spanish Roque example. |
+| `bun run story --draft` | Generate missing draft illustrations. Omit the flag for final images and the cover. |
+| `bun run story --page 2` | Regenerate one page from the saved storyboard. Add `--draft` for draft quality. |
+| `bun run story --from storyboard` | Restart at narration, style, sheet, storyboard, images or cover. Existing outputs from that stage onward move to the versions directory. |
+| `bun run cover` | Replace only the cover and check the title. |
+| `bun run pdf --print` | Build a PDF from saved images with bleed. Omit `--print` for digital output. Optionally add `assets/back-cover.jpg` or `assets/back-cover.png`. |
+
+The CLI refuses a different prompt or brief in an existing directory. It supports completed legacy image sets for offline PDF assembly. New stories use a separate cover. ImageMagick is unnecessary.
+
+## Workspaces and checks
+
+The [story engine](packages/story-engine/) contains shared schemas, prompts, AI calls, estimates and PDF layout. It uses GPT-6 Luna for text and vision, Gemini 3.1 Flash Lite Image for drafts and Gemini Nano Banana 3 for reference sheets, finals and edits. The [backend](packages/backend/) runs Convex workflows. The [studio](apps/app/), [public site](apps/web/) and [CLI](apps/cli/) are separate workspaces.
 
 ```sh
 bun run lint
@@ -75,4 +81,4 @@ bun run test
 bun run build
 ```
 
-The tests run offline. The production builds require the web app configuration above. To build only one app, run `bun run build --filter=web` or `bun run build --filter=app`.
+Automated tests run without paid APIs. The studio build requires the public Clerk and Convex configuration.
