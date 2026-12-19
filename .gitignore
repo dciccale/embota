@@ -1,35 +1,45 @@
-# dependencies (bun install)
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# Dependencies
 node_modules
+.pnp
+.pnp.js
 
-# output
-out
-dist
-*.tgz
+# Local environment and temporary files
+.env*
+!.env.example
 
-# code coverage
+# Testing
 coverage
-*.lcov
 
-# logs
-logs
-_.log
-report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+# Turbo
+.turbo
 
-# dotenv environment variable files
-.env
-.env.development.local
-.env.test.local
-.env.production.local
-.env.local
+# Vercel
+.vercel
 
-# caches
-.eslintcache
-.cache
-*.tsbuildinfo
+# Build Outputs
+.next/
+out/
+build
+dist
 
-# IntelliJ based IDEs
-.idea
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Finder (MacOS) folder config
+# Misc
 .DS_Store
-output
+*.pem
+
+# Generated books, tooling and test output
+output/
+*.tsbuildinfo
+*.tgz
+*.lcov
+.cache/
+.eslintcache
+.idea/
+logs/
+*.log

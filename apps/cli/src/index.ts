@@ -1,9 +1,15 @@
-import { openai } from "@ai-sdk/openai";
-import { experimental_generateImage, generateObject, generateText } from "ai";
-import { Buffer } from "node:buffer";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { openai } from "@ai-sdk/openai";
+import { experimental_generateImage, generateObject, generateText } from "ai";
 import { z } from "zod";
+import { ASSETS_DIR, OUTPUT_DIR } from "./paths";
+import {
+  type StoryOutline,
+  type StyleSheet,
+  storyOutlineSchema,
+  styleSheetSchema,
+} from "./schemas";
 
 type AgeBracket = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -12,9 +18,6 @@ const environmentSchema = z.object({
 });
 
 environmentSchema.parse(process.env);
-
-const OUTPUT_DIR = "output";
-const ASSETS_DIR = join(OUTPUT_DIR, "assets");
 
 function ensureDirectories() {
   mkdirSync(OUTPUT_DIR, { recursive: true });
@@ -35,13 +38,16 @@ async function persistText(filename: string, data: string) {
   console.log(`Saved text to ${filePath}`);
 }
 
-async function loadJson<T>(filename: string): Promise<T | null> {
+async function loadJson<T>(
+  filename: string,
+  schema: z.ZodType<T>,
+): Promise<T | null> {
   const filePath = join(OUTPUT_DIR, filename);
   if (!existsSync(filePath)) {
     return null;
   }
   const content = await Bun.file(filePath).text();
-  return JSON.parse(content) as T;
+  return schema.parse(JSON.parse(content));
 }
 
 async function loadText(filename: string): Promise<string | null> {
@@ -60,60 +66,6 @@ const storyCraftModel = openai("gpt-4.1");
 const structureModel = openai("gpt-4.1"); // Complex nested schema needs a more capable model
 const styleModel = openai("gpt-4.1-mini");
 const imageModel = openai.image("gpt-image-1");
-
-const vignetteSchema = z.object({
-  vignetteId: z.string(),
-  bubbleText: z.string(),
-  narrationGoal: z.string(),
-  imageryPrompt: z.string(),
-});
-
-const pageSchema = z.object({
-  pageNumber: z.number().int().positive(),
-  layout: z.enum([
-    "single",
-    "split-horizontal",
-    "split-vertical",
-    "three-panel",
-    "grid-four",
-  ]),
-  vignettes: z.array(vignetteSchema).min(1).max(4),
-});
-
-const storyOutlineModelSchema = z.object({
-  title: z.string(),
-  ageGroup: z.number().int().min(1).max(6),
-  synopsis: z.string(),
-  pages: z.array(pageSchema),
-  moral: z.string().optional(),
-});
-
-const storyOutlineSchema = storyOutlineModelSchema.extend({
-  pages: z.array(pageSchema).min(8),
-  moral: z.string(),
-});
-
-const styleSheetSchema = z.object({
-  palette: z.array(z.string()).min(3),
-  artStyle: z.string(),
-  moodDescriptors: z.array(z.string()).min(2),
-  characterDesign: z.object({
-    protagonists: z.array(
-      z.object({ name: z.string(), description: z.string() })
-    ),
-    supporting: z
-      .array(z.object({ name: z.string(), description: z.string() }))
-      .optional(),
-    antagonists: z
-      .array(z.object({ name: z.string(), description: z.string() }))
-      .optional(),
-  }),
-  worldDetails: z.string(),
-  renderingNotes: z.string(),
-});
-
-type StoryOutline = z.infer<typeof storyOutlineSchema>;
-type StyleSheet = z.infer<typeof styleSheetSchema>;
 
 async function createStoryNarration({
   prompt,
@@ -183,7 +135,7 @@ Return ONLY the structured JSON object with no additional commentary.`,
 
   console.log(
     "[2/4] Page structure ready. Page count:",
-    hydratedOutline.pages.length
+    hydratedOutline.pages.length,
   );
   if (!hydratedOutline.moral.trim()) {
     throw new Error("Storyboard agent returned an empty moral; please retry.");
@@ -220,7 +172,7 @@ Return ONLY the structured JSON object with no additional commentary.`,
 
   console.log(
     "[3/4] Style guide ready. Palette colors:",
-    styleResult.object.palette.length
+    styleResult.object.palette.length,
   );
   return styleResult.object;
 }
@@ -248,7 +200,7 @@ async function renderPageImages({
     // Check if image already exists
     if (fileExists(imagePath)) {
       console.log(
-        `[4/4] Page ${page.pageNumber} image already exists, skipping generation...`
+        `[4/4] Page ${page.pageNumber} image already exists, skipping generation...`,
       );
       results.push({
         pageNumber: page.pageNumber,
@@ -260,7 +212,7 @@ async function renderPageImages({
     }
 
     console.log(
-      `[4/4] Rendering page ${page.pageNumber} of ${outline.pages.length}...`
+      `[4/4] Rendering page ${page.pageNumber} of ${outline.pages.length}...`,
     );
     await persistText(`prompt-page-${page.pageNumber}.txt`, pagePrompt);
 
@@ -277,62 +229,13 @@ async function renderPageImages({
       },
     });
 
-    if (!imageResult.images?.length) {
-      throw new Error(`Image generation failed for page ${page.pageNumber}`);
-    }
-
-    const [firstImage] = imageResult.images;
-    const imageData = firstImage as any; // Type cast to access runtime properties
-
-    let savedSuccessfully = false;
-    let imageUrl = "";
-
-    if (imageData?.base64Data) {
-      // New API format: base64Data property
-      await Bun.write(imagePath, Buffer.from(imageData.base64Data, "base64"));
-      savedSuccessfully = true;
-      imageUrl = imagePath;
-    } else if (imageData?.uint8ArrayData) {
-      // New API format: uint8ArrayData property
-      await Bun.write(imagePath, imageData.uint8ArrayData);
-      savedSuccessfully = true;
-      imageUrl = imagePath;
-    } else if (imageData?.b64_json) {
-      // Legacy format: b64_json property
-      await Bun.write(imagePath, Buffer.from(imageData.b64_json, "base64"));
-      savedSuccessfully = true;
-      imageUrl = imagePath;
-    } else if (imageData?.data) {
-      // Legacy format: data property
-      await Bun.write(imagePath, imageData.data);
-      savedSuccessfully = true;
-      imageUrl = imagePath;
-    } else if (imageData?.url) {
-      // URL format: fetch and download
-      const response = await fetch(imageData.url);
-      const arrayBuffer = await response.arrayBuffer();
-      await Bun.write(imagePath, arrayBuffer);
-      savedSuccessfully = true;
-      imageUrl = imageData.url;
-    } else {
-      console.error(
-        `[ERROR] No image data found for page ${page.pageNumber}. Available keys:`,
-        imageData ? Object.keys(imageData) : "undefined"
-      );
-      throw new Error(
-        `Image generation returned no usable data for page ${page.pageNumber}`
-      );
-    }
-
-    if (savedSuccessfully) {
-      console.log(`[4/4] Saved image to ${imagePath}`);
-      results.push({
-        pageNumber: page.pageNumber,
-        layout: page.layout,
-        imageUrl,
-        promptUsed: pagePrompt,
-      });
-    }
+    await Bun.write(imagePath, imageResult.image.uint8Array);
+    results.push({
+      pageNumber: page.pageNumber,
+      layout: page.layout,
+      imageUrl: imagePath,
+      promptUsed: pagePrompt,
+    });
   }
 
   return results;
@@ -360,7 +263,7 @@ function buildImagePrompt({
   const vignetteDescriptions = page.vignettes
     .map(
       (vignette) =>
-        `Panel ${vignette.vignetteId}: ${vignette.imageryPrompt} (dialogue bubble: "${vignette.bubbleText}")`
+        `Panel ${vignette.vignetteId}: ${vignette.imageryPrompt} (dialogue bubble: "${vignette.bubbleText}")`,
     )
     .join("\n");
 
@@ -438,7 +341,13 @@ async function createStory({
   age: AgeBracket;
 }) {
   console.log("Starting story creation workflow...");
-  await persistText("prompt.txt", userPrompt);
+  const previousPrompt = await loadText("prompt.txt");
+  if (previousPrompt !== null && previousPrompt.trim() !== userPrompt.trim()) {
+    throw new Error(
+      "This folder already contains a different story. Set EMBOTA_OUTPUT_DIR to a new folder.",
+    );
+  }
+  if (previousPrompt === null) await persistText("prompt.txt", userPrompt);
 
   // Step 1: Check for existing narration or generate new one
   let narration = await loadText("narration.txt");
@@ -454,7 +363,7 @@ async function createStory({
   }
 
   // Step 2: Check for existing outline or generate new one
-  let outline = await loadJson<StoryOutline>("outline.json");
+  let outline = await loadJson("outline.json", storyOutlineSchema);
   if (outline) {
     console.log("[2/4] Outline found, loading from disk...");
   } else {
@@ -463,7 +372,7 @@ async function createStory({
   }
 
   // Step 3: Check for existing style or generate new one
-  let style = await loadJson<StyleSheet>("style.json");
+  let style = await loadJson("style.json", styleSheetSchema);
   if (style) {
     console.log("[3/4] Style guide found, loading from disk...");
   } else {
@@ -471,7 +380,7 @@ async function createStory({
     await persistJson("style.json", style);
   }
 
-  // Step 3: Generate images (with per-image checks inside)
+  // Step 4: Generate images (with per-image checks inside)
   const images = await renderPageImages({ outline, style });
   await persistJson("images.json", images);
 
@@ -490,21 +399,15 @@ async function createStory({
 }
 
 async function main() {
-  // Read prompt from CLI args: `bun run index.ts "your prompt here"`
-  // const args = process.argv.slice(2);
-  // if (args.length === 0 || !args.join(" ").trim()) {
-  //   console.error(
-  //     "Usage: bun run index.ts \"<story prompt>\"\nExample: bun run index.ts \"A curious cat explores a magical garden\""
-  //   );
-  //   process.exit(1);
-  // }
-  //
-  // // Join remaining arguments to support unquoted multi-word prompts
-  // const userPrompt = args.join(" ").trim();
-
-  const userPrompt = await Bun.file(
-    "./roque-y-el-taller-de-las-llaves-aventureras.txt"
-  ).text();
+  const args = process.argv.slice(2);
+  const userPrompt = args.length
+    ? z.string().trim().min(1).parse(args.join(" "))
+    : await Bun.file(
+        join(
+          import.meta.dir,
+          "../../../prompts/roque-y-el-taller-de-las-llaves-aventureras.txt",
+        ),
+      ).text();
 
   const age: AgeBracket = 5;
 

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*"
+      ],
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**"
+      ],
+      "env": [
+        "APP_ORIGIN",
+        "CLERK_SECRET_KEY",
+        "NEXT_PUBLIC_*",
+        "APP_PORT"
+      ]
+    },
+    "lint": {
+      "dependsOn": [
+        "^lint"
+      ]
+    },
+    "check-types": {
+      "dependsOn": [
+        "^check-types"
+      ]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "APP_PORT",
+        "APP_ORIGIN",
+        "NEXT_PUBLIC_*",
+        "CLERK_SECRET_KEY"
+      ]
+    },
+    "test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/examples/dandy-the-dragon/*.json",
+        "$TURBO_ROOT$/examples/dandy-the-dragon/*.txt"
+      ]
+    }
+  }
+}

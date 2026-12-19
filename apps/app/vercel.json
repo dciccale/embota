@@ -1,0 +1,13 @@
+{
+  "buildCommand": "cd ../.. && bun run build --filter=app",
+  "installCommand": "cd ../.. && bun install --frozen-lockfile",
+  "framework": "nextjs",
+  "outputDirectory": ".next",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/app",
+      "permanent": false
+    }
+  ]
+}

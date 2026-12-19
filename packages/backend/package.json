@@ -1,0 +1,41 @@
+{
+  "name": "@embota/backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Convex backend",
+  "main": "convex/_generated/api.js",
+  "types": "convex/_generated/api.d.ts",
+  "exports": {
+    "./api": {
+      "types": "./convex/_generated/api.d.ts",
+      "default": "./convex/_generated/api.js"
+    },
+    "./dataModel": {
+      "types": "./convex/_generated/dataModel.d.ts"
+    },
+    "./convex": {
+      "types": "./convex/_generated/server.d.ts",
+      "default": "./convex/_generated/server.js"
+    }
+  },
+  "scripts": {
+    "dev": "convex dev",
+    "lint": "biome check",
+    "deploy": "convex deploy",
+    "check-types": "tsc --noEmit -p convex"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@ai-sdk/openai": "^2.0.56",
+    "ai": "^5.0.81",
+    "convex": "^1.28.0",
+    "openai": "^6.7.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.3.1",
+    "typescript": "5.9.2",
+    "@types/node": "^24.9.1"
+  }
+}
