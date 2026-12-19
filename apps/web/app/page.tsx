@@ -2,16 +2,17 @@
 import { Reader } from "@embota/ui/components/reader";
 import { ArrowUpRight, BookOpen, Star } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
 const samples = [
+  { id: "dandy", title: "Dandy the Dragon", count: 8, lang: "English" },
   {
     id: "roque",
     title: "Roque y el Taller de las Llaves Aventureras",
     count: 3,
     lang: "Español",
   },
-  { id: "dandy", title: "Dandy the Dragon", count: 8, lang: "English" },
 ];
 export default function Home() {
   const [sample, select] = useState(samples[0]);
@@ -63,6 +64,7 @@ export default function Home() {
             </div>
             <Reader
               key={sample.id}
+              hasCover={sample.id === "roque"}
               pages={Array.from(
                 { length: sample.count },
                 (_, i) => "/books/" + sample.id + "-" + (i + 1) + ".webp",
@@ -70,18 +72,31 @@ export default function Home() {
                 <Image
                   key={src}
                   src={src}
-                  alt={sample.title + (i ? ", page " + i : ", cover")}
+                  alt={
+                    sample.title +
+                    (sample.id === "dandy"
+                      ? `, page ${i + 1}`
+                      : i
+                        ? `, page ${i}`
+                        : ", cover")
+                  }
                   width={1350}
-                  height={1012}
+                  height={sample.id === "dandy" ? 900 : 1012}
                   unoptimized
                   priority={!i}
                 />
               ))}
             />
-            <small>
-              {sample.title} ·{" "}
-              {sample.id === "roque" ? "Preview" : "Sample book"}
-            </small>
+            {sample.id === "dandy" ? (
+              <div className="book-links">
+                <Link href="/books/dandy">Read the full story</Link>
+                <a href="/books/dandy/download" download>
+                  Download PDF
+                </a>
+              </div>
+            ) : (
+              <small>{sample.title} · Preview</small>
+            )}
           </div>
         </section>
         <section className="steps">

@@ -15,7 +15,7 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open [the public site](http://localhost:3000) to read the Dandy and Roque samples. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun run dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
+Open [Dandy the Dragon](http://localhost:3000/books/dandy) to read all eight scenes or download the illustrated PDF. [The public site](http://localhost:3000) also has a short Roque preview. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun run dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
 
 ### Configure a deployment
 
