@@ -1,0 +1,203 @@
+"use node";
+import { vWorkflowId } from "@convex-dev/workflow";
+import {
+  bibleSchema,
+  briefSchema,
+  coverPrompt,
+  pagePrompt,
+  sheetPrompt,
+} from "@embota/story-engine";
+import {
+  design,
+  editPrompt,
+  illustrate,
+  inspect,
+  narrate,
+  storyboard,
+} from "@embota/story-engine/ai";
+import { renderBookPdf as assemble } from "@embota/story-engine/pdf";
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import { internalAction } from "./_generated/server";
+import { job, task } from "./jobs";
+import { owner } from "./schema";
+import { prefix, storage } from "./storage";
+
+export const generate = internalAction({
+  args: { ...job, task },
+  handler: async (ctx, { task, ...a }): Promise<void> => {
+    const data = await ctx.runQuery(internal.jobs.snapshot, a);
+    if (!data) return;
+    const { book, pages, characters } = data;
+    const brief = briefSchema.parse(book);
+    const store = storage(a);
+    if (task.kind === "narrate") {
+      const { value, usage } = await narrate(brief);
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, text: value },
+      });
+      return;
+    }
+    if (!book.narration) throw Error("Missing narration");
+    if (task.kind === "design") {
+      const { value, usage } = await design(brief, book.narration);
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, ...value },
+      });
+      return;
+    }
+    const bible = bibleSchema.parse({ ...book, characters });
+    if (task.kind === "storyboard") {
+      const { value, usage } = await storyboard(brief, book.narration, bible);
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, pages: value },
+      });
+      return;
+    }
+    async function image(
+      path: string,
+      prompt: string,
+      references: string[],
+      tier: "draft" | "final" = "final",
+    ) {
+      const art = await illustrate({
+        prompt,
+        tier,
+        aspectRatio: task.kind === "sheet" ? "landscape" : book.aspectRatio,
+        images: await Promise.all(references.map(store.read)),
+      });
+      const key = prefix(a) + path + "." + art.type;
+      await store.put(key, art.value);
+      return { key, usage: art.usage, width: art.width, height: art.height };
+    }
+    if (task.kind === "sheet") {
+      const refs = characters.flatMap((c) =>
+        c.referencePhotoKey ? [c.referencePhotoKey] : [],
+      );
+      const { key, usage } = await image(
+        "characters/sheet-v" + task.round,
+        sheetPrompt(
+          bible,
+          characters.filter((c) => c.referencePhotoKey).map((c) => c.slug),
+        ),
+        refs,
+      );
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, key },
+      });
+      return;
+    }
+    const sheet = characters[0]?.sheetImageKey;
+    if (!sheet) throw Error("Missing approved sheet");
+    if (task.kind === "cover") {
+      const { key, usage } = await image(
+        "cover/v" + ((book.coverVersion ?? 0) + 1),
+        coverPrompt(bible),
+        [sheet],
+      );
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, key },
+      });
+      return;
+    }
+    if (task.kind === "coverQA") {
+      if (!book.coverKey) throw Error("Missing cover");
+      const { value: issues, usage } = await inspect(
+        bible.coverSpec,
+        await Promise.all([sheet, book.coverKey].map(store.read)),
+      );
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { kind: task.kind, issues },
+      });
+      return;
+    }
+    const page = pages.find((p) => p._id === task.pageId);
+    if (!page) throw Error("Missing page");
+    const current = page.version?.imageKey;
+    if (task.kind === "qa") {
+      if (!current) throw Error("Missing page art");
+      const { value: issues, usage } = await inspect(
+        { textFree: true, spec: pagePrompt(page, bible) },
+        await Promise.all([sheet, current].map(store.read)),
+      );
+      await ctx.runMutation(internal.jobs.save, {
+        ...a,
+        usage,
+        result: { ...task, issues },
+      });
+      return;
+    }
+    if (task.instruction && !current) throw Error("Missing edit source");
+    const references = task.instruction && current ? [current, sheet] : [sheet];
+    if (task.useDraft && page.version?.tier === "draft" && current)
+      references.push(current);
+    const prompt = task.instruction
+      ? editPrompt(task.instruction)
+      : pagePrompt(page, bible);
+    const { usage, ...art } = await image(
+      "pages/" +
+        page.pageNumber +
+        "/" +
+        task.tier +
+        "-v" +
+        (page.versionCount + 1) +
+        "-" +
+        page._id,
+      prompt,
+      references,
+      task.tier,
+    );
+    await ctx.runMutation(internal.jobs.save, {
+      ...a,
+      usage,
+      result: { ...task, ...art, prompt, references },
+    });
+  },
+});
+export const renderBookPdf = internalAction({
+  args: { ...owner, workflowId: vWorkflowId, exportId: v.id("bookExports") },
+  handler: async (ctx, a): Promise<void> => {
+    const data = await ctx.runQuery(internal.jobs.snapshot, {
+      bookId: a.bookId,
+      userId: a.userId,
+      workflowId: a.workflowId,
+      operation: "export",
+    });
+    if (!data || data.latest?._id !== a.exportId || !data.book.coverKey)
+      throw Error("Export unavailable");
+    const { book, latest, pages } = data;
+    if (latest.status === "ready") return;
+    const store = storage(a);
+    const pdf = await assemble({
+      title: book.title,
+      aspectRatio: book.aspectRatio,
+      bleed: latest.format === "print" ? 9 : 0,
+      cover: await store.read(data.book.coverKey),
+      pages: pages.map((page) => {
+        const key = page.version?.imageKey;
+        if (!key || page.version?.tier !== "final")
+          throw Error("Missing final");
+        return { art: () => store.read(key), page };
+      }),
+    });
+    const pdfKey = prefix(a) + "exports/book-v" + latest.versionNumber + ".pdf";
+    await store.put(pdfKey, pdf);
+    await ctx.runMutation(internal.exports.complete, {
+      ...a,
+      pdfKey,
+      fileSizeBytes: pdf.length,
+    });
+  },
+});

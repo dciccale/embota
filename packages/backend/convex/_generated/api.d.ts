@@ -8,30 +8,59 @@
  * @module
  */
 
+import type * as access from "../access.js";
+import type * as assets from "../assets.js";
+import type * as books from "../books.js";
+import type * as exports from "../exports.js";
+import type * as http from "../http.js";
+import type * as jobs from "../jobs.js";
+import type * as render from "../render.js";
+import type * as storage from "../storage.js";
+
 import type {
   ApiFromModules,
   FilterApi,
   FunctionReference,
 } from "convex/server";
 
+declare const fullApi: ApiFromModules<{
+  access: typeof access;
+  assets: typeof assets;
+  books: typeof books;
+  exports: typeof exports;
+  http: typeof http;
+  jobs: typeof jobs;
+  render: typeof render;
+  storage: typeof storage;
+}>;
+
 /**
- * A utility for referencing Convex functions in your app's API.
+ * A utility for referencing Convex functions in your app's public API.
  *
  * Usage:
  * ```js
  * const myFunctionReference = api.myModule.myFunction;
  * ```
  */
-declare const fullApi: ApiFromModules<{}>;
-declare const fullApiWithMounts: typeof fullApi;
-
 export declare const api: FilterApi<
-  typeof fullApiWithMounts,
+  typeof fullApi,
   FunctionReference<any, "public">
 >;
+
+/**
+ * A utility for referencing Convex functions in your app's internal API.
+ *
+ * Usage:
+ * ```js
+ * const myFunctionReference = internal.myModule.myFunction;
+ * ```
+ */
 export declare const internal: FilterApi<
-  typeof fullApiWithMounts,
+  typeof fullApi,
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
+  rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
+};

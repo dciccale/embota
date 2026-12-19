@@ -1,0 +1,113 @@
+import { AwsClient } from "aws4fetch";
+import { XMLParser } from "fast-xml-parser";
+import type { Owner } from "./access";
+export function prefix({
+  userId,
+  bookId,
+}: {
+  userId: string;
+  bookId?: string;
+}) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(userId)) throw Error("Invalid owner");
+  return "users/" + userId + "/" + (bookId ? "books/" + bookId + "/" : "");
+}
+export function validateKey(
+  scope: { userId: string; bookId?: Owner["bookId"] },
+  key: string,
+) {
+  if (
+    !key.startsWith(prefix(scope)) ||
+    !/^[-a-zA-Z0-9_/.]+$/.test(key) ||
+    key.includes("..") ||
+    key.includes("/./")
+  )
+    throw Error("Invalid asset path");
+  return key;
+}
+export function storage(scope: { userId: string; bookId?: Owner["bookId"] }) {
+  const {
+    R2_ACCESS_KEY_ID: accessKeyId,
+    R2_SECRET_ACCESS_KEY: secretAccessKey,
+    R2_ACCOUNT_ID,
+    R2_ENDPOINT,
+    R2_BUCKET,
+  } = process.env;
+  const endpoint =
+    R2_ENDPOINT ??
+    (R2_ACCOUNT_ID
+      ? "https://" + R2_ACCOUNT_ID + ".r2.cloudflarestorage.com"
+      : null);
+  if (
+    !accessKeyId ||
+    !secretAccessKey ||
+    !endpoint ||
+    !R2_BUCKET ||
+    !["embota-dev", "embota-prd"].includes(R2_BUCKET)
+  )
+    throw Error("Configure Embota R2 storage");
+  const client = new AwsClient({
+    accessKeyId,
+    secretAccessKey,
+    region: "auto",
+    service: "s3",
+  });
+  const base = endpoint + "/" + R2_BUCKET + "/";
+  const path = prefix(scope);
+  function url(key: string) {
+    return base + validateKey(scope, key);
+  }
+  async function checked(target: string, options: RequestInit = {}) {
+    const response = await client.fetch(target, options);
+    if (!response.ok)
+      throw Error("Storage request failed (" + response.status + ")");
+    return response;
+  }
+  return {
+    async read(key: string) {
+      return new Uint8Array(await (await checked(url(key))).arrayBuffer());
+    },
+    async put(key: string, bytes: Uint8Array) {
+      await checked(url(key), {
+        method: "PUT",
+        body: new Uint8Array(bytes),
+        headers: {
+          ...(key.endsWith(".pdf")
+            ? { "Content-Disposition": 'attachment; filename="embota.pdf"' }
+            : {}),
+          "Content-Type": key.endsWith(".pdf")
+            ? "application/pdf"
+            : bytes[0] === 255
+              ? "image/jpeg"
+              : "image/png",
+        },
+      });
+    },
+    async sign(key: string) {
+      return (
+        await client.sign(url(key) + "?X-Amz-Expires=600", {
+          method: "GET",
+          aws: { signQuery: true },
+        })
+      ).url;
+    },
+    async clear() {
+      for (;;) {
+        const res = await checked(
+          base + "?list-type=2&max-keys=100&prefix=" + encodeURIComponent(path),
+        );
+        const list = new XMLParser({
+          isArray: (name) => name === "Contents",
+        }).parse(await res.text()).ListBucketResult;
+        if (!list) throw Error("Invalid R2 listing");
+        const keys: { Key: string }[] = list.Contents ?? [];
+        if (!keys.length) return;
+        for (let i = 0; i < keys.length; i += 8)
+          await Promise.all(
+            keys
+              .slice(i, i + 8)
+              .map((x) => checked(url(x.Key), { method: "DELETE" })),
+          );
+      }
+    },
+  };
+}

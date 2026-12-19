@@ -1,0 +1,53 @@
+import { vWorkflowId } from "@convex-dev/workflow";
+import { v } from "convex/values";
+import { internalMutation } from "./_generated/server";
+import { load, owned } from "./access";
+import { format, owner } from "./schema";
+export const begin = internalMutation({
+  args: { ...owner, workflowId: vWorkflowId, format },
+  handler: async (ctx, a) => {
+    const { book, pages, latest } = await load(ctx, a);
+    if (
+      book.activeWorkflowId !== a.workflowId ||
+      !book.coverKey ||
+      pages.length !== book.targetPageCount ||
+      pages.some((p) => p.version?.tier !== "final")
+    )
+      throw Error("Final artwork required");
+    return ctx.db.insert("bookExports", {
+      bookId: a.bookId,
+      userId: a.userId,
+      versionNumber: (latest?.versionNumber ?? 0) + 1,
+      revision: book.revision,
+      format: a.format,
+      status: "rendering",
+      pageCount: pages.length + 1,
+      createdAt: Date.now(),
+    });
+  },
+});
+export const complete = internalMutation({
+  args: {
+    ...owner,
+    workflowId: vWorkflowId,
+    exportId: v.id("bookExports"),
+    pdfKey: v.string(),
+    fileSizeBytes: v.number(),
+  },
+  handler: async (ctx, a) => {
+    const book = owned(await ctx.db.get("books", a.bookId), a.userId);
+    const item = owned(await ctx.db.get("bookExports", a.exportId), a.userId);
+    if (
+      book.activeWorkflowId !== a.workflowId ||
+      item.bookId !== book._id ||
+      book.status === "deleting"
+    )
+      throw Error("Inactive export");
+    await ctx.db.patch("bookExports", item._id, {
+      status: "ready",
+      pdfKey: a.pdfKey,
+      fileSizeBytes: a.fileSizeBytes,
+      errorMessage: undefined,
+    });
+  },
+});

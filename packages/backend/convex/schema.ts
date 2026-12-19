@@ -1,11 +1,192 @@
+import { vWorkflowId } from "@convex-dev/workflow";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// All ownership is enforced via Clerk user id (identity.subject)
+const s = v.string(),
+  n = v.number(),
+  b = v.boolean(),
+  strs = v.array(s);
+export const owner = { userId: s, bookId: v.id("books") };
+export const tier = v.union(v.literal("draft"), v.literal("final"));
+export const format = v.union(v.literal("digital"), v.literal("print"));
+export const brief = {
+  userPrompt: s,
+  keepNarration: b,
+  ageGroup: n,
+  language: s,
+  targetPageCount: n,
+  aspectRatio: v.union(
+    v.literal("landscape"),
+    v.literal("portrait"),
+    v.literal("square"),
+  ),
+  artStylePreset: s,
+};
+export const styleSheet = v.object({
+  artStyle: s,
+  mood: s,
+  palette: strs,
+  hexPalette: strs,
+  world: s,
+  renderingNotes: s,
+});
+export const coverSpec = v.object({ title: s, subtitle: s, imageryPrompt: s });
+export const character = {
+  slug: s,
+  name: s,
+  role: v.union(
+    v.literal("protagonist"),
+    v.literal("supporting"),
+    v.literal("antagonist"),
+  ),
+  description: s,
+};
+export const panel = v.object({
+  vignetteId: s,
+  speaker: v.union(s, v.null()),
+  bubbleText: s,
+  narrationGoal: s,
+  imageryPrompt: s,
+  charactersPresent: strs,
+  bubblePosition: v.union(
+    v.null(),
+    v.literal("left"),
+    v.literal("center"),
+    v.literal("right"),
+  ),
+});
+export const scene = {
+  pageNumber: n,
+  layout: v.union(
+    v.literal("single"),
+    v.literal("split-horizontal"),
+    v.literal("split-vertical"),
+    v.literal("three-panel"),
+    v.literal("grid-four"),
+  ),
+  vignettes: v.array(panel),
+};
+export const usage = {
+  model: s,
+  inputTokens: n,
+  outputTokens: n,
+  imageCount: n,
+  costMicros: n,
+};
+export const status = v.union(
+  v.literal("draft"),
+  v.literal("generating_bible"),
+  v.literal("awaiting_character_approval"),
+  v.literal("generating_storyboard"),
+  v.literal("awaiting_storyboard_approval"),
+  v.literal("generating_drafts"),
+  v.literal("reviewing_drafts"),
+  v.literal("generating_finals"),
+  v.literal("exporting_pdf"),
+  v.literal("ready"),
+  v.literal("failed"),
+  v.literal("deleting"),
+);
 export default defineSchema({
   settings: defineTable({
-    userId: v.string(),
+    userId: s,
     theme: v.union(v.literal("dark"), v.literal("light"), v.literal("system")),
-    updatedAt: v.number(),
+    updatedAt: n,
   }).index("by_userId", ["userId"]),
+  books: defineTable({
+    ...brief,
+    userId: s,
+    title: s,
+    narration: v.optional(s),
+    styleSheet: v.optional(styleSheet),
+    coverSpec: v.optional(coverSpec),
+    sheetVersion: n,
+    coverKey: v.optional(s),
+    coverVersion: v.optional(n),
+    coverIssues: v.optional(strs),
+    status,
+    activeWorkflowId: v.optional(vWorkflowId),
+    errorMessage: v.optional(s),
+    totalCostMicros: n,
+    createdAt: n,
+    updatedAt: n,
+    revision: n,
+    reviewStoryboard: b,
+  })
+    .index("by_userId", ["userId"])
+    .index("by_userId_updatedAt", ["userId", "updatedAt"]),
+  characters: defineTable({
+    ...owner,
+    ...character,
+    referencePhotoKey: v.optional(s),
+    sheetImageKey: v.optional(s),
+    sheetVersion: n,
+    approved: b,
+    updatedAt: n,
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_userId", ["userId"]),
+  pages: defineTable({
+    ...owner,
+    ...scene,
+    versionCount: n,
+    activeVersionId: v.optional(v.id("pageVersions")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("generating"),
+      v.literal("qa_flagged"),
+      v.literal("ready"),
+      v.literal("failed"),
+    ),
+    updatedAt: n,
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_bookId_pageNumber", ["bookId", "pageNumber"]),
+  pageVersions: defineTable({
+    ...owner,
+    pageId: v.id("pages"),
+    versionNumber: n,
+    tier,
+    kind: v.union(v.literal("generate"), v.literal("edit")),
+    model: s,
+    promptUsed: s,
+    editInstruction: v.optional(s),
+    referenceKeys: strs,
+    imageKey: s,
+    width: n,
+    height: n,
+    costMicros: n,
+    qaPassed: v.optional(b),
+    qaIssues: strs,
+    createdAt: n,
+  })
+    .index("by_pageId", ["pageId"])
+    .index("by_bookId", ["bookId"]),
+  bookExports: defineTable({
+    ...owner,
+    versionNumber: n,
+    revision: n,
+    format,
+    status: v.union(
+      v.literal("pending"),
+      v.literal("rendering"),
+      v.literal("ready"),
+      v.literal("failed"),
+    ),
+    pdfKey: v.optional(s),
+    pageCount: n,
+    fileSizeBytes: v.optional(n),
+    errorMessage: v.optional(s),
+    createdAt: n,
+  }).index("by_bookId", ["bookId"]),
+  usageEvents: defineTable({
+    ...owner,
+    ...usage,
+    stage: s,
+    operation: s,
+    createdAt: n,
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_operation", ["bookId", "operation"])
+    .index("by_userId_createdAt", ["userId", "createdAt"]),
 });

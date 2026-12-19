@@ -22,20 +22,26 @@
     "dev": "convex dev",
     "lint": "biome check",
     "deploy": "convex deploy",
-    "check-types": "tsc --noEmit -p convex"
+    "check-types": "tsc --noEmit -p convex",
+    "test": "vitest run"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@ai-sdk/openai": "^2.0.56",
-    "ai": "^5.0.81",
-    "convex": "^1.28.0",
-    "openai": "^6.7.0",
-    "zod": "^4.1.12"
+    "@convex-dev/workflow": "0.5.1",
+    "@convex-dev/rate-limiter": "0.5.0",
+    "aws4fetch": "^1.0.20",
+    "fast-xml-parser": "^5.3.6",
+    "@embota/story-engine": "workspace:*",
+    "convex": "1.52.0",
+    "zod": "^4.3.6",
+    "svix": "^1.80.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.3.1",
+    "@biomejs/biome": "2.6.11",
     "typescript": "5.9.2",
-    "@types/node": "^24.9.1"
+    "@types/node": "^24.9.1",
+    "convex-test": "0.0.76",
+    "vitest": "5.1.2"
   }
 }

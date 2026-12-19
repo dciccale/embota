@@ -1,0 +1,386 @@
+import {
+  vResultValidator,
+  vWorkflowId,
+  type WorkflowCtx,
+  WorkflowManager,
+} from "@convex-dev/workflow";
+import { type Infer, v } from "convex/values";
+import { components, internal } from "./_generated/api";
+import { internalMutation, internalQuery } from "./_generated/server";
+import { load, type Owner, owned } from "./access";
+import {
+  character,
+  coverSpec,
+  format,
+  owner,
+  scene,
+  status,
+  styleSheet,
+  tier,
+  usage,
+} from "./schema";
+
+export const workflow = new WorkflowManager(components.workflow, {
+  workpoolOptions: { maxParallelism: 4 },
+});
+const run = { ...owner, workflowId: vWorkflowId };
+const pageArgs = {
+  pageId: v.id("pages"),
+  tier,
+  instruction: v.optional(v.string()),
+  useDraft: v.optional(v.boolean()),
+};
+export const task = v.union(
+  v.object({ kind: v.literal("narrate") }),
+  v.object({ kind: v.literal("design") }),
+  v.object({ kind: v.literal("sheet"), round: v.number() }),
+  v.object({ kind: v.literal("storyboard") }),
+  v.object({ kind: v.literal("cover") }),
+  v.object({ kind: v.literal("coverQA") }),
+  v.object({ kind: v.literal("page"), ...pageArgs }),
+  v.object({ kind: v.literal("qa"), pageId: v.id("pages") }),
+);
+export const job = { ...run, operation: v.string() };
+export const snapshot = internalQuery({
+  args: job,
+  handler: async (ctx, a) => {
+    const data = await load(ctx, a);
+    if (
+      data.book.activeWorkflowId !== a.workflowId ||
+      data.book.status === "deleting"
+    )
+      throw Error("Inactive workflow");
+    const done = await ctx.db
+      .query("usageEvents")
+      .withIndex("by_operation", (q) =>
+        q.eq("bookId", a.bookId).eq("operation", a.operation),
+      )
+      .first();
+    return done ? null : data;
+  },
+});
+const result = v.union(
+  v.object({ kind: v.literal("narrate"), text: v.string() }),
+  v.object({
+    kind: v.literal("design"),
+    styleSheet,
+    coverSpec,
+    characters: v.array(v.object(character)),
+  }),
+  v.object({ kind: v.literal("sheet"), key: v.string() }),
+  v.object({ kind: v.literal("storyboard"), pages: v.array(v.object(scene)) }),
+  v.object({ kind: v.literal("cover"), key: v.string() }),
+  v.object({ kind: v.literal("coverQA"), issues: v.array(v.string()) }),
+  v.object({
+    kind: v.literal("page"),
+    ...pageArgs,
+    key: v.string(),
+    prompt: v.string(),
+    references: v.array(v.string()),
+    width: v.number(),
+    height: v.number(),
+  }),
+  v.object({
+    kind: v.literal("qa"),
+    pageId: v.id("pages"),
+    issues: v.array(v.string()),
+  }),
+);
+export const save = internalMutation({
+  args: { ...job, usage: v.object(usage), result },
+  handler: async (ctx, a) => {
+    const { bookId, userId, result: r, operation, usage } = a;
+    const id = { bookId, userId };
+    const book = owned(await ctx.db.get("books", bookId), userId);
+    if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
+      throw Error("Inactive workflow");
+    if (
+      await ctx.db
+        .query("usageEvents")
+        .withIndex("by_operation", (q) =>
+          q.eq("bookId", bookId).eq("operation", operation),
+        )
+        .first()
+    )
+      return;
+    const now = Date.now();
+    await ctx.db.insert("usageEvents", {
+      ...id,
+      ...usage,
+      operation,
+      stage: r.kind,
+      createdAt: now,
+    });
+    await ctx.db.patch("books", bookId, {
+      totalCostMicros: book.totalCostMicros + usage.costMicros,
+      updatedAt: now,
+    });
+    switch (r.kind) {
+      case "narrate":
+        return ctx.db.patch("books", bookId, { narration: r.text });
+      case "design":
+        await ctx.db.patch("books", bookId, {
+          title: r.coverSpec.title,
+          coverSpec: r.coverSpec,
+          styleSheet: r.styleSheet,
+        });
+        for (const c of r.characters)
+          await ctx.db.insert("characters", {
+            ...id,
+            ...c,
+            sheetVersion: 0,
+            approved: false,
+            updatedAt: now,
+          });
+        return;
+      case "sheet": {
+        const { characters } = await load(ctx, id);
+        for (const c of characters)
+          await ctx.db.patch("characters", c._id, {
+            sheetVersion: book.sheetVersion + 1,
+            sheetImageKey: r.key,
+            updatedAt: now,
+          });
+        return ctx.db.patch("books", bookId, {
+          sheetVersion: book.sheetVersion + 1,
+        });
+      }
+      case "storyboard":
+        for (const page of r.pages)
+          await ctx.db.insert("pages", {
+            ...id,
+            ...page,
+            versionCount: 0,
+            status: "pending",
+            updatedAt: now,
+          });
+        return;
+      case "cover":
+        return ctx.db.patch("books", bookId, {
+          coverKey: r.key,
+          coverVersion: (book.coverVersion ?? 0) + 1,
+          revision: book.revision + 1,
+          coverIssues: undefined,
+        });
+      case "coverQA":
+        return ctx.db.patch("books", bookId, { coverIssues: r.issues });
+      case "page":
+      case "qa": {
+        const page = owned(await ctx.db.get("pages", r.pageId), userId);
+        if (page.bookId !== bookId) throw Error("Wrong page");
+        if (r.kind === "qa") {
+          if (!page.activeVersionId) throw Error("Missing artwork");
+          const current = owned(
+            await ctx.db.get("pageVersions", page.activeVersionId),
+            userId,
+          );
+          if (current.pageId !== page._id || current.bookId !== bookId)
+            throw Error("Wrong version");
+          await ctx.db.patch("pageVersions", current._id, {
+            qaPassed: !r.issues.length,
+            qaIssues: r.issues,
+          });
+          return ctx.db.patch("pages", page._id, {
+            status: r.issues.length ? "qa_flagged" : "ready",
+            updatedAt: now,
+          });
+        }
+        const activeVersionId = await ctx.db.insert("pageVersions", {
+          ...id,
+          pageId: r.pageId,
+          versionNumber: page.versionCount + 1,
+          tier: r.tier,
+          kind: r.instruction ? "edit" : "generate",
+          model: usage.model,
+          promptUsed: r.prompt,
+          editInstruction: r.instruction,
+          referenceKeys: r.references,
+          imageKey: r.key,
+          width: r.width,
+          height: r.height,
+          costMicros: usage.costMicros,
+          qaIssues: [],
+          createdAt: now,
+        });
+        await ctx.db.patch("books", bookId, { revision: book.revision + 1 });
+        await ctx.db.patch("pages", r.pageId, {
+          versionCount: page.versionCount + 1,
+          activeVersionId,
+          status: r.tier === "draft" ? "ready" : "generating",
+          updatedAt: now,
+        });
+        return;
+      }
+    }
+  },
+});
+export const transition = internalMutation({
+  args: { ...run, status, pageId: v.optional(v.id("pages")) },
+  handler: async (ctx, a) => {
+    const { book, pages } = await load(ctx, a);
+    if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
+      throw Error("Inactive workflow");
+    await ctx.db.patch("books", book._id, {
+      status: a.status,
+      updatedAt: Date.now(),
+    });
+    if (a.status === "generating_drafts" || a.status === "generating_finals") {
+      for (const p of pages)
+        if (!a.pageId || p._id === a.pageId)
+          await ctx.db.patch("pages", p._id, { status: "generating" });
+    }
+    return pages.map((p) => p._id);
+  },
+});
+export const finish = internalMutation({
+  args: {
+    context: v.object(owner),
+    workflowId: vWorkflowId,
+    result: vResultValidator,
+  },
+  handler: async (ctx, a) => {
+    const { bookId, userId } = a.context;
+    const book = await ctx.db.get("books", bookId);
+    if (
+      !book ||
+      book.userId !== userId ||
+      book.activeWorkflowId !== a.workflowId ||
+      book.status === "deleting"
+    )
+      return;
+    const failed = a.result.kind !== "success";
+    const errorMessage = failed
+      ? "Generation stopped. Check model access, billing and storage, then retry."
+      : undefined;
+    await ctx.db.patch("books", bookId, {
+      status: failed ? "failed" : "ready",
+      activeWorkflowId: failed ? a.workflowId : undefined,
+      errorMessage,
+      updatedAt: Date.now(),
+    });
+    if (failed) {
+      const { pages, latest } = await load(ctx, a.context);
+      for (const p of pages)
+        if (p.status === "generating")
+          await ctx.db.patch("pages", p._id, { status: "failed" });
+      if (latest?.status === "rendering")
+        await ctx.db.patch("bookExports", latest._id, {
+          status: "failed",
+          errorMessage,
+        });
+    } else await workflow.cleanup(ctx, a.workflowId);
+  },
+});
+function runner(step: WorkflowCtx, scope: Owner) {
+  const base = {
+    bookId: scope.bookId,
+    userId: scope.userId,
+    workflowId: step.workflowId,
+  };
+  const invoke = (task: Infer<typeof taskValidator>) =>
+    step.runAction(
+      internal.render.generate,
+      { ...base, task, operation: step.workflowId + JSON.stringify(task) },
+      { retry: { maxAttempts: 3, initialBackoffMs: 2000, base: 2 } },
+    );
+  const change = (
+    status: Infer<typeof statusValidator>,
+    pageId?: Infer<typeof pageArgs.pageId>,
+  ) => step.runMutation(internal.jobs.transition, { ...base, status, pageId });
+  async function page(args: Infer<typeof pageValidator>) {
+    await invoke({ kind: "page", ...args });
+    if (args.tier === "final")
+      await invoke({ kind: "qa", pageId: args.pageId });
+  }
+  async function pdf(format: Infer<typeof formatValidator>) {
+    await change("exporting_pdf");
+    const exportId = await step.runMutation(internal.exports.begin, {
+      ...base,
+      format,
+    });
+    await step.runAction(
+      internal.render.renderBookPdf,
+      { ...base, exportId },
+      { retry: true },
+    );
+  }
+  return { invoke, change, page, pdf };
+}
+const taskValidator = task,
+  statusValidator = status,
+  formatValidator = format,
+  pageValidator = v.object(pageArgs);
+export const createBookWorkflow = workflow
+  .define({
+    args: {
+      ...owner,
+      keepNarration: v.boolean(),
+      reviewStoryboard: v.boolean(),
+    },
+  })
+  .handler(async (step, a): Promise<void> => {
+    const { invoke, change, page, pdf } = runner(step, a);
+    if (!a.keepNarration) await invoke({ kind: "narrate" });
+    await invoke({ kind: "design" });
+    for (let round = 1; ; round++) {
+      await invoke({ kind: "sheet", round });
+      await change("awaiting_character_approval");
+      if (await step.awaitEvent({ name: "characters", validator: v.boolean() }))
+        break;
+    }
+    await invoke({ kind: "storyboard" });
+    let drafts = true;
+    if (a.reviewStoryboard) {
+      await change("awaiting_storyboard_approval");
+      drafts = await step.awaitEvent({
+        name: "storyboard",
+        validator: v.boolean(),
+      });
+    }
+    if (drafts) {
+      const ids = await change("generating_drafts");
+      await Promise.all(ids.map((pageId) => page({ pageId, tier: "draft" })));
+      await change("reviewing_drafts");
+      await step.awaitEvent({ name: "finals" });
+    }
+    const ids = await change("generating_finals");
+    await Promise.all([
+      ...ids.map((pageId) => page({ pageId, tier: "final", useDraft: drafts })),
+      invoke({ kind: "cover" }).then(() => invoke({ kind: "coverQA" })),
+    ]);
+    await pdf("digital");
+  });
+export const regeneratePageWorkflow = workflow
+  .define({ args: { ...owner, pageId: pageArgs.pageId, tier } })
+  .handler(async (step, a): Promise<void> => {
+    const r = runner(step, a);
+    await r.change(
+      a.tier === "draft" ? "generating_drafts" : "generating_finals",
+      a.pageId,
+    );
+    await r.page({ pageId: a.pageId, tier: a.tier });
+  });
+export const editPageWorkflow = workflow
+  .define({
+    args: { ...owner, pageId: pageArgs.pageId, instruction: v.string() },
+  })
+  .handler(async (step, a): Promise<void> => {
+    const r = runner(step, a);
+    await r.change("generating_finals", a.pageId);
+    await r.page({
+      pageId: a.pageId,
+      tier: "final",
+      instruction: a.instruction,
+    });
+  });
+export const exportBookPdfWorkflow = workflow
+  .define({ args: { ...owner, format } })
+  .handler(async (step, a): Promise<void> => runner(step, a).pdf(a.format));
+
+export const regenerateCoverWorkflow = workflow
+  .define({ args: owner })
+  .handler(async (step, a): Promise<void> => {
+    const { invoke } = runner(step, a);
+    await invoke({ kind: "cover" });
+    await invoke({ kind: "coverQA" });
+  });
