@@ -1,9 +1,12 @@
 /// <reference types="vite/client" />
 
+import { TeamsClient } from "@clipin/convex-teams";
+import teams from "@clipin/convex-teams/test";
 import limiter from "@convex-dev/rate-limiter/test";
 import workflow from "@convex-dev/workflow/test";
 import { estimate, models } from "@embota/story-engine";
 import { convexTest } from "convex-test";
+import { Webhook } from "svix";
 import {
   afterAll,
   beforeAll,
@@ -13,11 +16,13 @@ import {
   test,
   vi,
 } from "vitest";
-import { api } from "./convex/_generated/api";
+import { api, components } from "./convex/_generated/api";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
 
 const modules = import.meta.glob("./convex/**/*.ts");
+const client = new TeamsClient(components.teams);
+const paginationOpts = { numItems: 10, cursor: null };
 const brief = {
   ageGroup: 3,
   artStylePreset: "Gouache",
@@ -44,7 +49,7 @@ const panel = {
   charactersPresent: ["roque"],
   narrationGoal: "Open the chest",
   imageryPrompt: "A boy holds a key",
-  bubblePosition: "center",
+  bubblePosition: "center" as const,
 };
 const pages = [1, 2].map((pageNumber) => ({
   pageNumber,
@@ -66,15 +71,19 @@ vi.mock("@embota/story-engine/ai", async (original) => ({
 }));
 vi.mock("./convex/storage", async (original) => ({
   ...(await original<typeof import("./convex/storage")>()),
-  storage: () => ({
+  storage: (scope: Parameters<typeof prefix>[0]) => ({
     put: async (k: string, bytes: Uint8Array) => images.set(k, bytes),
     read: async (k: string) => images.get(k),
-    clear: async () => images.clear(),
+    clear: async () => {
+      for (const key of images.keys())
+        if (key.startsWith(prefix(scope))) images.delete(key);
+    },
     sign: async (k: string) => "signed/" + k,
   }),
 }));
 function setup() {
   const t = convexTest(schema, modules);
+  teams.register(t);
   workflow.register(t);
   limiter.register(t);
   return {
@@ -127,6 +136,151 @@ describe("Book studio", () => {
   afterAll(() => {
     vi.useRealTimers();
   });
+  test("provisions one personal team per account and checks live team access", async () => {
+    const { t, user, other } = setup();
+    await expect(t.mutation(api.workspaces.ensure, {})).rejects.toThrow(
+      "Sign in",
+    );
+    const first = await user.mutation(api.workspaces.ensure, {});
+    expect(await user.mutation(api.workspaces.ensure, {})).toBe(first);
+    expect(await other.mutation(api.workspaces.ensure, {})).not.toBe(first);
+    const account = await t.run((ctx) =>
+      ctx.db.get("workspaceAccounts", first),
+    );
+    if (!account) throw Error("Missing workspace");
+    const owned = await t.run((ctx) =>
+      client.listOwnedTeams(ctx, "user_1", paginationOpts),
+    );
+    expect(owned.page).toMatchObject([
+      { personal: true, teamPublicId: account.teamPublicId },
+    ]);
+    await t.run((ctx) =>
+      client.deleteTeam(ctx, "user_1", account.teamPublicId),
+    );
+    await expect(
+      user.query(api.books.list, { paginationOpts }),
+    ).rejects.toThrow("Workspace unavailable");
+    await expect(user.mutation(api.books.create, brief)).rejects.toThrow(
+      "Workspace unavailable",
+    );
+  });
+
+  test("deleting an account removes only personal content and blocks stale sessions", async () => {
+    const { t, user, other, flush } = setup();
+    const personal = await user.mutation(api.workspaces.ensure, {});
+    const mine = await user.mutation(api.books.create, brief);
+    const theirs = await other.mutation(api.books.create, brief);
+    await flush();
+    const foreign = await other.query(api.books.get, { bookId: theirs });
+    const sheet = foreign?.characters[0].sheetImageKey;
+    if (!sheet) throw Error("Missing sheet");
+    const shared = await t.run(async (ctx) => {
+      const team = await client.createTeam(ctx, "user_2", "Family");
+      await client.addMember(ctx, {
+        teamId: team.teamId,
+        userId: "user_1",
+        role: "member",
+      });
+      await client.setActiveTeam(ctx, "user_1", team.teamSlug);
+      const workspaceId = await ctx.db.insert("workspaceAccounts", {
+        kind: { type: "shared" },
+        createdBy: "user_2",
+        teamPublicId: team.teamPublicId,
+      });
+      const bookId = await ctx.db.insert("books", {
+        ...brief,
+        workspaceId,
+        createdBy: "user_1",
+        updatedBy: "user_1",
+        title: "Shared",
+        status: "draft",
+        createdAt: 0,
+        updatedAt: 0,
+        sheetVersion: 0,
+        totalCostMicros: 0,
+        revision: 0,
+      });
+      await ctx.db.insert("settings", {
+        userId: "user_1",
+        theme: "dark",
+        updatedAt: 0,
+      });
+      return { workspaceId, bookId };
+    });
+    const key = prefix(shared) + "cover.jpg";
+    images.set(key, new Uint8Array([1]));
+    expect(
+      (await user.query(api.books.list, { paginationOpts })).page.map(
+        (b) => b._id,
+      ),
+    ).toEqual([mine]);
+    await expect(
+      user.action(api.assets.sign, { bookId: mine, keys: [sheet] }),
+    ).rejects.toThrow();
+    await expect(
+      user.action(api.assets.reference, {
+        bookId: mine,
+        characterId: foreign.characters[0]._id,
+        bytes: new Uint8Array([255, 216]).buffer,
+      }),
+    ).rejects.toThrow();
+    const character = (await user.query(api.books.get, { bookId: mine }))
+      ?.characters[0];
+    if (!character) throw Error("Missing character");
+    await user.action(api.assets.reference, {
+      bookId: mine,
+      characterId: character._id,
+      bytes: new Uint8Array([255, 216]).buffer,
+    });
+    const secret = Buffer.from(crypto.randomUUID()).toString("base64");
+    const now = new Date();
+    const body = JSON.stringify({
+      type: "user.deleted",
+      data: { id: "user_1" },
+    });
+    const signature = new Webhook(secret).sign("msg_1", now, body);
+    function webhook(value: string) {
+      return t.fetch("/clerk", {
+        method: "POST",
+        headers: {
+          "svix-id": "msg_1",
+          "svix-timestamp": String(Math.floor(now.getTime() / 1000)),
+          "svix-signature": value,
+        },
+        body,
+      });
+    }
+    vi.stubEnv("CLERK_WEBHOOK_SECRET", secret);
+    try {
+      expect((await webhook("invalid")).status).toBe(401);
+      expect(await user.query(api.books.get, { bookId: mine })).toBeTruthy();
+      expect((await webhook(signature)).status).toBe(204);
+      expect((await webhook(signature)).status).toBe(204);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    await expect(user.mutation(api.workspaces.ensure, {})).rejects.toThrow(
+      "Account unavailable",
+    );
+    await expect(
+      user.action(api.assets.sign, { bookId: mine, keys: [] }),
+    ).rejects.toThrow();
+    await flush();
+    expect(await t.run((ctx) => ctx.db.get("books", mine))).toBeNull();
+    expect(
+      await t.run((ctx) => ctx.db.get("workspaceAccounts", personal)),
+    ).toBeNull();
+    expect(await t.run((ctx) => ctx.db.query("settings").first())).toBeNull();
+    expect(
+      (await t.run((ctx) => client.listTeams(ctx, "user_1", paginationOpts)))
+        .page,
+    ).toEqual([]);
+    expect(
+      await t.run((ctx) => ctx.db.get("books", shared.bookId)),
+    ).toBeTruthy();
+    expect(await other.query(api.books.get, { bookId: theirs })).toBeTruthy();
+    expect(Array.from(images.keys()).sort()).toEqual([sheet, key].sort());
+  });
   test("isolation, review gates, versioning, free dialogue edits, exports and removal", async () => {
     const { t, user, other, flush } = setup();
     await expect(t.mutation(api.books.create, brief)).rejects.toThrow();
@@ -140,7 +294,11 @@ describe("Book studio", () => {
       if (!state) throw Error("Missing story");
       return state;
     };
-    const scope = { userId: "user_1", bookId };
+    const scope = {
+      workspaceId: await user.mutation(api.workspaces.ensure, {}),
+      bookId,
+    };
+    await other.mutation(api.workspaces.ensure, {});
     expect(validateKey(scope, prefix(scope) + "cover/v1.jpg")).toBeTruthy();
     expect(() => validateKey(scope, prefix(scope) + "../other")).toThrow();
     expect(await other.query(api.books.get, { bookId })).toBeNull();
@@ -175,7 +333,7 @@ describe("Book studio", () => {
       pages: board.pages.map((p, i) => ({
         id: p._id,
         pageNumber: i + 1,
-        layout: i === 0 ? "wide-top" : "wide-bottom",
+        layout: i === 0 ? ("wide-top" as const) : ("wide-bottom" as const),
         vignettes: [
           panel,
           { ...panel, vignetteId: "1b" },
@@ -200,6 +358,30 @@ describe("Book studio", () => {
       drafts: false,
     });
     const ready = await get();
+    expect(ready.book).toMatchObject({
+      workspaceId: scope.workspaceId,
+      createdBy: "user_1",
+      updatedBy: "user_1",
+    });
+    expect(ready.latest).toMatchObject({ ...scope, createdBy: "user_1" });
+    expect(ready.latest?.pdfKey).toMatch(
+      `workspaces/${scope.workspaceId}/books/${bookId}/exports/`,
+    );
+    const usage = await t.run((ctx) =>
+      ctx.db
+        .query("usageEvents")
+        .withIndex("by_workspaceId_createdAt", (q) =>
+          q.eq("workspaceId", scope.workspaceId),
+        )
+        .first(),
+    );
+    expect(usage).toMatchObject({ ...scope, actorId: "user_1" });
+    await expect(
+      other.query(api.books.history, {
+        pageId: ready.pages[0]._id,
+        paginationOpts,
+      }),
+    ).rejects.toThrow();
     expect(ready.book.status).toBe("ready");
     expect(ready.latest?.pageCount).toBe(3);
     expect(

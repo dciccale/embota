@@ -16,6 +16,7 @@ import type * as http from "../http.js";
 import type * as jobs from "../jobs.js";
 import type * as render from "../render.js";
 import type * as storage from "../storage.js";
+import type * as workspaces from "../workspaces.js";
 
 import type {
   ApiFromModules,
@@ -32,6 +33,7 @@ declare const fullApi: ApiFromModules<{
   jobs: typeof jobs;
   render: typeof render;
   storage: typeof storage;
+  workspaces: typeof workspaces;
 }>;
 
 /**
@@ -61,6 +63,7 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
+  teams: import("@clipin/convex-teams/_generated/component.js").ComponentApi<"teams">;
   workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };

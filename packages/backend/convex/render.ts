@@ -21,7 +21,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { job, task } from "./jobs";
-import { owner } from "./schema";
+import { workflowScope } from "./schema";
 import { prefix, storage } from "./storage";
 
 export const generate = internalAction({
@@ -181,11 +181,16 @@ export const generate = internalAction({
   },
 });
 export const renderBookPdf = internalAction({
-  args: { ...owner, workflowId: vWorkflowId, exportId: v.id("bookExports") },
+  args: {
+    ...workflowScope,
+    workflowId: vWorkflowId,
+    exportId: v.id("bookExports"),
+  },
   handler: async (ctx, a): Promise<void> => {
     const data = await ctx.runQuery(internal.jobs.snapshot, {
       bookId: a.bookId,
-      userId: a.userId,
+      workspaceId: a.workspaceId,
+      actorId: a.actorId,
       workflowId: a.workflowId,
       operation: "export",
     });

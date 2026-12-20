@@ -7,23 +7,23 @@ import {
 import { type Infer, v } from "convex/values";
 import { components, internal } from "./_generated/api";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { load, type Owner, owned } from "./access";
+import { load, owned, type WorkflowScope } from "./access";
 import {
   character,
   coverSpec,
   format,
-  owner,
   scene,
   status,
   styleSheet,
   tier,
   usage,
+  workflowScope,
 } from "./schema";
 
 export const workflow = new WorkflowManager(components.workflow, {
   workpoolOptions: { maxParallelism: 4 },
 });
-const run = { ...owner, workflowId: vWorkflowId };
+const run = { ...workflowScope, workflowId: vWorkflowId };
 const pageArgs = {
   pageId: v.id("pages"),
   tier,
@@ -140,9 +140,9 @@ const result = v.union(
 export const save = internalMutation({
   args: { ...job, usage: v.object(usage), result },
   handler: async (ctx, a) => {
-    const { bookId, userId, result: r, operation, usage } = a;
-    const id = { bookId, userId };
-    const book = owned(await ctx.db.get("books", bookId), userId);
+    const { bookId, workspaceId, result: r, operation, usage } = a;
+    const id = { bookId, workspaceId, createdBy: a.actorId };
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
     if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
       throw Error("Inactive workflow");
     if (
@@ -156,7 +156,9 @@ export const save = internalMutation({
       return;
     const now = Date.now();
     await ctx.db.insert("usageEvents", {
-      ...id,
+      workspaceId,
+      bookId,
+      actorId: a.actorId,
       ...usage,
       operation,
       stage: r.kind,
@@ -222,13 +224,13 @@ export const save = internalMutation({
         return ctx.db.patch("books", bookId, { coverIssues: r.issues });
       case "page":
       case "qa": {
-        const page = owned(await ctx.db.get("pages", r.pageId), userId);
+        const page = owned(await ctx.db.get("pages", r.pageId), workspaceId);
         if (page.bookId !== bookId) throw Error("Wrong page");
         if (r.kind === "qa") {
           if (!page.activeVersionId) throw Error("Missing artwork");
           const current = owned(
             await ctx.db.get("pageVersions", page.activeVersionId),
-            userId,
+            workspaceId,
           );
           if (current.pageId !== page._id || current.bookId !== bookId)
             throw Error("Wrong version");
@@ -239,7 +241,7 @@ export const save = internalMutation({
           if (r.previous) {
             const original = owned(
               await ctx.db.get("pageVersions", r.previous),
-              userId,
+              workspaceId,
             );
             if (original.pageId !== page._id || original.bookId !== bookId)
               throw Error("Wrong version");
@@ -304,16 +306,16 @@ export const transition = internalMutation({
 });
 export const finish = internalMutation({
   args: {
-    context: v.object(owner),
+    context: v.object(workflowScope),
     workflowId: vWorkflowId,
     result: vResultValidator,
   },
   handler: async (ctx, a) => {
-    const { bookId, userId } = a.context;
+    const { bookId, workspaceId } = a.context;
     const book = await ctx.db.get("books", bookId);
     if (
       !book ||
-      book.userId !== userId ||
+      book.workspaceId !== workspaceId ||
       book.activeWorkflowId !== a.workflowId ||
       book.status === "deleting"
     )
@@ -341,10 +343,11 @@ export const finish = internalMutation({
     } else await workflow.cleanup(ctx, a.workflowId);
   },
 });
-function runner(step: WorkflowCtx, scope: Owner) {
+function runner(step: WorkflowCtx, scope: WorkflowScope) {
   const base = {
     bookId: scope.bookId,
-    userId: scope.userId,
+    workspaceId: scope.workspaceId,
+    actorId: scope.actorId,
     workflowId: step.workflowId,
   };
   const invoke = (task: Infer<typeof taskValidator>, repairId?: string) =>
@@ -387,7 +390,7 @@ const taskValidator = task,
 export const createBookWorkflow = workflow
   .define({
     args: {
-      ...owner,
+      ...workflowScope,
       keepNarration: v.boolean(),
       reviewStoryboard: v.boolean(),
       finishing,
@@ -432,7 +435,8 @@ export const createBookWorkflow = workflow
     if (a.finishing?.autoRepair) {
       const plan = await step.runQuery(internal.jobs.repairs, {
         bookId: a.bookId,
-        userId: a.userId,
+        workspaceId: a.workspaceId,
+        actorId: a.actorId,
         workflowId: step.workflowId,
       });
       if (plan.cover) {
@@ -468,7 +472,7 @@ export const createBookWorkflow = workflow
     await pdf("digital");
   });
 export const regeneratePageWorkflow = workflow
-  .define({ args: { ...owner, pageId: pageArgs.pageId, tier } })
+  .define({ args: { ...workflowScope, pageId: pageArgs.pageId, tier } })
   .handler(async (step, a): Promise<void> => {
     const r = runner(step, a);
     await r.change(
@@ -479,7 +483,11 @@ export const regeneratePageWorkflow = workflow
   });
 export const editPageWorkflow = workflow
   .define({
-    args: { ...owner, pageId: pageArgs.pageId, instruction: v.string() },
+    args: {
+      ...workflowScope,
+      pageId: pageArgs.pageId,
+      instruction: v.string(),
+    },
   })
   .handler(async (step, a): Promise<void> => {
     const r = runner(step, a);
@@ -491,11 +499,11 @@ export const editPageWorkflow = workflow
     });
   });
 export const exportBookPdfWorkflow = workflow
-  .define({ args: { ...owner, format } })
+  .define({ args: { ...workflowScope, format } })
   .handler(async (step, a): Promise<void> => runner(step, a).pdf(a.format));
 
 export const regenerateCoverWorkflow = workflow
-  .define({ args: owner })
+  .define({ args: workflowScope })
   .handler(async (step, a): Promise<void> => {
     const { invoke } = runner(step, a);
     await invoke({ kind: "cover" });

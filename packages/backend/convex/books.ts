@@ -16,9 +16,15 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { load, owned, requireUserId } from "./access";
+import { load, owned } from "./access";
 import { finishing, workflow } from "./jobs";
-import { brief, format, owner, scene, tier } from "./schema";
+import { brief, format, scene, tier } from "./schema";
+
+import {
+  currentWorkspace,
+  ensureWorkspace,
+  requireWorkspace,
+} from "./workspaces";
 
 const limiter = new RateLimiter(components.rateLimiter, {
   generate: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
@@ -30,10 +36,14 @@ const id = { bookId: v.id("books") };
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
-    const userId = await requireUserId(ctx);
+    const current = await currentWorkspace(ctx);
+    if (!current) return { page: [], isDone: true, continueCursor: "" };
+    const { workspaceId } = current;
     const result = await ctx.db
       .query("books")
-      .withIndex("by_userId_updatedAt", (q) => q.eq("userId", userId))
+      .withIndex("by_workspaceId_updatedAt", (q) =>
+        q.eq("workspaceId", workspaceId),
+      )
       .order("desc")
       .paginate(paginationOpts);
     return {
@@ -63,45 +73,54 @@ export const list = query({
 export const get = query({
   args: { bookId: v.string() },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
+    const current = await currentWorkspace(ctx);
+    if (!current) return null;
+    const { workspaceId } = current;
     const bookId = ctx.db.normalizeId("books", a.bookId);
-    if (!bookId || (await ctx.db.get("books", bookId))?.userId !== userId)
+    if (
+      !bookId ||
+      (await ctx.db.get("books", bookId))?.workspaceId !== workspaceId
+    )
       return null;
-    return load(ctx, { bookId, userId });
+    return load(ctx, { bookId, workspaceId });
   },
 });
 export const history = query({
   args: { pageId: v.id("pages"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
-    const page = owned(await ctx.db.get("pages", a.pageId), userId);
-    owned(await ctx.db.get("books", page.bookId), userId);
+    const { workspaceId } = await requireWorkspace(ctx);
+    const page = owned(await ctx.db.get("pages", a.pageId), workspaceId);
+    owned(await ctx.db.get("books", page.bookId), workspaceId);
     const versions = await ctx.db
       .query("pageVersions")
       .withIndex("by_pageId", (q) => q.eq("pageId", a.pageId))
       .order("desc")
       .paginate(a.paginationOpts);
     for (const version of versions.page)
-      if (owned(version, userId).bookId !== page.bookId)
+      if (owned(version, workspaceId).bookId !== page.bookId)
         throw Error("Wrong book");
     return versions;
   },
 });
 export const check = internalQuery({
-  args: owner,
-  handler: async (ctx, a) =>
-    owned(await ctx.db.get("books", a.bookId), a.userId),
+  args: id,
+  handler: async (ctx, { bookId }) => {
+    const { workspaceId } = await requireWorkspace(ctx);
+    return owned(await ctx.db.get("books", bookId), workspaceId);
+  },
 });
 export const create = mutation({
   args: { ...brief, reviewStoryboard: v.boolean(), finishing },
   handler: async (ctx, a): Promise<Id<"books">> => {
-    const userId = await requireUserId(ctx);
-    await limit(ctx, userId);
+    const { workspaceId, actorId } = await ensureWorkspace(ctx);
+    await limit(ctx, actorId);
     const spec = briefSchema.parse(a);
     const now = Date.now();
     const bookId = await ctx.db.insert("books", {
       ...spec,
-      userId,
+      workspaceId,
+      createdBy: actorId,
+      updatedBy: actorId,
       title: spec.userPrompt.slice(0, 54),
       narration: spec.keepNarration ? spec.userPrompt : undefined,
       reviewStoryboard: a.reviewStoryboard,
@@ -112,7 +131,7 @@ export const create = mutation({
       revision: 0,
       sheetVersion: 0,
     });
-    const context = { userId, bookId };
+    const context = { workspaceId, actorId, bookId };
     const activeWorkflowId = await workflow.start(
       ctx,
       internal.jobs.createBookWorkflow,
@@ -137,13 +156,16 @@ export const characters = mutation({
     ),
   },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
-    const { book, characters } = await load(ctx, { userId, bookId: a.bookId });
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { book, characters } = await load(ctx, {
+      workspaceId,
+      bookId: a.bookId,
+    });
     if (book.status !== "awaiting_character_approval" || !book.activeWorkflowId)
       throw new ConvexError("Character review is closed.");
     if (a.approve && characters.some((c) => !c.sheetImageKey))
       throw new ConvexError("Regenerate the sheet after adding a photo.");
-    if (!a.approve) await limit(ctx, userId);
+    if (!a.approve) await limit(ctx, actorId);
     for (const c of characters) {
       const description = characterSchema.shape.description.parse(
         a.descriptions.find((d) => d.slug === c.slug)?.description,
@@ -159,6 +181,7 @@ export const characters = mutation({
       });
     }
     await ctx.db.patch("books", book._id, {
+      updatedBy: actorId,
       status: a.approve ? "generating_storyboard" : "generating_bible",
     });
     await workflow.sendEvent(ctx, {
@@ -172,10 +195,10 @@ const update = v.object({ ...scene, id: v.id("pages") });
 export const savePages = mutation({
   args: { ...id, pages: v.array(update), revision: v.number() },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
     const { book, characters, pages } = await load(ctx, {
       bookId: a.bookId,
-      userId,
+      workspaceId,
     });
     if (
       !["awaiting_storyboard_approval", "ready", "reviewing_drafts"].includes(
@@ -204,6 +227,7 @@ export const savePages = mutation({
     }
     if (!changed) return book.revision;
     await ctx.db.patch("books", book._id, {
+      updatedBy: actorId,
       updatedAt: Date.now(),
       revision: book.revision + 1,
     });
@@ -217,8 +241,8 @@ export const approve = mutation({
     drafts: v.boolean(),
   },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
-    const book = owned(await ctx.db.get("books", a.bookId), userId);
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
     const board = a.stage === "storyboard";
     if (
       !book.activeWorkflowId ||
@@ -227,6 +251,7 @@ export const approve = mutation({
     )
       throw Error("Invalid review");
     await ctx.db.patch("books", book._id, {
+      updatedBy: actorId,
       status: board && a.drafts ? "generating_drafts" : "generating_finals",
     });
     await workflow.sendEvent(ctx, {
@@ -239,11 +264,11 @@ export const approve = mutation({
 export const selectVersion = mutation({
   args: { ...id, versionId: v.id("pageVersions") },
   handler: async (ctx, a) => {
-    const userId = await requireUserId(ctx);
-    const { book, pages } = await load(ctx, { bookId: a.bookId, userId });
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { book, pages } = await load(ctx, { bookId: a.bookId, workspaceId });
     const version = owned(
       await ctx.db.get("pageVersions", a.versionId),
-      userId,
+      workspaceId,
     );
     if (
       book.status !== "ready" ||
@@ -257,6 +282,7 @@ export const selectVersion = mutation({
       updatedAt: Date.now(),
     });
     await ctx.db.patch("books", book._id, {
+      updatedBy: actorId,
       revision: book.revision + 1,
       updatedAt: Date.now(),
     });
@@ -276,10 +302,10 @@ const action = v.union(
 export const run = mutation({
   args: { ...id, action },
   handler: async (ctx, { bookId, action }): Promise<void> => {
-    const userId = await requireUserId(ctx);
-    const context = { userId, bookId };
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const context = { workspaceId, actorId, bookId };
     const { book, pages } = await load(ctx, context);
-    await limit(ctx, userId);
+    await limit(ctx, actorId);
     if (action.kind === "retry") {
       if (book.status !== "failed" || !book.activeWorkflowId)
         throw Error("Nothing to retry");
@@ -289,6 +315,7 @@ export const run = mutation({
       });
       const failure = steps.page.find((s) => s.runResult?.kind === "failed");
       await ctx.db.patch("books", bookId, {
+        updatedBy: actorId,
         status: "generating_finals",
         errorMessage: undefined,
       });
@@ -347,6 +374,7 @@ export const run = mutation({
                 opts,
               );
     await ctx.db.patch("books", bookId, {
+      updatedBy: actorId,
       status: action.kind === "export" ? "exporting_pdf" : "generating_finals",
       activeWorkflowId,
       updatedAt: Date.now(),

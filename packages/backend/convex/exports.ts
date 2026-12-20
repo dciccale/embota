@@ -2,9 +2,9 @@ import { vWorkflowId } from "@convex-dev/workflow";
 import { v } from "convex/values";
 import { internalMutation } from "./_generated/server";
 import { load, owned } from "./access";
-import { format, owner } from "./schema";
+import { format, workflowScope } from "./schema";
 export const begin = internalMutation({
-  args: { ...owner, workflowId: vWorkflowId, format },
+  args: { ...workflowScope, workflowId: vWorkflowId, format },
   handler: async (ctx, a) => {
     const { book, pages, latest } = await load(ctx, a);
     if (
@@ -16,7 +16,8 @@ export const begin = internalMutation({
       throw Error("Final artwork required");
     return ctx.db.insert("bookExports", {
       bookId: a.bookId,
-      userId: a.userId,
+      workspaceId: a.workspaceId,
+      createdBy: a.actorId,
       versionNumber: (latest?.versionNumber ?? 0) + 1,
       revision: book.revision,
       format: a.format,
@@ -28,15 +29,18 @@ export const begin = internalMutation({
 });
 export const complete = internalMutation({
   args: {
-    ...owner,
+    ...workflowScope,
     workflowId: vWorkflowId,
     exportId: v.id("bookExports"),
     pdfKey: v.string(),
     fileSizeBytes: v.number(),
   },
   handler: async (ctx, a) => {
-    const book = owned(await ctx.db.get("books", a.bookId), a.userId);
-    const item = owned(await ctx.db.get("bookExports", a.exportId), a.userId);
+    const book = owned(await ctx.db.get("books", a.bookId), a.workspaceId);
+    const item = owned(
+      await ctx.db.get("bookExports", a.exportId),
+      a.workspaceId,
+    );
     if (
       book.activeWorkflowId !== a.workflowId ||
       item.bookId !== book._id ||

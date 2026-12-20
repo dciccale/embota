@@ -28,7 +28,7 @@ http.route({
       })
       .safeParse(event);
     if (deleted.success)
-      await ctx.scheduler.runAfter(0, internal.assets.purge, {
+      await ctx.runMutation(internal.workspaces.deleteAccount, {
         userId: deleted.data.data.id,
       });
     return new Response(null, { status: 204 });

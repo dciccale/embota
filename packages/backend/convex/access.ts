@@ -1,22 +1,23 @@
 import { ConvexError } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
-export type Owner = { userId: string; bookId: Id<"books"> };
-export async function requireUserId(ctx: Pick<QueryCtx, "auth">) {
-  const identity = await ctx.auth.getUserIdentity();
-  if (!identity?.subject || !/^[a-zA-Z0-9_-]+$/.test(identity.subject))
-    throw new ConvexError("Sign in first.");
-  return identity.subject;
-}
-export function owned<T extends { userId: string }>(
+export type BookScope = {
+  workspaceId: Id<"workspaceAccounts">;
+  bookId: Id<"books">;
+};
+export type WorkflowScope = BookScope & { actorId: string };
+export function owned<T extends { workspaceId: Id<"workspaceAccounts"> }>(
   doc: T | null,
-  userId: string,
+  workspaceId: Id<"workspaceAccounts">,
 ) {
-  if (!doc || doc.userId !== userId) throw new ConvexError("Book unavailable.");
+  if (!doc || doc.workspaceId !== workspaceId)
+    throw new ConvexError("Book unavailable.");
   return doc;
 }
-export async function load(ctx: QueryCtx, { userId, bookId }: Owner) {
-  const book = owned(await ctx.db.get("books", bookId), userId);
+export async function load(ctx: QueryCtx, { workspaceId, bookId }: BookScope) {
+  if (!(await ctx.db.get("workspaceAccounts", workspaceId)))
+    throw new ConvexError("Workspace unavailable.");
+  const book = owned(await ctx.db.get("books", bookId), workspaceId);
   const characters = await ctx.db
     .query("characters")
     .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
@@ -36,7 +37,7 @@ export async function load(ctx: QueryCtx, { userId, bookId }: Owner) {
     ),
   );
   for (const doc of [...characters, ...pages, ...active, latest])
-    if (doc && owned(doc, userId).bookId !== bookId)
+    if (doc && owned(doc, workspaceId).bookId !== bookId)
       throw new ConvexError("Wrong book");
   return {
     book,

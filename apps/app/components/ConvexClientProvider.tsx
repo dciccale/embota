@@ -1,9 +1,10 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { ConvexReactClient } from "convex/react";
+import { api } from "@embota/backend/api";
+import { ConvexReactClient, useConvexAuth, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 if (!convexUrl) {
@@ -12,10 +13,37 @@ if (!convexUrl) {
 }
 const convex = new ConvexReactClient(convexUrl);
 
+function PersonalWorkspace({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useConvexAuth();
+  const ensure = useMutation(api.workspaces.ensure);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!isAuthenticated || failed) return;
+    let active = true;
+    ensure({}).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [ensure, isAuthenticated, failed]);
+  if (isAuthenticated && failed)
+    return (
+      <main>
+        <p role="alert">We couldn't open your library.</p>
+        <button type="button" onClick={() => setFailed(false)}>
+          Try again
+        </button>
+      </main>
+    );
+  return children;
+}
+
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-      {children}
+      <PersonalWorkspace key={userId}>{children}</PersonalWorkspace>
     </ConvexProviderWithClerk>
   );
 }

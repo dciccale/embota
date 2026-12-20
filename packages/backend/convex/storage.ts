@@ -1,20 +1,16 @@
 import { AwsClient } from "aws4fetch";
 import { XMLParser } from "fast-xml-parser";
-import type { Owner } from "./access";
-export function prefix({
-  userId,
-  bookId,
-}: {
-  userId: string;
-  bookId?: string;
-}) {
-  if (!/^[a-zA-Z0-9_-]+$/.test(userId)) throw Error("Invalid owner");
-  return "users/" + userId + "/" + (bookId ? "books/" + bookId + "/" : "");
+import type { BookScope } from "./access";
+
+type StorageScope = Pick<BookScope, "workspaceId"> &
+  Partial<Pick<BookScope, "bookId">>;
+export function prefix({ workspaceId, bookId }: StorageScope) {
+  if (!/^[a-zA-Z0-9_-]+$/.test(workspaceId)) throw Error("Invalid owner");
+  return (
+    "workspaces/" + workspaceId + "/" + (bookId ? "books/" + bookId + "/" : "")
+  );
 }
-export function validateKey(
-  scope: { userId: string; bookId?: Owner["bookId"] },
-  key: string,
-) {
+export function validateKey(scope: StorageScope, key: string) {
   if (
     !key.startsWith(prefix(scope)) ||
     !/^[-a-zA-Z0-9_/.]+$/.test(key) ||
@@ -24,7 +20,7 @@ export function validateKey(
     throw Error("Invalid asset path");
   return key;
 }
-export function storage(scope: { userId: string; bookId?: Owner["bookId"] }) {
+export function storage(scope: StorageScope) {
   const {
     R2_ACCESS_KEY_ID: accessKeyId,
     R2_SECRET_ACCESS_KEY: secretAccessKey,

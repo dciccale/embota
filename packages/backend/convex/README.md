@@ -1,6 +1,12 @@
 # Embota backend
 
-Clerk issues the session. Public functions use its subject as the owner. Workflows carry that owner through internal steps. Every asset is private to a book prefix. Signed read links expire after ten minutes. The browser refreshes links before expiry.
+Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. Book creation also provisions it for direct API clients. The server verifies ownership and membership and resolves the workspace from the session. Clients cannot select another workspace.
+
+The workspace owns books, characters, pages, versions, exports and usage. Each workflow records who started it. R2 keys use `workspaces/<workspaceId>/books/<bookId>/`. Signed read links expire after ten minutes. The browser refreshes links before expiry.
+
+The signed Clerk deletion webhook closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace. It never uses authorship to select books for deletion.
+
+This schema requires workspace IDs. Before upgrading an installation with user-owned books, finish active workflows, migrate existing records and copy their R2 objects to the workspace paths. Empty installations need no data migration.
 
 The workflow pauses for cast approval, optional storyboard review and draft review. The workpool permits four concurrent steps. Every saved model result has a workflow operation ID so that replay can reuse the result. A provider can still charge for a call that fails before its result is saved.
 
@@ -14,4 +20,4 @@ Generate an RSA signing key pair with a key ID of `studio`. Upload only the publ
 
 ## Operations
 
-Use the [root setup guide](../../../README.md) for environment variables. Use `bun run test` from the backend workspace to exercise authorization and workflow behavior locally. The tests use the real workflow and rate limiter components with in-memory substitutes for cloud storage and model responses.
+Use the [root setup guide](../../../README.md) for environment variables. Use `bun run test` from the backend workspace to exercise authorization and workflow behavior locally. The tests use the real teams, workflow and rate limiter components with in-memory substitutes for cloud storage and model responses.

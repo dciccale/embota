@@ -6,7 +6,12 @@ const s = v.string(),
   n = v.number(),
   b = v.boolean(),
   strs = v.array(s);
-export const owner = { userId: s, bookId: v.id("books") };
+export const bookScope = {
+  workspaceId: v.id("workspaceAccounts"),
+  bookId: v.id("books"),
+};
+export const workflowScope = { ...bookScope, actorId: s };
+const authored = { ...bookScope, createdBy: s };
 export const tier = v.union(v.literal("draft"), v.literal("final"));
 export const format = v.union(v.literal("digital"), v.literal("print"));
 export const brief = {
@@ -98,6 +103,17 @@ export const status = v.union(
   v.literal("deleting"),
 );
 export default defineSchema({
+  workspaceAccounts: defineTable({
+    teamPublicId: s,
+    kind: v.union(
+      v.object({ type: v.literal("personal"), userId: s }),
+      v.object({ type: v.literal("shared") }),
+    ),
+    createdBy: s,
+  })
+    .index("by_personalOwner", ["kind.userId"])
+    .index("by_teamPublicId", ["teamPublicId"]),
+  deletedAccounts: defineTable({ userId: s }).index("by_userId", ["userId"]),
   settings: defineTable({
     userId: s,
     theme: v.union(v.literal("dark"), v.literal("light"), v.literal("system")),
@@ -105,7 +121,9 @@ export default defineSchema({
   }).index("by_userId", ["userId"]),
   books: defineTable({
     ...brief,
-    userId: s,
+    workspaceId: bookScope.workspaceId,
+    createdBy: s,
+    updatedBy: s,
     title: s,
     narration: v.optional(s),
     styleSheet: v.optional(styleSheet),
@@ -122,22 +140,18 @@ export default defineSchema({
     updatedAt: n,
     revision: n,
     reviewStoryboard: b,
-  })
-    .index("by_userId", ["userId"])
-    .index("by_userId_updatedAt", ["userId", "updatedAt"]),
+  }).index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"]),
   characters: defineTable({
-    ...owner,
+    ...authored,
     ...character,
     referencePhotoKey: v.optional(s),
     sheetImageKey: v.optional(s),
     sheetVersion: n,
     approved: b,
     updatedAt: n,
-  })
-    .index("by_bookId", ["bookId"])
-    .index("by_userId", ["userId"]),
+  }).index("by_bookId", ["bookId"]),
   pages: defineTable({
-    ...owner,
+    ...authored,
     ...scene,
     versionCount: n,
     activeVersionId: v.optional(v.id("pageVersions")),
@@ -153,7 +167,7 @@ export default defineSchema({
     .index("by_bookId", ["bookId"])
     .index("by_bookId_pageNumber", ["bookId", "pageNumber"]),
   pageVersions: defineTable({
-    ...owner,
+    ...authored,
     pageId: v.id("pages"),
     versionNumber: n,
     tier,
@@ -173,7 +187,7 @@ export default defineSchema({
     .index("by_pageId", ["pageId"])
     .index("by_bookId", ["bookId"]),
   bookExports: defineTable({
-    ...owner,
+    ...authored,
     versionNumber: n,
     revision: n,
     format,
@@ -190,7 +204,7 @@ export default defineSchema({
     createdAt: n,
   }).index("by_bookId", ["bookId"]),
   usageEvents: defineTable({
-    ...owner,
+    ...workflowScope,
     ...usage,
     stage: s,
     operation: s,
@@ -198,5 +212,5 @@ export default defineSchema({
   })
     .index("by_bookId", ["bookId"])
     .index("by_operation", ["bookId", "operation"])
-    .index("by_userId_createdAt", ["userId", "createdAt"]),
+    .index("by_workspaceId_createdAt", ["workspaceId", "createdAt"]),
 });

@@ -6,16 +6,16 @@ import {
   internalMutation,
   mutation,
 } from "./_generated/server";
-import { owned, requireUserId } from "./access";
+import { owned } from "./access";
 import { workflow } from "./jobs";
-import { owner } from "./schema";
+import { bookScope } from "./schema";
 import { prefix, storage, validateKey } from "./storage";
+import { requireWorkspace } from "./workspaces";
 export const sign = action({
   args: { bookId: v.id("books"), keys: v.array(v.string()) },
   handler: async (ctx, { bookId, keys }): Promise<Record<string, string>> => {
-    const userId = await requireUserId(ctx);
-    const scope = { userId, bookId };
-    const book = await ctx.runQuery(internal.books.check, scope);
+    const book = await ctx.runQuery(internal.books.check, { bookId });
+    const scope = { workspaceId: book.workspaceId, bookId };
     if (book.status === "deleting" || keys.length > 64)
       throw Error("Assets unavailable");
     const store = storage(scope);
@@ -36,9 +36,8 @@ export const reference = action({
     bytes: v.bytes(),
   },
   handler: async (ctx, { bookId, characterId, bytes }): Promise<void> => {
-    const userId = await requireUserId(ctx);
-    const scope = { userId, bookId };
-    const book = await ctx.runQuery(internal.books.check, scope);
+    const book = await ctx.runQuery(internal.books.check, { bookId });
+    const scope = { workspaceId: book.workspaceId, bookId };
     const image = new Uint8Array(bytes);
     const png =
       image[0] === 137 && image[1] === 80 && image[2] === 78 && image[3] === 71;
@@ -71,40 +70,61 @@ export const reference = action({
 });
 export const checkCharacter = internalMutation({
   args: {
-    ...owner,
+    ...bookScope,
     characterId: v.id("characters"),
     key: v.optional(v.string()),
   },
   handler: async (ctx, a) => {
-    const book = owned(await ctx.db.get("books", a.bookId), a.userId);
-    const c = owned(await ctx.db.get("characters", a.characterId), a.userId);
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    if (a.workspaceId !== workspaceId)
+      throw new ConvexError("Workspace unavailable.");
+    const book = owned(await ctx.db.get("books", a.bookId), a.workspaceId);
+    const c = owned(
+      await ctx.db.get("characters", a.characterId),
+      a.workspaceId,
+    );
     if (book.status !== "awaiting_character_approval" || c.bookId !== a.bookId)
       throw Error("Review closed");
-    if (a.key)
+    if (a.key) {
+      await ctx.db.patch("books", book._id, {
+        updatedBy: actorId,
+        updatedAt: Date.now(),
+      });
       await ctx.db.patch("characters", c._id, {
-        referencePhotoKey: a.key,
+        referencePhotoKey: validateKey(a, a.key),
         sheetImageKey: undefined,
         updatedAt: Date.now(),
       });
+    }
   },
 });
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
-    const userId = await requireUserId(ctx);
-    owned(await ctx.db.get("books", bookId), userId);
-    await ctx.scheduler.runAfter(0, internal.assets.purge, { userId, bookId });
+    const { workspaceId } = await requireWorkspace(ctx);
+    owned(await ctx.db.get("books", bookId), workspaceId);
+    await ctx.scheduler.runAfter(0, internal.assets.purge, {
+      workspaceId,
+      bookId,
+    });
   },
 });
-const deletion = { userId: v.string(), bookId: v.optional(v.id("books")) };
+const deletion = {
+  workspaceId: bookScope.workspaceId,
+  bookId: v.optional(v.id("books")),
+};
 export const freeze = internalMutation({
   args: deletion,
   handler: async (ctx, a) => {
-    const list = a.bookId
-      ? [owned(await ctx.db.get("books", a.bookId), a.userId)]
+    const target = a.bookId ? await ctx.db.get("books", a.bookId) : null;
+    if (a.bookId && !target) return [];
+    const list = target
+      ? [owned(target, a.workspaceId)]
       : await ctx.db
           .query("books")
-          .withIndex("by_userId", (q) => q.eq("userId", a.userId))
+          .withIndex("by_workspaceId_updatedAt", (q) =>
+            q.eq("workspaceId", a.workspaceId),
+          )
           .take(25);
     for (const b of list) {
       if (b.activeWorkflowId && b.status !== "deleting") {
@@ -123,42 +143,29 @@ export const freeze = internalMutation({
 export const purge = internalAction({
   args: deletion,
   handler: async (ctx, a): Promise<void> => {
-    const ids = await ctx.runMutation(internal.assets.freeze, a);
     try {
+      const ids = await ctx.runMutation(internal.assets.freeze, a);
       for (const bookId of ids) {
-        const scope = { userId: a.userId, bookId };
+        const scope = { workspaceId: a.workspaceId, bookId };
         await storage(scope).clear();
         while (!(await ctx.runMutation(internal.assets.drop, scope))) {}
       }
       if (!a.bookId) {
         if (ids.length === 25)
           await ctx.scheduler.runAfter(0, internal.assets.purge, a);
-        else {
-          await storage(a).clear();
-          await ctx.runMutation(internal.assets.removeSettings, {
-            userId: a.userId,
-          });
-        }
+        else await storage(a).clear();
       }
     } catch {
       await ctx.scheduler.runAfter(60000, internal.assets.purge, a);
     }
   },
 });
-export const removeSettings = internalMutation({
-  args: { userId: v.string() },
-  handler: async (ctx, a) => {
-    const settings = await ctx.db
-      .query("settings")
-      .withIndex("by_userId", (q) => q.eq("userId", a.userId))
-      .take(100);
-    for (const s of settings) await ctx.db.delete("settings", s._id);
-  },
-});
 export const drop = internalMutation({
-  args: owner,
+  args: bookScope,
   handler: async (ctx, a) => {
-    const b = owned(await ctx.db.get("books", a.bookId), a.userId);
+    const target = await ctx.db.get("books", a.bookId);
+    if (!target) return true;
+    const b = owned(target, a.workspaceId);
     if (b.status !== "deleting") throw Error("Deletion not started");
     for (const table of [
       "characters",
@@ -171,7 +178,8 @@ export const drop = internalMutation({
         .query(table)
         .withIndex("by_bookId", (q) => q.eq("bookId", a.bookId))
         .take(100);
-      for (const item of batch) await ctx.db.delete(owned(item, a.userId)._id);
+      for (const item of batch)
+        await ctx.db.delete(owned(item, a.workspaceId)._id);
       if (batch.length === 100) return false;
     }
     await ctx.db.delete("books", b._id);
@@ -182,7 +190,7 @@ export const drop = internalMutation({
   },
 });
 export const sweep = internalAction({
-  args: { ...owner, attempt: v.optional(v.number()) },
+  args: { ...bookScope, attempt: v.optional(v.number()) },
   handler: async (ctx, { attempt = 0, ...scope }): Promise<void> => {
     try {
       await storage(scope).clear();
