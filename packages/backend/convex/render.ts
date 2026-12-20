@@ -81,6 +81,8 @@ export const generate = internalAction({
       const refs = characters.flatMap((c) =>
         c.referencePhotoKey ? [c.referencePhotoKey] : [],
       );
+      if (task.round === 1 && book.edition && characters[0]?.sheetImageKey)
+        refs.push(characters[0].sheetImageKey);
       const { key, usage } = await image(
         "characters/sheet-v" + task.round,
         sheetPrompt(
@@ -88,6 +90,7 @@ export const generate = internalAction({
           characters.filter((c) => c.referencePhotoKey).map((c) => c.slug),
         ),
         refs,
+        task.round === 0 ? "draft" : "final",
       );
       await ctx.runMutation(internal.jobs.save, {
         ...a,

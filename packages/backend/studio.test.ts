@@ -3,9 +3,11 @@
 import { TeamsClient } from "@clipin/convex-teams";
 import teams from "@clipin/convex-teams/test";
 import limiter from "@convex-dev/rate-limiter/test";
+import stripeTest from "@convex-dev/stripe/test";
 import workflow from "@convex-dev/workflow/test";
 import { estimate, models } from "@embota/story-engine";
 import { convexTest } from "convex-test";
+import Stripe from "stripe";
 import { Webhook } from "svix";
 import {
   afterAll,
@@ -85,6 +87,7 @@ function setup() {
   const t = convexTest(schema, modules);
   teams.register(t);
   workflow.register(t);
+  stripeTest.register(t);
   limiter.register(t);
   return {
     t,
@@ -99,6 +102,11 @@ describe("Book studio", () => {
     vi.useFakeTimers();
   });
   beforeEach(() => {
+    vi.stubEnv(
+      "CONVEX_SITE_URL",
+      "https://acrobatic-possum-399.eu-west-1.convex.site",
+    );
+    vi.stubEnv("STRIPE_SECRET_KEY", undefined);
     vi.clearAllMocks();
     images.clear();
     calls.inspect.mockResolvedValue({
@@ -134,6 +142,7 @@ describe("Book studio", () => {
     });
   });
   afterAll(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
   });
   function group() {
@@ -151,6 +160,197 @@ describe("Book studio", () => {
       member = person("sam");
     return { t, owner, admin, member, person, flush };
   }
+  test("a verified preview waits for a matching payment and grants redraws once", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, person, t, flush } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const get = async () => await owner.query(api.books.get, { bookId });
+    expect((await get())?.book.status).toBe("draft");
+    expect(calls.illustrate).not.toHaveBeenCalled();
+    const unverified = person("ana", false);
+    await expect(
+      unverified.mutation(api.billing.preview, { bookId }),
+    ).rejects.toThrow("verified");
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    expect((await get())?.book.status).toBe("preview_ready");
+    expect(calls.illustrate).toHaveBeenCalledTimes(3);
+    const another = await owner.mutation(api.books.create, brief);
+    await expect(
+      owner.mutation(api.billing.preview, { bookId: another }),
+    ).rejects.toThrow("verified");
+    await expect(
+      owner.mutation(api.books.run, { bookId, action: { kind: "cover" } }),
+    ).rejects.toThrow();
+    const plan = "storybook" as const;
+    const order = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan,
+    });
+    expect(
+      (await owner.mutation(internal.billing.reserve, { bookId, plan }))._id,
+    ).toBe(order._id);
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId, plan: "studio" }),
+    ).rejects.toThrow();
+    const ids = { orderId: order._id, sessionId: "cs_test_session" };
+    await t.mutation(internal.billing.bind, ids);
+    const payment = {
+      ...ids,
+      paid: true,
+      bookId,
+      plan,
+      currency: "eur",
+      cents: 999,
+      orgId: order.workspaceId,
+    };
+    await expect(
+      t.mutation(internal.billing.settle, { ...payment, cents: 100 }),
+    ).rejects.toThrow();
+    await expect(
+      t.mutation(internal.billing.settle, { ...payment, sessionId: "wrong" }),
+    ).rejects.toThrow();
+    await t.mutation(internal.billing.settle, payment);
+    await t.mutation(internal.billing.settle, payment);
+    await flush();
+    expect((await get())?.book).toMatchObject({
+      status: "awaiting_character_approval",
+      edition: "storybook",
+      redraws: 3,
+    });
+    await owner.mutation(api.books.characters, {
+      bookId,
+      approve: true,
+      descriptions: cast.map(({ description, slug }) => ({
+        description,
+        slug,
+      })),
+    });
+    await flush();
+    expect((await get())?.pages).toHaveLength(2);
+    await expect(
+      owner.mutation(api.books.approve, {
+        bookId,
+        stage: "storyboard",
+        drafts: true,
+      }),
+    ).rejects.toThrow("Studio");
+    const upgrade = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan: "upgrade",
+    });
+    const upgradeIds = { orderId: upgrade._id, sessionId: "cs_test_upgrade" };
+    await t.mutation(internal.billing.bind, upgradeIds);
+    await t.mutation(internal.billing.settle, {
+      ...payment,
+      ...upgradeIds,
+      plan: "upgrade",
+      cents: 500,
+    });
+    expect((await get())?.book).toMatchObject({
+      edition: "studio",
+      redraws: 10,
+    });
+    await owner.mutation(api.books.approve, {
+      bookId,
+      stage: "storyboard",
+      drafts: true,
+    });
+    await flush();
+    expect((await get())?.book.status).toBe("reviewing_drafts");
+  });
+  test("signed Checkout events wait for payment and handle duplicate delivery", async () => {
+    const key = "sk_test_offline";
+    const secret = "whsec_offline";
+    vi.stubEnv("STRIPE_SECRET_KEY", key);
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
+    const { owner, t, flush } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const plan = "studio" as const;
+    const order = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan,
+    });
+    await t.mutation(internal.billing.bind, {
+      orderId: order._id,
+      sessionId: "cs_test_session",
+    });
+    const stripe = new Stripe(key);
+    async function deliver(id: string, paid: boolean, valid = true) {
+      const payload = JSON.stringify({
+        id,
+        object: "event",
+        created: Math.floor(Date.now() / 1000),
+        livemode: false,
+        type: paid
+          ? "checkout.session.async_payment_succeeded"
+          : "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_test_session",
+            object: "checkout.session",
+            mode: "payment",
+            payment_status: paid ? "paid" : "unpaid",
+            client_reference_id: order._id,
+            amount_total: 1499,
+            currency: "eur",
+            livemode: false,
+            metadata: {
+              app: "embota",
+              bookId,
+              orgId: order.workspaceId,
+              orderId: order._id,
+              plan,
+            },
+          },
+        },
+      });
+      const signature = stripe.webhooks.generateTestHeaderString({
+        payload,
+        secret: valid ? secret : "wrong",
+      });
+      return t.fetch("/stripe/webhook", {
+        method: "POST",
+        headers: { "stripe-signature": signature },
+        body: payload,
+      });
+    }
+    expect((await deliver("evt_invalid", true, false)).status).toBe(400);
+    expect((await deliver("evt_wait", false)).status).toBe(200);
+    expect((await owner.query(api.books.get, { bookId }))?.book.edition).toBe(
+      "unpaid",
+    );
+    expect((await deliver("evt_paid", true)).status).toBe(200);
+    expect((await deliver("evt_paid", true)).status).toBe(200);
+    await flush();
+    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
+      edition: "studio",
+      redraws: 10,
+      status: "awaiting_character_approval",
+    });
+    expect(calls.illustrate).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 3; i++)
+      calls.illustrate.mockRejectedValueOnce(Error("429"));
+    await owner.mutation(api.books.characters, {
+      bookId,
+      approve: false,
+      descriptions: cast.map(({ description, slug }) => ({
+        description,
+        slug,
+      })),
+    });
+    await flush();
+    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
+      status: "failed",
+      redraws: 10,
+    });
+    await owner.mutation(api.books.run, { bookId, action: { kind: "retry" } });
+    await flush();
+    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
+      status: "awaiting_character_approval",
+      redraws: 9,
+    });
+  });
   test("email delivery is opt-in and reports failure without losing the manual link", async () => {
     const { owner, member } = group();
     const workspaceId = await owner.mutation(api.workspaces.create, {

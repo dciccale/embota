@@ -131,6 +131,8 @@ export const freeze = internalMutation({
           )
           .take(25);
     for (const b of list) {
+      if (b.pendingOrder && target)
+        throw new ConvexError("Cancel checkout before deleting this book.");
       if (b.activeWorkflowId && b.status !== "deleting") {
         if (b.status !== "failed")
           await workflow.cancel(ctx, b.activeWorkflowId);

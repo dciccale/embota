@@ -14,10 +14,11 @@ export default function Brief() {
 }
 function BookForm() {
   const current = useQuery(api.workspaces.current, {});
+  const billing = useQuery(api.billing.options, {});
   const create = useMutation(api.books.create),
     router = useRouter();
   const { busy, notice, run } = useTask();
-  if (!current) return null;
+  if (!current || !billing) return null;
   return (
     <section className="narrow">
       <div className="heading">
@@ -126,26 +127,38 @@ function BookForm() {
           </label>
         </div>
         <CompositionPicker />
-        <label>
-          <input type="checkbox" name="review" defaultChecked /> Review the
-          storyboard before rendering
-        </label>
-        <small>
-          Leave this unchecked to finish the book automatically after you
-          approve the characters.
-        </small>
-        <label>
-          <input type="checkbox" name="repair" defaultChecked /> Automatically
-          correct illustration errors
-        </label>
-        <small>
-          Generation uses paid AI services. Automatic corrections can add up to
-          two image edits per book, about $0.14 plus review costs. You can
-          inspect any remaining issues in the studio.
-        </small>
+        {billing.enabled ? (
+          <p>
+            Save your brief first.{" "}
+            {billing.used
+              ? "Choose a book edition on the next screen."
+              : "You can preview two illustrated pages once per verified account."}{" "}
+            No payment is taken here.
+          </p>
+        ) : (
+          <>
+            <label>
+              <input type="checkbox" name="review" defaultChecked /> Review the
+              storyboard before rendering
+            </label>
+            <small>
+              Leave this unchecked to finish the book automatically after you
+              approve the characters.
+            </small>
+            <label>
+              <input type="checkbox" name="repair" defaultChecked />{" "}
+              Automatically correct illustration errors
+            </label>
+            <small>
+              Generation uses paid AI services. Automatic corrections can add up
+              to two image edits per book, about $0.14 plus review costs. You
+              can inspect any remaining issues in the studio.
+            </small>
+          </>
+        )}
         {notice}
         <button className="primary" type="submit" disabled={busy}>
-          Create characters →
+          {billing.enabled ? "Save brief →" : "Create characters →"}
         </button>
       </form>
     </section>

@@ -488,3 +488,29 @@ body:has(dialog[open]) {
     max-width: 35vw;
   }
 }
+.sample-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 20px;
+  align-items: center;
+  margin: 28px 0;
+}
+.sample-pages > div {
+  position: relative;
+}
+.sample-pages img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+.sample-pages > div::after {
+  content: "Embota · Preview";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  color: white;
+  font: 700 13px sans-serif;
+  background: #19374b99;
+  padding: 6px 12px;
+  border-radius: 20px;
+}

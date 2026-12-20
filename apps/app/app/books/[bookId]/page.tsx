@@ -3,6 +3,7 @@ import { api } from "@embota/backend/api";
 import { compositionLabels } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
+import { Billing } from "@/components/billing";
 import { Board } from "@/components/board";
 import { Characters } from "@/components/characters";
 import { Spreads } from "@/components/spreads";
@@ -33,10 +34,11 @@ function Book() {
         <p>
           {label(book.status)} · {book.targetPageCount} pages ·{" "}
           {book.language.toUpperCase()} ·{" "}
-          {compositionLabels[book.composition ?? "auto"]} · Est.{" "}
-          {money(book.totalCostMicros)}
+          {compositionLabels[book.composition ?? "auto"]}
+          {!book.edition && <> · Est. {money(book.totalCostMicros)}</>}
         </p>
       </div>
+      {book.edition && <Billing story={story} />}
       {book.narration && (
         <details className="manuscript card">
           <summary>
@@ -48,7 +50,8 @@ function Book() {
           </small>
         </details>
       )}
-      {book.status === "failed" ? (
+      {book.status === "draft" ||
+      book.status === "preview_ready" ? null : book.status === "failed" ? (
         <div className="card">
           <p className="error">{book.errorMessage}</p>
           {task.notice}

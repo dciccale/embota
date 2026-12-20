@@ -1,0 +1,205 @@
+import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
+import { ConvexError, v } from "convex/values";
+import { offers } from "../catalog";
+import { developmentSite } from "../stripeSandbox";
+import { components, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import {
+  internalMutation,
+  type MutationCtx,
+  mutation,
+  type QueryCtx,
+  query,
+} from "./_generated/server";
+import { owned, type WorkflowScope } from "./access";
+import { workflow } from "./jobs";
+import { plan } from "./schema";
+import { requireWorkspace } from "./workspaces";
+
+const limits = new RateLimiter(components.rateLimiter, {
+  previews: { kind: "fixed window", rate: 100, period: DAY },
+});
+export function billingEnabled() {
+  return (
+    process.env.CONVEX_SITE_URL !== developmentSite ||
+    !!process.env.STRIPE_SECRET_KEY
+  );
+}
+async function trial(ctx: QueryCtx, actorId: string) {
+  return ctx.db
+    .query("trials")
+    .withIndex("by_actor", (q) => q.eq("actorId", actorId))
+    .unique();
+}
+export const options = query({
+  args: {},
+  handler: async (ctx) => {
+    const { actorId, role } = await requireWorkspace(ctx);
+    return {
+      enabled: billingEnabled(),
+      owner: role === "owner",
+      verified: (await ctx.auth.getUserIdentity())?.emailVerified === true,
+      used: !!(await trial(ctx, actorId)),
+    };
+  },
+});
+async function start(
+  ctx: MutationCtx,
+  context: WorkflowScope,
+  book: Doc<"books">,
+  preview: boolean,
+) {
+  const activeWorkflowId = await workflow.start(
+    ctx,
+    internal.jobs.createBookWorkflow,
+    {
+      ...context,
+      keepNarration: book.keepNarration,
+      reviewStoryboard: true,
+      preview,
+      finishing: { autoRepair: true, skipDrafts: true },
+    },
+    { context, onComplete: internal.jobs.finish, startAsync: true },
+  );
+  await ctx.db.patch("books", book._id, {
+    activeWorkflowId,
+    reviewStoryboard: true,
+    status: "generating_bible",
+    updatedAt: Date.now(),
+  });
+}
+export const preview = mutation({
+  args: { bookId: v.id("books") },
+  handler: async (ctx, { bookId }) => {
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    if (
+      book.edition !== "unpaid" ||
+      book.status !== "draft" ||
+      book.pendingOrder ||
+      book.createdBy !== actorId
+    )
+      throw new ConvexError("Preview unavailable.");
+    if (
+      !(await ctx.auth.getUserIdentity())?.emailVerified ||
+      (await trial(ctx, actorId))
+    )
+      throw new ConvexError("One preview per verified account.");
+    const { ok } = await limits.limit(ctx, "previews");
+    if (!ok)
+      throw new ConvexError(
+        "Today's preview limit has been reached. Try again tomorrow.",
+      );
+    await ctx.db.insert("trials", { actorId, bookId });
+    await ctx.db.patch("books", bookId, { edition: "preview" });
+    await start(ctx, { workspaceId, actorId, bookId }, book, true);
+  },
+});
+export async function reserveRedraw(ctx: MutationCtx, book: Doc<"books">) {
+  if (!book.edition) return;
+  if (!book.redraws || book.redraws < 1)
+    throw new ConvexError("No redraws left for this book.");
+  await ctx.db.patch("books", book._id, { pendingRedraw: true });
+}
+export const purchase = { bookId: v.id("books"), plan };
+export const reserve = internalMutation({
+  args: purchase,
+  handler: async (ctx, { bookId, plan }) => {
+    const { workspaceId, actorId, role } = await requireWorkspace(ctx);
+    if (role !== "owner")
+      throw new ConvexError("Only the workspace owner can purchase.");
+    const b = owned(await ctx.db.get("books", bookId), workspaceId);
+    if (b.pendingOrder) {
+      const existing = await ctx.db.get("orders", b.pendingOrder);
+      if (existing?.plan === plan && existing.status === "pending")
+        return existing;
+      throw new ConvexError("Finish or cancel the current checkout first.");
+    }
+    const valid =
+      plan === "upgrade"
+        ? b.edition === "storybook" &&
+          b.status === "awaiting_storyboard_approval"
+        : plan === "redraws"
+          ? (b.edition === "storybook" || b.edition === "studio") &&
+            !b.redraws &&
+            ["ready", "awaiting_character_approval"].includes(b.status)
+          : (b.edition === "unpaid" && b.status === "draft") ||
+            (b.edition === "preview" && b.status === "preview_ready");
+    if (!valid)
+      throw new ConvexError("This purchase is unavailable for this book.");
+    const orderId = await ctx.db.insert("orders", {
+      workspaceId,
+      bookId,
+      actorId,
+      plan,
+      cents: offers[plan].cents,
+      status: "pending",
+    });
+    await ctx.db.patch("books", bookId, { pendingOrder: orderId });
+    const order = await ctx.db.get("orders", orderId);
+    if (!order) throw Error("Order creation failed.");
+    return order;
+  },
+});
+export const bind = internalMutation({
+  args: { orderId: v.id("orders"), sessionId: v.string() },
+  handler: async (ctx, { orderId, sessionId }) => {
+    const order = await ctx.db.get("orders", orderId);
+    if (
+      !order ||
+      order.status !== "pending" ||
+      (order.sessionId && order.sessionId !== sessionId)
+    )
+      throw Error("Checkout no longer available.");
+    await ctx.db.patch("orders", orderId, { sessionId });
+  },
+});
+export const settle = internalMutation({
+  args: {
+    orderId: v.id("orders"),
+    sessionId: v.string(),
+    paid: v.boolean(),
+    cents: v.number(),
+    currency: v.string(),
+    orgId: v.string(),
+    bookId: v.string(),
+    plan,
+  },
+  handler: async (ctx, a) => {
+    const order = await ctx.db.get("orders", a.orderId);
+    if (order?.status !== "pending") return;
+    const { workspaceId, actorId, bookId, plan } = order;
+    if (
+      order.sessionId !== a.sessionId ||
+      a.orgId !== workspaceId ||
+      a.bookId !== bookId ||
+      a.plan !== plan ||
+      a.currency !== "eur" ||
+      a.cents !== order.cents
+    )
+      throw Error("Checkout does not match order.");
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    if (book.pendingOrder !== order._id) throw Error("Unexpected order.");
+    await ctx.db.patch("orders", order._id, {
+      status: a.paid ? "paid" : "expired",
+    });
+    await ctx.db.patch("books", bookId, { pendingOrder: undefined });
+    if (!a.paid) return;
+    await ctx.db.patch("books", bookId, {
+      redraws: (book.redraws ?? 0) + offers[plan].redraws,
+      updatedAt: Date.now(),
+    });
+    if (plan === "redraws") return;
+    await ctx.db.patch("books", bookId, {
+      edition: plan === "upgrade" ? "studio" : plan,
+    });
+    if (plan === "upgrade") return;
+    if (book.edition === "preview" && book.activeWorkflowId) {
+      await ctx.db.patch("books", bookId, { status: "generating_bible" });
+      await workflow.sendEvent(ctx, {
+        workflowId: book.activeWorkflowId,
+        name: "purchase",
+      });
+    } else await start(ctx, { workspaceId, actorId, bookId }, book, false);
+  },
+});

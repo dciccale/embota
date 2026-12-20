@@ -90,6 +90,7 @@ export const usage = {
 };
 export const status = v.union(
   v.literal("draft"),
+  v.literal("preview_ready"),
   v.literal("generating_bible"),
   v.literal("awaiting_character_approval"),
   v.literal("generating_storyboard"),
@@ -102,7 +103,27 @@ export const status = v.union(
   v.literal("failed"),
   v.literal("deleting"),
 );
+export const plan = v.union(
+  v.literal("storybook"),
+  v.literal("studio"),
+  v.literal("upgrade"),
+  v.literal("redraws"),
+);
 export default defineSchema({
+  trials: defineTable({ actorId: s, bookId: v.id("books") }).index("by_actor", [
+    "actorId",
+  ]),
+  orders: defineTable({
+    ...workflowScope,
+    plan,
+    cents: n,
+    status: v.union(
+      v.literal("pending"),
+      v.literal("paid"),
+      v.literal("expired"),
+    ),
+    sessionId: v.optional(s),
+  }).index("by_book", ["bookId"]),
   workspaceAccounts: defineTable({
     teamPublicId: s,
     kind: v.union(
@@ -158,6 +179,17 @@ export default defineSchema({
     updatedAt: n,
     revision: n,
     reviewStoryboard: b,
+    edition: v.optional(
+      v.union(
+        v.literal("unpaid"),
+        v.literal("preview"),
+        v.literal("storybook"),
+        v.literal("studio"),
+      ),
+    ),
+    redraws: v.optional(n),
+    pendingRedraw: v.optional(b),
+    pendingOrder: v.optional(v.id("orders")),
   }).index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"]),
   characters: defineTable({
     ...authored,

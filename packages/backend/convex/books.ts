@@ -17,6 +17,7 @@ import {
   query,
 } from "./_generated/server";
 import { load, owned } from "./access";
+import { billingEnabled, reserveRedraw } from "./billing";
 import { finishing, workflow } from "./jobs";
 import { brief, format, scene, tier } from "./schema";
 
@@ -84,7 +85,15 @@ export const get = query({
       (await ctx.db.get("books", bookId))?.workspaceId !== workspaceId
     )
       return null;
-    return load(ctx, { bookId, workspaceId });
+    const story = await load(ctx, { bookId, workspaceId });
+    const pending = story.book.pendingOrder
+      ? await ctx.db.get("orders", story.book.pendingOrder)
+      : null;
+    return {
+      ...story,
+      pendingPlan: pending?.plan,
+      creator: story.book.createdBy === current.actorId,
+    };
   },
 });
 export const history = query({
@@ -128,6 +137,7 @@ export const create = mutation({
     await limit(ctx, actorId);
     const spec = briefSchema.parse(a);
     const now = Date.now();
+    const billed = billingEnabled();
     const bookId = await ctx.db.insert("books", {
       ...spec,
       workspaceId,
@@ -136,13 +146,15 @@ export const create = mutation({
       title: spec.userPrompt.slice(0, 54),
       narration: spec.keepNarration ? spec.userPrompt : undefined,
       reviewStoryboard: a.reviewStoryboard,
-      status: "generating_bible",
+      status: billed ? "draft" : "generating_bible",
+      edition: billed ? "unpaid" : undefined,
       createdAt: now,
       updatedAt: now,
       totalCostMicros: 0,
       revision: 0,
       sheetVersion: 0,
     });
+    if (billed) return bookId;
     const context = { workspaceId, actorId, bookId };
     const activeWorkflowId = await workflow.start(
       ctx,
@@ -177,7 +189,11 @@ export const characters = mutation({
       throw new ConvexError("Character review is closed.");
     if (a.approve && characters.some((c) => !c.sheetImageKey))
       throw new ConvexError("Regenerate the sheet after adding a photo.");
-    if (!a.approve) await limit(ctx, actorId);
+    if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
+    if (!a.approve) {
+      await limit(ctx, actorId);
+      await reserveRedraw(ctx, book);
+    }
     for (const c of characters) {
       const description = characterSchema.shape.description.parse(
         a.descriptions.find((d) => d.slug === c.slug)?.description,
@@ -256,6 +272,9 @@ export const approve = mutation({
     const { workspaceId, actorId } = await requireWorkspace(ctx);
     const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
     const board = a.stage === "storyboard";
+    if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
+    if (board && a.drafts && book.edition === "storybook")
+      throw new ConvexError("Illustrated drafts require Studio.");
     if (
       !book.activeWorkflowId ||
       book.status !==
@@ -339,6 +358,7 @@ export const run = mutation({
     }
     if (book.status !== "ready" || book.activeWorkflowId)
       throw new ConvexError("Wait for the current operation.");
+    if (action.kind !== "export") await reserveRedraw(ctx, book);
     const opts = {
       context,
       onComplete: internal.jobs.finish,

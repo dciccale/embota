@@ -10,7 +10,9 @@
 
 import type * as access from "../access.js";
 import type * as assets from "../assets.js";
+import type * as billing from "../billing.js";
 import type * as books from "../books.js";
+import type * as checkout from "../checkout.js";
 import type * as crons from "../crons.js";
 import type * as exports from "../exports.js";
 import type * as http from "../http.js";
@@ -29,7 +31,9 @@ import type {
 declare const fullApi: ApiFromModules<{
   access: typeof access;
   assets: typeof assets;
+  billing: typeof billing;
   books: typeof books;
+  checkout: typeof checkout;
   crons: typeof crons;
   exports: typeof exports;
   http: typeof http;
@@ -68,6 +72,7 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   teams: import("@clipin/convex-teams/_generated/component.js").ComponentApi<"teams">;
+  stripe: import("@convex-dev/stripe/_generated/component.js").ComponentApi<"stripe">;
   workflow: import("@convex-dev/workflow/_generated/component.js").ComponentApi<"workflow">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };

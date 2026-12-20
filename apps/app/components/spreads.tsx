@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Board, Fields, type Scene, scenes } from "./board";
 import { Art, label, type Story, useAssets, useTask } from "./studio";
 
-function Preview({ scene, url }: { scene: Scene; url?: string }) {
+export function Preview({ scene, url }: { scene: Scene; url?: string }) {
   return (
     <span className="art">
       <Art url={url} alt={"Page " + scene.pageNumber} />

@@ -1,10 +1,58 @@
+import { registerRoutes } from "@convex-dev/stripe";
 import { httpRouter } from "convex/server";
 import { Webhook } from "svix";
 import { z } from "zod";
-import { internal } from "./_generated/api";
+import { components, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 
 const http = httpRouter();
+registerRoutes(http, components.stripe, {
+  onEvent: async (ctx, event) => {
+    if (event.livemode) return;
+    switch (event.type) {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed": {
+        const s = event.data.object,
+          m = s.metadata;
+        if (
+          s.livemode ||
+          s.mode !== "payment" ||
+          m?.app !== "embota" ||
+          !m.orderId ||
+          !m.orgId ||
+          !m.bookId ||
+          s.client_reference_id !== m.orderId
+        )
+          return;
+        const failed =
+          event.type === "checkout.session.expired" ||
+          event.type === "checkout.session.async_payment_failed";
+        if (!failed && s.payment_status !== "paid") return;
+        const plan = m.plan;
+        if (
+          plan !== "storybook" &&
+          plan !== "studio" &&
+          plan !== "upgrade" &&
+          plan !== "redraws"
+        )
+          throw Error("Invalid offer");
+        await ctx.runMutation(internal.billing.settle, {
+          orderId: m.orderId as Id<"orders">,
+          sessionId: s.id,
+          paid: !failed,
+          cents: s.amount_total ?? -1,
+          currency: s.currency ?? "",
+          orgId: m.orgId,
+          bookId: m.bookId,
+          plan,
+        });
+      }
+    }
+  },
+});
 http.route({
   path: "/clerk",
   method: "POST",

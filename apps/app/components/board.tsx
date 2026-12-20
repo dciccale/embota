@@ -311,16 +311,20 @@ export function Board({ story, close }: { story: Story; close?: () => void }) {
                 disabled={busy}
                 onClick={() => submit(false)}
               >
-                Skip drafts
+                {story.book.edition === "storybook"
+                  ? "Approve & render final pages"
+                  : "Skip drafts"}
               </button>
-              <button
-                type="button"
-                className="primary"
-                disabled={busy}
-                onClick={() => submit(true)}
-              >
-                Render drafts
-              </button>
+              {story.book.edition !== "storybook" && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => submit(true)}
+                >
+                  Render drafts
+                </button>
+              )}
             </>
           )}
         </div>

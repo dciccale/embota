@@ -17,7 +17,7 @@ export function Language({
   page = "home",
 }: {
   lang: Locale;
-  page?: "home" | "story";
+  page?: "home" | "story" | "pricing";
 }) {
   return (
     <nav className="language" aria-label={copy[lang].language}>

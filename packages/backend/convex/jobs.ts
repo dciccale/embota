@@ -286,6 +286,12 @@ export const save = internalMutation({
     }
   },
 });
+// A failed job retains its reservation. Retrying the same workflow settles it once.
+function completeRedraw(book: { pendingRedraw?: boolean; redraws?: number }) {
+  if (!book.pendingRedraw) return {};
+  if (!book.redraws) throw Error("Missing redraw allowance");
+  return { pendingRedraw: undefined, redraws: book.redraws - 1 };
+}
 export const transition = internalMutation({
   args: { ...run, status, pageId: v.optional(v.id("pages")) },
   handler: async (ctx, a) => {
@@ -294,10 +300,13 @@ export const transition = internalMutation({
       throw Error("Inactive workflow");
     await ctx.db.patch("books", book._id, {
       status: a.status,
+      ...(a.status === "awaiting_character_approval"
+        ? completeRedraw(book)
+        : {}),
       updatedAt: Date.now(),
     });
     if (a.status === "generating_drafts" || a.status === "generating_finals") {
-      for (const p of pages)
+      for (const p of book.edition === "preview" ? pages.slice(0, 2) : pages)
         if (!a.pageId || p._id === a.pageId)
           await ctx.db.patch("pages", p._id, { status: "generating" });
     }
@@ -326,6 +335,7 @@ export const finish = internalMutation({
       : undefined;
     await ctx.db.patch("books", bookId, {
       status: failed ? "failed" : "ready",
+      ...(failed ? {} : completeRedraw(book)),
       activeWorkflowId: failed ? a.workflowId : undefined,
       errorMessage,
       updatedAt: Date.now(),
@@ -392,6 +402,7 @@ export const createBookWorkflow = workflow
     args: {
       ...workflowScope,
       keepNarration: v.boolean(),
+      preview: v.optional(v.boolean()),
       reviewStoryboard: v.boolean(),
       finishing,
     },
@@ -400,13 +411,24 @@ export const createBookWorkflow = workflow
     const { invoke, change, page, pdf } = runner(step, a);
     if (!a.keepNarration) await invoke({ kind: "narrate" });
     await invoke({ kind: "design" });
+    if (a.preview) {
+      await invoke({ kind: "sheet", round: 0 });
+      await change("generating_storyboard");
+      await invoke({ kind: "storyboard" });
+      const ids = await change("generating_drafts");
+      await Promise.all(
+        ids.slice(0, 2).map((pageId) => page({ pageId, tier: "draft" })),
+      );
+      await change("preview_ready");
+      await step.awaitEvent({ name: "purchase" });
+    }
     for (let round = 1; ; round++) {
       await invoke({ kind: "sheet", round });
       await change("awaiting_character_approval");
       if (await step.awaitEvent({ name: "characters", validator: v.boolean() }))
         break;
     }
-    await invoke({ kind: "storyboard" });
+    if (!a.preview) await invoke({ kind: "storyboard" });
     let drafts = !a.finishing?.skipDrafts;
     if (a.reviewStoryboard) {
       await change("awaiting_storyboard_approval");

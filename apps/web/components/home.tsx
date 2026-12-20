@@ -22,6 +22,7 @@ export function Home({ lang }: { lang: Locale }) {
       <a href="#team">{t.team}</a>
       <a href="#characters">{t.cast}</a>
       <a href="#stories">{t.library}</a>
+      <a href={t.pricing}>{t.pricingLabel}</a>
       <a href="#faq">{t.faq}</a>
     </>
   );
