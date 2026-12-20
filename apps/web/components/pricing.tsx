@@ -19,13 +19,13 @@ export function Pricing({ lang }: { lang: Locale }) {
         : "Meet your hero before you decide.",
       items: es
         ? [
-            "Tu cuento y una ficha de personajes",
-            "Dos páginas ilustradas en borrador",
+            "Escribe, edita y ordena las páginas gratis",
+            "Una ficha de personajes y hasta dos páginas ilustradas",
             "Una prueba por cuenta verificada, sin tarjeta",
           ]
         : [
-            "Your story and a character sheet",
-            "Two illustrated draft pages",
+            "Write, edit and reorder pages for free",
+            "A character sheet and up to two illustrated pages",
             "Once per verified account, no card needed",
           ],
     },
@@ -90,13 +90,13 @@ export function Pricing({ lang }: { lang: Locale }) {
           </p>
           <h1>
             {es
-              ? "Las dos primeras páginas van por nuestra cuenta."
-              : "The first two pages are on us."}
+              ? "Crea tu cuento antes de pagar."
+              : "Write first. Pay when you’re ready."}
           </h1>
           <p>
             {es
-              ? "Empieza con una idea. Si te gusta cómo cobra vida, termina el cuento en el mismo proyecto."
-              : "Start with an idea. If you like how it comes to life, finish the book in the same project."}
+              ? "Empieza con una idea o con tu propio texto. Revisa cada página y prueba las ilustraciones. Si te gusta el resultado, elige una edición y sigue trabajando en el mismo cuento."
+              : "Start with an idea or your own manuscript. Read through the pages and try an illustrated preview. When you’re ready, choose an edition and keep editing the same book."}
           </p>
         </section>
         <div className="editions">

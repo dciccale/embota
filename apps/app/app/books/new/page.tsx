@@ -20,10 +20,14 @@ function BookForm() {
   const { busy, notice, run } = useTask();
   if (!current || !billing) return null;
   return (
-    <section className="narrow">
+    <section className="new-book">
       <div className="heading">
-        <span className="kicker">01 / Brief</span>
-        <h1>Tell your story</h1>
+        <span className="kicker">New book</span>
+        <h1>What’s your story?</h1>
+        <p>
+          Start with a few words or a whole manuscript. You can edit the story,
+          plan each page and preview it for free.
+        </p>
         <p>
           {current.personal
             ? "This book will be private."
@@ -31,7 +35,7 @@ function BookForm() {
         </p>
       </div>
       <form
-        className="card stack"
+        className="card stack brief-form"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -56,7 +60,7 @@ function BookForm() {
         }}
       >
         <label>
-          Story idea or narration
+          Your idea or manuscript
           <textarea
             required
             maxLength={24000}
@@ -68,71 +72,74 @@ function BookForm() {
         <label>
           <input type="checkbox" name="keepNarration" /> Keep my narration
         </label>
-        <div className="fields">
-          <label>
-            Reader age
-            <input
-              type="number"
-              name="ageGroup"
-              min={1}
-              max={8}
-              required
-              defaultValue={5}
-            />
-          </label>
-          <label>
-            Language
-            <select name="language">
-              <option value="en">English</option>
-              <option value="es">Español</option>
-              <option value="fr">Français</option>
-              <option value="de">Deutsch</option>
-              <option value="it">Italiano</option>
-              <option value="pt">Português</option>
-              <option value="ca">Català</option>
-            </select>
-          </label>
-          <label>
-            Interior pages
-            <input
-              type="number"
-              name="targetPageCount"
-              min={1}
-              max={20}
-              required
-              defaultValue={10}
-            />
-          </label>
-          <label>
-            Page shape
-            <select name="aspectRatio">
-              <option value="landscape">Landscape</option>
-              <option value="square">Square</option>
-              <option value="portrait">Portrait · A4</option>
-            </select>
-          </label>
-          <label>
-            Illustration style
-            <select name="artStylePreset">
-              {[
-                "Gouache",
-                "Watercolor",
-                "Paper cutout",
-                "Colored pencil",
-                "Vintage comic",
-              ].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <CompositionPicker />
+        <details className="brief-details">
+          <summary>Book settings and illustration style</summary>
+          <div className="fields">
+            <label>
+              Reader age
+              <input
+                type="number"
+                name="ageGroup"
+                min={1}
+                max={8}
+                required
+                defaultValue={5}
+              />
+            </label>
+            <label>
+              Language
+              <select name="language">
+                <option value="en">English</option>
+                <option value="es">Español</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="it">Italiano</option>
+                <option value="pt">Português</option>
+                <option value="ca">Català</option>
+              </select>
+            </label>
+            <label>
+              Interior pages
+              <input
+                type="number"
+                name="targetPageCount"
+                min={1}
+                max={20}
+                required
+                defaultValue={10}
+              />
+            </label>
+            <label>
+              Page shape
+              <select name="aspectRatio">
+                <option value="landscape">Landscape</option>
+                <option value="square">Square</option>
+                <option value="portrait">Portrait · A4</option>
+              </select>
+            </label>
+            <label>
+              Illustration style
+              <select name="artStylePreset">
+                {[
+                  "Gouache",
+                  "Watercolor",
+                  "Paper cutout",
+                  "Colored pencil",
+                  "Vintage comic",
+                ].map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <CompositionPicker />
+        </details>
         {billing.enabled ? (
           <p>
-            Save your brief first.{" "}
+            Your draft is free.{" "}
             {billing.used
-              ? "Choose a book edition on the next screen."
-              : "You can preview two illustrated pages once per verified account."}{" "}
+              ? "You can edit and preview the text as often as you like."
+              : "You can preview up to two illustrated pages once per verified account."}{" "}
             No payment is taken here.
           </p>
         ) : (
@@ -158,7 +165,7 @@ function BookForm() {
         )}
         {notice}
         <button className="primary" type="submit" disabled={busy}>
-          {billing.enabled ? "Save brief →" : "Create characters →"}
+          {billing.enabled ? "Open the editor →" : "Create characters →"}
         </button>
       </form>
     </section>

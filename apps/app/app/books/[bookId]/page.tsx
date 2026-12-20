@@ -1,13 +1,12 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { compositionLabels } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
-import { Board } from "@/components/board";
 import { Characters } from "@/components/characters";
+import { Draft } from "@/components/draft";
 import { Spreads } from "@/components/spreads";
-import { label, money, Studio, useTask } from "@/components/studio";
+import { Studio, useTask } from "@/components/studio";
 
 function Book() {
   const { bookId } = useParams<{ bookId: string }>();
@@ -16,43 +15,56 @@ function Book() {
     task = useTask();
   if (!story)
     return (
-      <p>{story === undefined ? "Opening your book…" : "Book unavailable."}</p>
+      <p className="heading">
+        {story === undefined ? "Opening your book…" : "Book unavailable."}
+      </p>
     );
-  const { book, pages } = story;
-  const step =
-    book.status === "awaiting_character_approval" ||
-    book.status === "generating_bible"
-      ? "02 / Characters & style"
-      : book.status.includes("storyboard")
-        ? "03 / Storyboard"
-        : "04 / Book studio";
+  const { book } = story;
+  if (book.status === "draft") return <Draft story={story} key={book._id} />;
+  const editable = [
+    "ready",
+    "preview_ready",
+    "reviewing_drafts",
+    "awaiting_storyboard_approval",
+  ].includes(book.status);
+  const characters = book.status === "awaiting_character_approval";
+  const status = {
+    ready: "Book studio",
+    reviewing_drafts: "Illustrated proof",
+    preview_ready: "Free preview",
+    awaiting_storyboard_approval: "Storyboard",
+    awaiting_character_approval: "Characters",
+    generating_bible: "Designing the cast",
+    generating_storyboard: "Planning the pages",
+    generating_drafts: "Drawing the preview",
+    generating_finals: "Illustrating your book",
+    exporting_pdf: "Preparing your PDF",
+    failed: "Work paused",
+    deleting: "Removing this book",
+  }[book.status];
   return (
-    <>
-      <div className="heading">
-        <span className="kicker">{step}</span>
-        <h2>{book.title}</h2>
-        <p>
-          {label(book.status)} · {book.targetPageCount} pages ·{" "}
-          {book.language.toUpperCase()} ·{" "}
-          {compositionLabels[book.composition ?? "auto"]}
-          {!book.edition && <> · Est. {money(book.totalCostMicros)}</>}
-        </p>
+    <section className="workshop">
+      <div className="work-title">
+        <div>
+          <span className="kicker">{status}</span>
+          <h1>{book.title}</h1>
+          <p>
+            {book.targetPageCount}{" "}
+            {book.targetPageCount === 1 ? "page" : "pages"} ·{" "}
+            {book.artStylePreset} · {book.language.toUpperCase()}
+          </p>
+        </div>
+        {book.redraws !== undefined && (
+          <div className="balance">
+            <strong>
+              {book.edition === "studio" ? "Studio" : "Storybook"}
+            </strong>
+            <span>{book.redraws} redraws left</span>
+          </div>
+        )}
       </div>
-      {book.edition && <Billing story={story} />}
-      {book.narration && (
-        <details className="manuscript card">
-          <summary>
-            {book.keepNarration ? "Your narration" : "Read the full manuscript"}
-          </summary>
-          <p>{book.narration}</p>
-          <small>
-            The manuscript stays as written when you edit the illustrated pages.
-          </small>
-        </details>
-      )}
-      {book.status === "draft" ||
-      book.status === "preview_ready" ? null : book.status === "failed" ? (
-        <div className="card">
+      {book.status === "failed" ? (
+        <div className="card stack">
           <p className="error">{book.errorMessage}</p>
           {task.notice}
           <button
@@ -67,16 +79,30 @@ function Book() {
             Retry failed step
           </button>
         </div>
-      ) : book.status === "awaiting_character_approval" ? (
-        <Characters {...story} />
-      ) : book.status === "awaiting_storyboard_approval" ? (
-        <Board story={story} />
-      ) : pages.length ? (
-        <Spreads {...story} />
+      ) : characters ? (
+        <>
+          <Billing story={story} />
+          <Characters {...story} />
+        </>
+      ) : editable ? (
+        <Spreads {...story} key={book._id} />
       ) : (
-        <p role="status">Work continues if you close this tab.</p>
+        <div className="working stage" role="status">
+          <h2>{status}…</h2>
+          <p>You can close this tab and come back from your library.</p>
+        </div>
       )}
-    </>
+      {book.narration && (
+        <details className="manuscript card">
+          <summary>Read the original manuscript</summary>
+          <p>{book.narration}</p>
+          <small>
+            Page edits change your book and future PDFs. The original text stays
+            here for reference.
+          </small>
+        </details>
+      )}
+    </section>
   );
 }
 export default function Page() {

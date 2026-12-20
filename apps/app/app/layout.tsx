@@ -1,7 +1,10 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import "@fontsource-variable/fraunces/full.css";
+import "@fontsource-variable/nunito";
 import "@embota/ui/book.css";
 import "./studio.css";
+import "./atelier.css";
 export const metadata = {
   title: "Embota · Book Studio",
   description: "Your picture books and illustrations",

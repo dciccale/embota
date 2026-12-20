@@ -171,6 +171,47 @@ export const create = mutation({
     return bookId;
   },
 });
+export const saveDraft = mutation({
+  args: {
+    ...id,
+    revision: v.number(),
+    ...brief,
+    title: v.string(),
+    pagePlan: v.array(v.object({ caption: v.string(), scene: v.string() })),
+  },
+  handler: async (ctx, a) => {
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
+    if (
+      book.status !== "draft" ||
+      book.edition !== "unpaid" ||
+      book.pendingOrder ||
+      book.revision !== a.revision
+    )
+      throw new ConvexError(
+        "This draft has changed or checkout has started. Reopen the book before editing.",
+      );
+    const spec = briefSchema.parse(a);
+    const draftTitle = a.title.trim();
+    if (
+      draftTitle.length > 140 ||
+      a.pagePlan.length !== spec.targetPageCount ||
+      a.pagePlan.some((p) => p.caption.length > 180 || p.scene.length > 1000)
+    )
+      throw new ConvexError("Check your title, page count and captions.");
+    await ctx.db.patch("books", book._id, {
+      ...spec,
+      draftTitle: draftTitle || undefined,
+      title: draftTitle || spec.userPrompt.slice(0, 54),
+      narration: spec.keepNarration ? spec.userPrompt : undefined,
+      pagePlan: a.pagePlan,
+      updatedBy: actorId,
+      updatedAt: Date.now(),
+      revision: a.revision + 1,
+    });
+    return a.revision + 1;
+  },
+});
 export const characters = mutation({
   args: {
     ...id,
@@ -229,9 +270,13 @@ export const savePages = mutation({
       workspaceId,
     });
     if (
-      !["awaiting_storyboard_approval", "ready", "reviewing_drafts"].includes(
-        book.status,
-      ) ||
+      book.pendingOrder ||
+      ![
+        "preview_ready",
+        "awaiting_storyboard_approval",
+        "ready",
+        "reviewing_drafts",
+      ].includes(book.status) ||
       a.revision !== book.revision
     )
       throw new ConvexError("Book changed. Reload before editing.");

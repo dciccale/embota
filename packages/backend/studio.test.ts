@@ -67,7 +67,7 @@ vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
   ...calls,
   storyboard: async () => ({
-    value: pages,
+    value: structuredClone(pages),
     usage: estimate(models.text, 10, 20),
   }),
 }));
@@ -160,6 +160,60 @@ describe("Book studio", () => {
       member = person("sam");
     return { t, owner, admin, member, person, flush };
   }
+  test("free drafts keep the author's words through preview and lock during checkout", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, member, flush } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const { reviewStoryboard: _, ...spec } = brief;
+    const draft = {
+      ...spec,
+      bookId,
+      revision: 0,
+      title: "El faro",
+      pagePlan: [
+        { caption: "Se encendió la luz.", scene: "El faro en la noche" },
+        { caption: "", scene: "" },
+      ],
+    };
+    await expect(member.mutation(api.books.saveDraft, draft)).rejects.toThrow();
+    expect(await owner.mutation(api.books.saveDraft, draft)).toBe(1);
+    await expect(owner.mutation(api.books.saveDraft, draft)).rejects.toThrow();
+    expect(calls.design).not.toHaveBeenCalled();
+    expect(calls.illustrate).not.toHaveBeenCalled();
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    const story = await owner.query(api.books.get, { bookId });
+    if (!story) throw Error("Missing book");
+    expect(story.book.status).toBe("preview_ready");
+    expect(story.book.title).toBe(draft.title);
+    expect(story.pages[0]?.vignettes[0]?.bubbleText).toBe(
+      "Se encendió la luz.",
+    );
+    const pages = story.pages.map(({ _id, pageNumber, layout, vignettes }) => ({
+      id: _id,
+      pageNumber,
+      layout,
+      vignettes: vignettes.map((v) =>
+        pageNumber === 1 ? { ...v, bubbleText: "¡Luz!" } : v,
+      ),
+    }));
+    const revision = await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: story.book.revision,
+      pages,
+    });
+    expect(
+      (await owner.query(api.books.get, { bookId }))?.pages[0]?.vignettes[0]
+        ?.bubbleText,
+    ).toBe("¡Luz!");
+    await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan: "storybook",
+    });
+    await expect(
+      owner.mutation(api.books.savePages, { bookId, revision, pages }),
+    ).rejects.toThrow();
+  });
   test("a verified preview waits for a matching payment and grants redraws once", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
     const { owner, person, t, flush } = group();

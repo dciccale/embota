@@ -81,8 +81,8 @@ export function Characters({ book, characters }: Story) {
           Regenerate the sheet after changing a description or reference.
         </small>
         {notice}
-        <button type="submit" disabled={busy}>
-          Regenerate sheet
+        <button type="submit" disabled={busy || book.redraws === 0}>
+          Redraw character sheet {book.edition ? "· 1 redraw" : ""}
         </button>
         <button
           type="submit"

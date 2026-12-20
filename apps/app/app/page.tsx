@@ -5,14 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  Art,
-  label,
-  money,
-  Studio,
-  useAssets,
-  useTask,
-} from "@/components/studio";
+import { Art, label, Studio, useAssets, useTask } from "@/components/studio";
 
 function Card({
   book,
@@ -23,17 +16,33 @@ function Card({
   const remove = useMutation(api.assets.remove);
   const { notice, busy, run } = useTask();
   return (
-    <article className="card">
+    <article className="card library-book">
       <Link href={"/books/" + book._id}>
-        <Art url={book.coverKey && urls[book.coverKey]} alt={book.title} />
+        {book.coverKey ? (
+          <Art url={urls[book.coverKey]} alt={book.title} />
+        ) : (
+          <div className="library-art">
+            <span>
+              {book.status === "draft" ? "Draft" : label(book.status)}
+            </span>
+          </div>
+        )}
         <h3>{book.title}</h3>
         <p>
-          {book.targetPageCount} pages · {book.language.toUpperCase()} · Est.{" "}
-          {money(book.totalCostMicros)}
+          {book.targetPageCount} pages · {book.language.toUpperCase()}
         </p>
       </Link>
       <div className="row">
-        <span className="badge">{label(book.status)}</span>
+        <Link className="edit-link" href={"/books/" + book._id}>
+          {book.status === "ready"
+            ? "Edit book"
+            : book.status === "draft"
+              ? "Continue writing"
+              : book.status === "preview_ready"
+                ? "View preview"
+                : label(book.status)}{" "}
+          →
+        </Link>
         {book.canDelete && (
           <button
             type="button"
@@ -86,8 +95,11 @@ function Library() {
         <p>Loading books…</p>
       ) : !results.length ? (
         <div className="empty">
-          <h2>What happens next?</h2>
-          <p>Start your first book with a story idea or your own words.</p>
+          <h2>Start with a story.</h2>
+          <p>
+            Write for free, plan the pages and see your characters before you
+            pay.
+          </p>
           <Link className="button primary" href="/books/new">
             Create my first book
           </Link>

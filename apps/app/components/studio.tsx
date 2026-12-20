@@ -6,10 +6,43 @@ import { useAction, useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
 import { BookOpen, Users } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 export type Story = NonNullable<FunctionReturnType<typeof api.books.get>>;
-export const money = (n: number) => "$" + (n / 1000000).toFixed(3);
+export function useUnsavedChanges(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    const leave = (e: MouseEvent) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        !(e.target instanceof Element)
+      )
+        return;
+      const link = e.target.closest("a[href]");
+      if (
+        link &&
+        !link.hasAttribute("target") &&
+        !link.hasAttribute("download") &&
+        !confirm("Leave this book and discard unsaved changes?")
+      )
+        e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    document.addEventListener("click", leave, true);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", leave, true);
+    };
+  }, [dirty]);
+}
 export const label = (s: string) => s.replaceAll("_", " ");
 export function Studio({ children }: { children: ReactNode }) {
   const auth = useConvexAuth();
@@ -21,11 +54,19 @@ export function Studio({ children }: { children: ReactNode }) {
     <>
       <header>
         <Link className="brand" href="/">
-          <BookOpen />
+          <Image
+            unoptimized
+            src="/app/embota.svg"
+            alt=""
+            width={49}
+            height={44}
+          />
           embota
         </Link>
         <div className="row">
-          <Link href="/">Books</Link>
+          <Link className="library-link" href="/">
+            <BookOpen size={18} /> Library
+          </Link>
           {active && (
             <Link
               className="workspace-link"

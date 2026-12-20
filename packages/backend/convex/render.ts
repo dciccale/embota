@@ -44,6 +44,7 @@ export const generate = internalAction({
     if (!book.narration) throw Error("Missing narration");
     if (task.kind === "design") {
       const { value, usage } = await design(brief, book.narration);
+      if (book.draftTitle) value.coverSpec.title = book.draftTitle;
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
@@ -53,7 +54,21 @@ export const generate = internalAction({
     }
     const bible = bibleSchema.parse({ ...book, characters });
     if (task.kind === "storyboard") {
-      const { value, usage } = await storyboard(brief, book.narration, bible);
+      const plan = book.pagePlan;
+      const directions = plan?.some((p) => p.scene.trim() || p.caption.trim())
+        ? "\nPreserve the following page-by-page author directions. For any supplied caption, place it exactly in the first panel. Empty fields are yours to develop.\n" +
+          JSON.stringify(plan.map((p, i) => ({ ...p, page: i + 1 })))
+        : "";
+      const { value, usage } = await storyboard(
+        brief,
+        book.narration + directions,
+        bible,
+      );
+      for (const page of value) {
+        const caption = plan?.[page.pageNumber - 1]?.caption.trim();
+        if (caption && page.vignettes[0])
+          page.vignettes[0].bubbleText = caption;
+      }
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,

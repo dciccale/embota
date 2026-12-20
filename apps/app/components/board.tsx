@@ -24,10 +24,10 @@ import {
   pageSchema,
 } from "@embota/story-engine";
 import { useMutation } from "convex/react";
-import { GripVertical } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { LayoutIcon } from "./composition";
-import { type Story, useTask } from "./studio";
+import { Art, type Story, useTask, useUnsavedChanges } from "./studio";
 export type Scene = Page & { id: Story["pages"][number]["_id"] };
 export function scenes(story: Story): Scene[] {
   return story.pages.map((page) => ({
@@ -103,7 +103,7 @@ export function Fields({
         }
         return (
           <fieldset key={panel.vignetteId}>
-            <legend>Panel {i + 1}</legend>
+            {scene.vignettes.length > 1 && <legend>Panel {i + 1}</legend>}
             <label>
               Dialogue or caption
               <textarea
@@ -159,7 +159,7 @@ export function Fields({
               </label>
             </div>
             <label>
-              Scene
+              Illustration notes
               <textarea
                 rows={3}
                 value={panel.imageryPrompt}
@@ -198,50 +198,92 @@ export function Fields({
 }
 function Sortable({
   scene,
-  onChange,
-  story,
   index,
+  url,
+  last,
+  move,
+  disabled,
 }: {
   scene: Scene;
-  onChange: (s: Scene) => void;
-  story: Story;
   index: number;
+  url?: string;
+  last: boolean;
+  move: (from: number, to: number) => void;
+  disabled: boolean;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: scene.id });
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: scene.id, disabled });
+  const caption = scene.vignettes
+    .map((v) => v.bubbleText)
+    .join(" ")
+    .trim();
   return (
     <article
       ref={setNodeRef}
-      className="card stack"
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className="card order-item"
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 1 : undefined,
+      }}
     >
-      <div className="row">
-        <h3>Page {index + 1}</h3>
+      <button
+        type="button"
+        className="handle icon-btn"
+        disabled={disabled}
+        {...attributes}
+        {...listeners}
+        aria-label={`Move page ${index + 1}`}
+      >
+        <GripVertical size={18} />
+      </button>
+      {url ? <Art url={url} alt="" /> : <LayoutIcon layout={scene.layout} />}
+      <div>
+        <strong>Page {index + 1}</strong>
+        <p>{caption || scene.vignettes[0]?.imageryPrompt}</p>
+      </div>
+      <div className="move-controls">
         <button
           type="button"
-          className="handle"
-          {...attributes}
-          {...listeners}
-          aria-label={"Move page " + (index + 1)}
+          className="icon-btn"
+          disabled={disabled || !index}
+          aria-label={`Move page ${index + 1} earlier`}
+          onClick={() => move(index, index - 1)}
         >
-          <GripVertical size={18} />
-          Move
+          <ArrowUp size={16} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={disabled || last}
+          aria-label={`Move page ${index + 1} later`}
+          onClick={() => move(index, index + 1)}
+        >
+          <ArrowDown size={16} />
         </button>
       </div>
-      <Fields
-        scene={scene}
-        characters={story.characters}
-        onChange={onChange}
-        layout={story.book.status === "awaiting_storyboard_approval"}
-      />
     </article>
   );
 }
-export function Board({ story, close }: { story: Story; close?: () => void }) {
-  const [revision, setRevision] = useState(story.book.revision);
+
+export function Board({
+  story,
+  urls,
+  close,
+}: {
+  story: Story;
+  urls: Record<string, string>;
+  close: () => void;
+}) {
+  const [revision] = useState(story.book.revision);
   const [items, set] = useState(() => scenes(story));
-  const save = useMutation(api.books.savePages),
-    approve = useMutation(api.books.approve);
+  const save = useMutation(api.books.savePages);
   const { notice, busy, run } = useTask();
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -249,18 +291,21 @@ export function Board({ story, close }: { story: Story; close?: () => void }) {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const bookId = story.book._id;
-  function submit(drafts?: boolean) {
+  const stale = revision !== story.book.revision || !!story.pendingPlan;
+  const dirty = items.some((item, i) => item.pageNumber !== i + 1);
+  useUnsavedChanges(dirty);
+  function move(from: number, to: number) {
+    if (!busy && !stale && from >= 0 && to >= 0 && to < items.length)
+      set(arrayMove(items, from, to));
+  }
+  function submit() {
     run(async () => {
-      const savedRevision = await save({
-        bookId,
+      await save({
+        bookId: story.book._id,
         revision,
         pages: items.map((p, i) => ({ ...p, pageNumber: i + 1 })),
       });
-      setRevision(savedRevision);
-      if (drafts !== undefined)
-        await approve({ bookId, stage: "storyboard", drafts });
-      close?.();
+      close();
     });
   }
   return (
@@ -270,63 +315,49 @@ export function Board({ story, close }: { story: Story; close?: () => void }) {
         sensors={sensors}
         onDragEnd={({ active, over }) => {
           if (over && active.id !== over.id)
-            set(
-              arrayMove(
-                items,
-                items.findIndex((i) => i.id === active.id),
-                items.findIndex((i) => i.id === over.id),
-              ),
+            move(
+              items.findIndex((i) => i.id === active.id),
+              items.findIndex((i) => i.id === over.id),
             );
         }}
       >
         <SortableContext items={items} strategy={verticalListSortingStrategy}>
-          {items.map((item, i) => (
-            <Sortable
-              key={item.id}
-              index={i}
-              story={story}
-              scene={item}
-              onChange={(scene) =>
-                set(items.map((s) => (s.id === item.id ? scene : s)))
-              }
-            />
-          ))}
+          {items.map((item, i) => {
+            const key = story.pages.find((p) => p._id === item.id)?.version
+              ?.imageKey;
+            return (
+              <Sortable
+                key={item.id}
+                index={i}
+                scene={item}
+                url={key ? urls[key] : undefined}
+                last={i === items.length - 1}
+                move={move}
+                disabled={busy || stale}
+              />
+            );
+          })}
         </SortableContext>
       </DndContext>
       <div className="bar">
         {notice}
+        {stale && !busy && (
+          <p className="error">
+            This book changed. Return to the editor and try again.
+          </p>
+        )}
         <div className="row">
-          {close && (
-            <button type="button" onClick={close}>
-              Cancel
-            </button>
-          )}
-          <button type="button" disabled={busy} onClick={() => submit()}>
-            Save changes
+          <button type="button" disabled={busy} onClick={close}>
+            {dirty ? "Discard changes" : "Back to editor"}
           </button>
-          {!close && (
-            <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => submit(false)}
-              >
-                {story.book.edition === "storybook"
-                  ? "Approve & render final pages"
-                  : "Skip drafts"}
-              </button>
-              {story.book.edition !== "storybook" && (
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => submit(true)}
-                >
-                  Render drafts
-                </button>
-              )}
-            </>
-          )}
+          <button
+            type="button"
+            className="primary"
+            disabled={!dirty || busy || stale}
+            onClick={submit}
+          >
+            Save page order
+          </button>
         </div>
       </div>
     </div>

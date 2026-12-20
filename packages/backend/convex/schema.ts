@@ -179,6 +179,8 @@ export default defineSchema({
     updatedAt: n,
     revision: n,
     reviewStoryboard: b,
+    draftTitle: v.optional(s),
+    pagePlan: v.optional(v.array(v.object({ caption: s, scene: s }))),
     edition: v.optional(
       v.union(
         v.literal("unpaid"),

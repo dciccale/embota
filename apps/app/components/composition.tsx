@@ -63,7 +63,7 @@ export function CompositionPicker() {
               value={mode}
               defaultChecked={mode === "auto"}
             />
-            <span className="sample-pages">
+            <span className="layout-samples">
               {sample.map((layout, i) => (
                 <LayoutIcon
                   key={`${mode}-${i ? "right" : "left"}`}
