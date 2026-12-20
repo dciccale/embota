@@ -5,6 +5,7 @@ import "@fontsource-variable/nunito";
 import "@embota/ui/book.css";
 import "./studio.css";
 import "./atelier.css";
+import "./review.css";
 export const metadata = {
   title: "Embota · Book Studio",
   description: "Your picture books and illustrations",

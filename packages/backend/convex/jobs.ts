@@ -112,7 +112,11 @@ export const snapshot = internalQuery({
   },
 });
 const result = v.union(
-  v.object({ kind: v.literal("narrate"), text: v.string() }),
+  v.object({
+    kind: v.literal("narrate"),
+    text: v.string(),
+    firstDraft: v.optional(v.string()),
+  }),
   v.object({
     kind: v.literal("design"),
     styleSheet,
@@ -170,7 +174,10 @@ export const save = internalMutation({
     });
     switch (r.kind) {
       case "narrate":
-        return ctx.db.patch("books", bookId, { narration: r.text });
+        return ctx.db.patch("books", bookId, {
+          narration: r.text,
+          firstDraft: r.firstDraft,
+        });
       case "design":
         await ctx.db.patch("books", bookId, {
           title: r.coverSpec.title,
@@ -196,6 +203,7 @@ export const save = internalMutation({
           });
         return ctx.db.patch("books", bookId, {
           sheetVersion: book.sheetVersion + 1,
+          sheetNeedsUpdate: undefined,
         });
       }
       case "storyboard":
@@ -403,6 +411,7 @@ export const createBookWorkflow = workflow
       ...workflowScope,
       keepNarration: v.boolean(),
       preview: v.optional(v.boolean()),
+      planFirst: v.optional(v.boolean()),
       reviewStoryboard: v.boolean(),
       finishing,
     },
@@ -411,19 +420,37 @@ export const createBookWorkflow = workflow
     const { invoke, change, page, pdf } = runner(step, a);
     if (!a.keepNarration) await invoke({ kind: "narrate" });
     await invoke({ kind: "design" });
+    let reuseSheet = false;
     if (a.preview) {
-      await invoke({ kind: "sheet", round: 0 });
+      // Workflows started before plan review must replay their original steps.
+      if (!a.planFirst) await invoke({ kind: "sheet", round: 0 });
       await change("generating_storyboard");
       await invoke({ kind: "storyboard" });
-      const ids = await change("generating_drafts");
-      await Promise.all(
-        ids.slice(0, 2).map((pageId) => page({ pageId, tier: "draft" })),
-      );
-      await change("preview_ready");
-      await step.awaitEvent({ name: "purchase" });
+      let sample = true;
+      if (a.planFirst) {
+        await change("plan_ready");
+        sample = await step.awaitEvent({
+          name: "sample",
+          validator: v.boolean(),
+        });
+        if (sample) await invoke({ kind: "sheet", round: 0 });
+      }
+      if (sample) {
+        const ids = await change("generating_drafts");
+        await Promise.all(
+          ids.slice(0, 2).map((pageId) => page({ pageId, tier: "draft" })),
+        );
+        await change("preview_ready");
+        if (a.planFirst)
+          reuseSheet = await step.awaitEvent({
+            name: "purchase",
+            validator: v.boolean(),
+          });
+        else await step.awaitEvent({ name: "purchase" });
+      }
     }
     for (let round = 1; ; round++) {
-      await invoke({ kind: "sheet", round });
+      if (!reuseSheet || round > 1) await invoke({ kind: "sheet", round });
       await change("awaiting_character_approval");
       if (await step.awaitEvent({ name: "characters", validator: v.boolean() }))
         break;

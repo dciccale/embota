@@ -57,6 +57,7 @@ async function start(
       keepNarration: book.keepNarration,
       reviewStoryboard: true,
       preview,
+      planFirst: preview,
       finishing: { autoRepair: true, skipDrafts: true },
     },
     { context, onComplete: internal.jobs.finish, startAsync: true },
@@ -95,6 +96,34 @@ export const preview = mutation({
     await start(ctx, { workspaceId, actorId, bookId }, book, true);
   },
 });
+export const illustrateSample = mutation({
+  args: { bookId: v.id("books"), revision: v.number() },
+  handler: async (ctx, { bookId, revision }) => {
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    if (
+      book.status !== "plan_ready" ||
+      book.edition !== "preview" ||
+      book.pendingOrder ||
+      book.revision !== revision ||
+      !book.activeWorkflowId ||
+      book.createdBy !== actorId ||
+      (await trial(ctx, actorId))?.bookId !== bookId
+    )
+      throw new ConvexError(
+        "Reopen the book to check the latest sample status.",
+      );
+    await ctx.db.patch("books", bookId, {
+      status: "generating_bible",
+      updatedAt: Date.now(),
+    });
+    await workflow.sendEvent(ctx, {
+      workflowId: book.activeWorkflowId,
+      name: "sample",
+      value: true,
+    });
+  },
+});
 export async function reserveRedraw(ctx: MutationCtx, book: Doc<"books">) {
   if (!book.edition) return;
   if (!book.redraws || book.redraws < 1)
@@ -124,7 +153,8 @@ export const reserve = internalMutation({
             !b.redraws &&
             ["ready", "awaiting_character_approval"].includes(b.status)
           : (b.edition === "unpaid" && b.status === "draft") ||
-            (b.edition === "preview" && b.status === "preview_ready");
+            (b.edition === "preview" &&
+              (b.status === "plan_ready" || b.status === "preview_ready"));
     if (!valid)
       throw new ConvexError("This purchase is unavailable for this book.");
     const orderId = await ctx.db.insert("orders", {
@@ -198,7 +228,8 @@ export const settle = internalMutation({
       await ctx.db.patch("books", bookId, { status: "generating_bible" });
       await workflow.sendEvent(ctx, {
         workflowId: book.activeWorkflowId,
-        name: "purchase",
+        name: book.status === "plan_ready" ? "sample" : "purchase",
+        value: book.status === "preview_ready" && !book.sheetNeedsUpdate,
       });
     } else await start(ctx, { workspaceId, actorId, bookId }, book, false);
   },

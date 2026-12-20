@@ -217,7 +217,11 @@ export const characters = mutation({
     ...id,
     approve: v.boolean(),
     descriptions: v.array(
-      v.object({ slug: v.string(), description: v.string() }),
+      v.object({
+        slug: v.string(),
+        description: v.string(),
+        artNote: v.optional(v.string()),
+      }),
     ),
   },
   handler: async (ctx, a) => {
@@ -236,15 +240,23 @@ export const characters = mutation({
       await reserveRedraw(ctx, book);
     }
     for (const c of characters) {
+      const input = a.descriptions.find((d) => d.slug === c.slug);
       const description = characterSchema.shape.description.parse(
-        a.descriptions.find((d) => d.slug === c.slug)?.description,
+        input?.description,
       );
-      if (a.approve && c.description !== description)
+      const artNote =
+        input?.artNote === undefined
+          ? c.artNote
+          : input.artNote.trim() || undefined;
+      if (artNote && artNote.length > 500)
+        throw new ConvexError("Shorten the design note to 500 characters.");
+      if (a.approve && (c.description !== description || c.artNote !== artNote))
         throw new ConvexError(
           "Regenerate the sheet after changing descriptions.",
         );
       await ctx.db.patch("characters", c._id, {
         description,
+        artNote,
         approved: a.approve,
         updatedAt: Date.now(),
       });
@@ -262,7 +274,14 @@ export const characters = mutation({
 });
 const update = v.object({ ...scene, id: v.id("pages") });
 export const savePages = mutation({
-  args: { ...id, pages: v.array(update), revision: v.number() },
+  args: {
+    ...id,
+    pages: v.array(update),
+    revision: v.number(),
+    artNotes: v.optional(
+      v.array(v.object({ slug: v.string(), note: v.string() })),
+    ),
+  },
   handler: async (ctx, a) => {
     const { workspaceId, actorId } = await requireWorkspace(ctx);
     const { book, characters, pages } = await load(ctx, {
@@ -272,6 +291,7 @@ export const savePages = mutation({
     if (
       book.pendingOrder ||
       ![
+        "plan_ready",
         "preview_ready",
         "awaiting_storyboard_approval",
         "ready",
@@ -285,6 +305,31 @@ export const savePages = mutation({
     if (new Set(a.pages.map((p) => p.id)).size !== pages.length)
       throw Error("Duplicate pages");
     let changed = false;
+    let designChanged = false;
+    if (a.artNotes) {
+      if (
+        book.edition !== "preview" ||
+        !["plan_ready", "preview_ready"].includes(book.status) ||
+        a.artNotes.length !== characters.length ||
+        new Set(a.artNotes.map((n) => n.slug)).size !== characters.length
+      )
+        throw new ConvexError(
+          "Character review is closed or the cast changed.",
+        );
+      for (const { slug, note } of a.artNotes) {
+        const c = characters.find((c) => c.slug === slug);
+        if (!c || note.length > 500)
+          throw new ConvexError("Check character notes.");
+        const artNote = note.trim() || undefined;
+        if (artNote !== c.artNote) {
+          designChanged = true;
+          await ctx.db.patch("characters", c._id, {
+            artNote,
+            updatedAt: Date.now(),
+          });
+        }
+      }
+    }
     for (const [index, spec] of checked.pages.entries()) {
       const page = pages.find((p) => p._id === a.pages[index]?.id);
       if (!page) throw Error("Invalid page");
@@ -298,11 +343,12 @@ export const savePages = mutation({
         updatedAt: Date.now(),
       });
     }
-    if (!changed) return book.revision;
+    if (!changed && !designChanged) return book.revision;
     await ctx.db.patch("books", book._id, {
       updatedBy: actorId,
       updatedAt: Date.now(),
       revision: book.revision + 1,
+      ...(designChanged && book.sheetVersion ? { sheetNeedsUpdate: true } : {}),
     });
     return book.revision + 1;
   },

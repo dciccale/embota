@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { geometry } from "@embota/story-engine";
+import { geometry, type Page } from "@embota/story-engine";
 import { Reader } from "@embota/ui/components/reader";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import {
@@ -23,8 +23,9 @@ import {
   useTask,
   useUnsavedChanges,
 } from "./studio";
+import { Wireframe } from "./wireframe";
 
-export function Preview({ scene, url }: { scene: Scene; url?: string }) {
+export function Preview({ scene, url }: { scene: Page; url?: string }) {
   return (
     <span className="art">
       <Art url={url} alt={"Page " + scene.pageNumber} />
@@ -108,35 +109,30 @@ function Versions({
 function Proof({
   scene,
   url,
-  watermark = false,
+  story,
 }: {
   scene: Scene;
   url?: string;
-  watermark?: boolean;
+  story: Story;
 }) {
   if (url)
     return (
-      <div className={watermark ? "proof marked" : "proof"}>
+      <div className="proof">
         <Preview scene={scene} url={url} />
       </div>
     );
   return (
-    <div className="paper-page">
-      <small>Page {scene.pageNumber} · Text layout</small>
-      {scene.vignettes.map((v) => (
-        <div key={v.vignetteId}>
-          <p>{v.bubbleText || "…"}</p>
-          <em>{v.imageryPrompt}</em>
-        </div>
-      ))}
-    </div>
+    <Wireframe
+      page={scene}
+      cast={story.characters}
+      ratio={story.book.aspectRatio}
+    />
   );
 }
 
 export function Spreads(story: Story) {
   const { book, pages, latest } = story;
   const ready = book.status === "ready",
-    preview = book.status === "preview_ready",
     drafts = book.status === "reviewing_drafts",
     board = book.status === "awaiting_storyboard_approval";
   const [mode, show] = useState<"edit" | "read" | "arrange" | "export">("edit");
@@ -319,13 +315,6 @@ export function Spreads(story: Story) {
         </div>
       )}
       {task.notice}
-      {preview && (
-        <p className="studio-note">
-          Your free preview includes the cast and up to two draft illustrations.
-          Edit any page before you buy. Scene changes appear in the final
-          artwork.
-        </p>
-      )}
       {mode === "read" ? (
         <section className="stage">
           <Reader
@@ -348,7 +337,7 @@ export function Spreads(story: Story) {
                     <Proof
                       scene={s}
                       url={key ? urls[key] : undefined}
-                      watermark={preview}
+                      story={story}
                     />
                     <button
                       type="button"
@@ -445,7 +434,7 @@ export function Spreads(story: Story) {
               <Proof
                 scene={scene}
                 url={page.version ? urls[page.version.imageKey] : undefined}
-                watermark={preview}
+                story={story}
               />
               <p className="hint">
                 {page.version
@@ -516,7 +505,7 @@ export function Spreads(story: Story) {
               <Fields
                 scene={scene}
                 characters={story.characters}
-                layout={(board || preview) && !page.activeVersionId}
+                layout={board && !page.activeVersionId}
                 onChange={(next) => {
                   mark(false);
                   setEdits({

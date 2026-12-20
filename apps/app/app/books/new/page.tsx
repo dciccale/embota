@@ -2,6 +2,7 @@
 import { api } from "@embota/backend/api";
 import { briefSchema } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CompositionPicker } from "@/components/composition";
 import { Studio, useTask } from "@/components/studio";
@@ -33,6 +34,9 @@ function BookForm() {
             ? "This book will be private."
             : `Everyone in ${current.name} can view and edit this book, including its reference photos.`}
         </p>
+        <Link className="edit-link" href="/sample">
+          Try editing Dandy’s story →
+        </Link>
       </div>
       <form
         className="card stack brief-form"

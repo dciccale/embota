@@ -35,15 +35,17 @@ export function scenes(story: Story): Scene[] {
     id: page._id,
   }));
 }
-export function Fields({
+export function Fields<T extends Page>({
   scene,
   onChange,
   characters,
   layout = false,
+  panelIndex,
 }: {
-  scene: Scene;
-  onChange: (scene: Scene) => void;
-  characters: Story["characters"];
+  scene: T;
+  onChange: (scene: T) => void;
+  characters: Pick<Story["characters"][number], "name" | "slug">[];
+  panelIndex?: number;
   layout?: boolean;
 }) {
   function setLayout(next: Page["layout"]) {
@@ -93,6 +95,7 @@ export function Fields({
         </label>
       )}
       {scene.vignettes.map((panel, i) => {
+        if (panelIndex !== undefined && panelIndex !== i) return null;
         function patch(value: Partial<typeof panel>) {
           onChange({
             ...scene,
@@ -103,7 +106,9 @@ export function Fields({
         }
         return (
           <fieldset key={panel.vignetteId}>
-            {scene.vignettes.length > 1 && <legend>Panel {i + 1}</legend>}
+            {scene.vignettes.length > 1 && panelIndex === undefined && (
+              <legend>Panel {i + 1}</legend>
+            )}
             <label>
               Dialogue or caption
               <textarea

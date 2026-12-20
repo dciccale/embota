@@ -90,6 +90,7 @@ export const usage = {
 };
 export const status = v.union(
   v.literal("draft"),
+  v.literal("plan_ready"),
   v.literal("preview_ready"),
   v.literal("generating_bible"),
   v.literal("awaiting_character_approval"),
@@ -165,6 +166,8 @@ export default defineSchema({
     updatedBy: s,
     title: s,
     narration: v.optional(s),
+    firstDraft: v.optional(s),
+    sheetNeedsUpdate: v.optional(b),
     styleSheet: v.optional(styleSheet),
     coverSpec: v.optional(coverSpec),
     sheetVersion: n,
@@ -196,6 +199,7 @@ export default defineSchema({
   characters: defineTable({
     ...authored,
     ...character,
+    artNote: v.optional(s),
     referencePhotoKey: v.optional(s),
     sheetImageKey: v.optional(s),
     sheetVersion: n,

@@ -59,6 +59,7 @@ const pages = [1, 2].map((pageNumber) => ({
   vignettes: [{ ...panel, vignetteId: pageNumber + "a" }],
 }));
 const calls = vi.hoisted(() => ({
+  narrate: vi.fn(),
   illustrate: vi.fn(),
   design: vi.fn(),
   inspect: vi.fn(),
@@ -162,7 +163,7 @@ describe("Book studio", () => {
   }
   test("free drafts keep the author's words through preview and lock during checkout", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
-    const { owner, member, flush } = group();
+    const { owner, member, flush, t } = group();
     const bookId = await owner.mutation(api.books.create, brief);
     const { reviewStoryboard: _, ...spec } = brief;
     const draft = {
@@ -184,7 +185,8 @@ describe("Book studio", () => {
     await flush();
     const story = await owner.query(api.books.get, { bookId });
     if (!story) throw Error("Missing book");
-    expect(story.book.status).toBe("preview_ready");
+    expect(story.book.status).toBe("plan_ready");
+    expect(calls.illustrate).not.toHaveBeenCalled();
     expect(story.book.title).toBe(draft.title);
     expect(story.pages[0]?.vignettes[0]?.bubbleText).toBe(
       "Se encendió la luz.",
@@ -206,13 +208,123 @@ describe("Book studio", () => {
       (await owner.query(api.books.get, { bookId }))?.pages[0]?.vignettes[0]
         ?.bubbleText,
     ).toBe("¡Luz!");
-    await owner.mutation(internal.billing.reserve, {
+    const order = await owner.mutation(internal.billing.reserve, {
       bookId,
       plan: "storybook",
     });
     await expect(
       owner.mutation(api.books.savePages, { bookId, revision, pages }),
     ).rejects.toThrow();
+    await expect(
+      owner.mutation(api.billing.illustrateSample, { bookId, revision }),
+    ).rejects.toThrow();
+    const ids = { orderId: order._id, sessionId: "cs_test_skip" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      bookId,
+      paid: true,
+      plan: "storybook",
+      currency: "eur",
+      cents: 999,
+      orgId: order.workspaceId,
+    });
+    await flush();
+    const paid = await owner.query(api.books.get, { bookId });
+    expect(paid?.book.status).toBe("awaiting_character_approval");
+    expect(paid?.pages[0]?.vignettes[0]?.bubbleText).toBe("¡Luz!");
+    expect(calls.illustrate).toHaveBeenCalledTimes(1);
+  });
+  test("a new design note after sampling updates the sheet once and keeps the edited panels", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    calls.narrate.mockResolvedValueOnce({
+      firstDraft: "Era de noche.",
+      value: "Aquella noche brillaba una estrella.",
+      usage: estimate(models.text, 12, 24),
+    });
+    const { owner, t, flush } = group();
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      keepNarration: false,
+    });
+    const get = () => owner.query(api.books.get, { bookId });
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    const plan = await get();
+    if (!plan) throw Error("Missing plan");
+    expect(plan.book.firstDraft).toBe("Era de noche.");
+    expect(plan.book.narration).toBe("Aquella noche brillaba una estrella.");
+    const pages = plan.pages.map(({ _id, pageNumber, layout, vignettes }) => ({
+      id: _id,
+      pageNumber,
+      layout,
+      vignettes,
+    }));
+    const first = pages[0];
+    if (!first) throw Error("Missing page");
+    first.layout = "split-horizontal";
+    first.vignettes.push({ ...panel, vignetteId: "1b", bubbleText: "¡Mira!" });
+    const revision = await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: plan.book.revision,
+      pages,
+    });
+    await owner.mutation(api.billing.illustrateSample, { bookId, revision });
+    await flush();
+    const sample = await get();
+    if (!sample) throw Error("Missing sample");
+    await expect(
+      owner.mutation(api.books.savePages, {
+        bookId,
+        revision: sample.book.revision,
+        pages: pages.map((p) => ({
+          ...p,
+          layout: "single" as const,
+          vignettes: [panel],
+        })),
+      }),
+    ).rejects.toThrow("layouts");
+    await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: sample.book.revision,
+      pages,
+      artNotes: [{ slug: "roque", note: "Scarf color #276daa." }],
+    });
+    expect((await get())?.book.sheetNeedsUpdate).toBe(true);
+    expect(calls.illustrate).toHaveBeenCalledTimes(3);
+    const order = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan: "storybook",
+    });
+    const ids = { orderId: order._id, sessionId: "cs_test_update" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      bookId,
+      paid: true,
+      plan: "storybook",
+      currency: "eur",
+      cents: 999,
+      orgId: order.workspaceId,
+    });
+    await flush();
+    const paid = await get();
+    expect(paid?.book.sheetVersion).toBe(2);
+    expect(paid?.book.sheetNeedsUpdate).toBeUndefined();
+    expect(paid?.book.redraws).toBe(3);
+    expect(paid?.pages[0]?.vignettes[1]?.bubbleText).toBe("¡Mira!");
+    expect(calls.illustrate).toHaveBeenCalledTimes(4);
+    expect(calls.illustrate.mock.calls[3]?.[0].prompt).toContain("#276daa");
+    expect(calls.illustrate.mock.calls[3]?.[0].images).toHaveLength(1);
+    await expect(
+      owner.mutation(api.books.characters, {
+        bookId,
+        approve: true,
+        descriptions: [
+          { slug: "roque", description: "blond toddler", artNote: "pink" },
+        ],
+      }),
+    ).rejects.toThrow("Regenerate");
   });
   test("a verified preview waits for a matching payment and grants redraws once", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
@@ -227,6 +339,38 @@ describe("Book studio", () => {
     ).rejects.toThrow("verified");
     await owner.mutation(api.billing.preview, { bookId });
     await flush();
+    const planned = await get();
+    if (!planned) throw Error("Missing plan");
+    expect(planned.book.status).toBe("plan_ready");
+    expect(calls.illustrate).not.toHaveBeenCalled();
+    const plannedPages = planned.pages.map(
+      ({ _id, pageNumber, layout, vignettes }) => ({
+        id: _id,
+        pageNumber,
+        layout,
+        vignettes,
+      }),
+    );
+    const revision = await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: planned.book.revision,
+      pages: plannedPages,
+      artNotes: [{ slug: "roque", note: "Blue scarf" }],
+    });
+    await expect(
+      owner.mutation(api.billing.illustrateSample, {
+        bookId,
+        revision: planned.book.revision,
+      }),
+    ).rejects.toThrow();
+    await owner.mutation(api.billing.illustrateSample, { bookId, revision });
+    await expect(
+      owner.mutation(api.billing.illustrateSample, { bookId, revision }),
+    ).rejects.toThrow();
+    await flush();
+    expect(calls.illustrate.mock.calls[0]?.[0].prompt).toContain("Blue scarf");
+    const sheet = (await get())?.characters[0]?.sheetImageKey;
+    expect(sheet).toBeTruthy();
     expect((await get())?.book.status).toBe("preview_ready");
     expect(calls.illustrate).toHaveBeenCalledTimes(3);
     const another = await owner.mutation(api.books.create, brief);
@@ -267,6 +411,8 @@ describe("Book studio", () => {
     await t.mutation(internal.billing.settle, payment);
     await t.mutation(internal.billing.settle, payment);
     await flush();
+    expect((await get())?.characters[0]?.sheetImageKey).toBe(sheet);
+    expect(calls.illustrate).toHaveBeenCalledTimes(3);
     expect((await get())?.book).toMatchObject({
       status: "awaiting_character_approval",
       edition: "storybook",

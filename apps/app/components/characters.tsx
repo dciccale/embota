@@ -35,6 +35,7 @@ export function Characters({ book, characters }: Story) {
               descriptions: characters.map((c) => ({
                 slug: c.slug,
                 description: String(inputs.get(c.slug)),
+                artNote: String(inputs.get(`note:${c.slug}`) ?? ""),
               })),
             }),
           );
@@ -51,6 +52,16 @@ export function Characters({ book, characters }: Story) {
                 defaultValue={c.description}
                 maxLength={1000}
                 required
+              />
+            </label>
+            <label>
+              Your design changes
+              <textarea
+                name={`note:${c.slug}`}
+                rows={2}
+                maxLength={500}
+                defaultValue={c.artNote ?? ""}
+                placeholder="Keep the outfit but make the scarf blue"
               />
             </label>
             <label>
@@ -78,7 +89,7 @@ export function Characters({ book, characters }: Story) {
           </div>
         ))}
         <small>
-          Regenerate the sheet after changing a description or reference.
+          Redraw the sheet after changing a description, design note or photo.
         </small>
         {notice}
         <button type="submit" disabled={busy || book.redraws === 0}>
@@ -90,7 +101,7 @@ export function Characters({ book, characters }: Story) {
           className="primary"
           disabled={busy}
         >
-          Approve &amp; build storyboard
+          Approve &amp; review storyboard
         </button>
       </form>
     </div>

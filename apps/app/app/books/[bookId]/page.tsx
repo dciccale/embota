@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
 import { Characters } from "@/components/characters";
 import { Draft } from "@/components/draft";
+import { Review } from "@/components/review";
 import { Spreads } from "@/components/spreads";
 import { Studio, useTask } from "@/components/studio";
 
@@ -23,7 +24,6 @@ function Book() {
   if (book.status === "draft") return <Draft story={story} key={book._id} />;
   const editable = [
     "ready",
-    "preview_ready",
     "reviewing_drafts",
     "awaiting_storyboard_approval",
   ].includes(book.status);
@@ -31,7 +31,8 @@ function Book() {
   const status = {
     ready: "Book studio",
     reviewing_drafts: "Illustrated proof",
-    preview_ready: "Free preview",
+    plan_ready: "Story review · Free",
+    preview_ready: "Illustrated sample · Free",
     awaiting_storyboard_approval: "Storyboard",
     awaiting_character_approval: "Characters",
     generating_bible: "Designing the cast",
@@ -79,6 +80,8 @@ function Book() {
             Retry failed step
           </button>
         </div>
+      ) : book.status === "plan_ready" || book.status === "preview_ready" ? (
+        <Review story={story} key={book._id} />
       ) : characters ? (
         <>
           <Billing story={story} />
@@ -92,7 +95,7 @@ function Book() {
           <p>You can close this tab and come back from your library.</p>
         </div>
       )}
-      {book.narration && (
+      {book.narration && book.edition !== "preview" && (
         <details className="manuscript card">
           <summary>Read the original manuscript</summary>
           <p>{book.narration}</p>

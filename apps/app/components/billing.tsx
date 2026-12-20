@@ -16,6 +16,7 @@ export function Billing({
   const options = useQuery(api.billing.options, {});
   const start = useMutation(api.billing.preview),
     open = useAction(api.checkout.open);
+  const illustrate = useMutation(api.billing.illustrateSample);
   const modal = useRef<HTMLDialogElement>(null);
   const previewDialog = useRef<HTMLDialogElement>(null);
   const [dialog, setDialog] = useState<"editions" | "preview" | null>(null);
@@ -23,7 +24,9 @@ export function Billing({
   const { book, pendingPlan } = story;
   const { edition, status, _id: bookId } = book;
   if (!options || !edition) return null;
-  const available = edition === "unpaid" || status === "preview_ready";
+  const planned = status === "plan_ready";
+  const available =
+    edition === "unpaid" || planned || status === "preview_ready";
   const upgrade =
     edition === "storybook" && status === "awaiting_storyboard_approval";
   const extras =
@@ -31,7 +34,9 @@ export function Billing({
     ["ready", "awaiting_character_approval"].includes(status);
   if (!available && !extras && !upgrade && !pendingPlan) return null;
   const trial =
-    edition === "unpaid" && story.creator && !options.used && !pendingPlan;
+    story.creator &&
+    !pendingPlan &&
+    (planned || (edition === "unpaid" && !options.used));
   const plans: Offer[] = pendingPlan
     ? [pendingPlan]
     : upgrade
@@ -76,7 +81,7 @@ export function Billing({
           }}
         >
           <Sparkles size={17} />
-          Illustrate free preview
+          {planned ? "Illustrate my sample" : "Plan my book for free"}
         </button>
       )}
       {options.owner ? (
@@ -106,18 +111,39 @@ export function Billing({
         onClose={() => setDialog(null)}
       >
         <span className="kicker">One free preview · No card needed</span>
-        <h2 id="preview-title">Ready to meet your characters?</h2>
-        <p>
-          We’ll use your saved story to plan the whole book, create a character
-          sheet and illustrate{" "}
-          {book.targetPageCount === 1 ? "one page" : "the first two pages"} in{" "}
-          {book.artStylePreset}.
-        </p>
-        <p>
-          This uses your account’s one illustrated preview. The title, story
-          brief, page count and style will be fixed. You can still edit the page
-          text, scene notes and page order for free.
-        </p>
+        <h2 id="preview-title">
+          {planned
+            ? "Happy with your story and cast?"
+            : "Meet your creative team"}
+        </h2>
+        {planned ? (
+          <>
+            <p>
+              We’ll draw your character sheet and{" "}
+              {book.targetPageCount === 1 ? "one page" : "the first two pages"}{" "}
+              in {book.artStylePreset} using your saved design notes. This is
+              the illustration step of your free preview.
+            </p>
+            <p>
+              The illustrated layouts will be fixed. You can still edit dialogue
+              and leave notes for the final artwork. This sample can only be
+              drawn once.
+            </p>
+          </>
+        ) : (
+          <>
+            <p>
+              The team will plan each page from your saved story. Review the
+              writing, cast and rough panels before you request any pictures.
+            </p>
+            <p>
+              This uses your account’s one free preview on this book. The brief,
+              title, page count and style will be fixed. You can edit the
+              script, panels and character notes, then request up to two
+              illustrated pages for free.
+            </p>
+          </>
+        )}
         <div className="row">
           <button
             type="button"
@@ -132,12 +158,14 @@ export function Billing({
             disabled={busy || disabled || !trial}
             onClick={() =>
               run(async () => {
-                await start({ bookId });
+                if (planned)
+                  await illustrate({ bookId, revision: book.revision });
+                else await start({ bookId });
                 previewDialog.current?.close();
               })
             }
           >
-            Create free preview
+            {planned ? "Draw my sample" : "Prepare my storyboard"}
           </button>
         </div>
         {dialog === "preview" && notice}
@@ -165,7 +193,9 @@ export function Billing({
           <p>
             {edition === "unpaid"
               ? "After payment we’ll use your saved story, title and book settings to design the characters."
-              : "Your page edits carry over. We’ll draw a fresh character sheet for your approval."}{" "}
+              : planned || book.sheetNeedsUpdate
+                ? "We’ll keep your page edits and draw the cast using your latest design notes."
+                : "We’ll keep your character sheet and page edits."}{" "}
             You’ll review the characters and storyboard before we make the final
             illustrations.
           </p>

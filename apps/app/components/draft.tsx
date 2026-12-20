@@ -17,9 +17,11 @@ import {
   Settings2,
   Sparkles,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Billing } from "./billing";
 import { type Story, useUnsavedChanges } from "./studio";
+import { TeamStrip } from "./team-desk";
 
 type Plan = { caption: string; scene: string };
 const blank = () => ({ caption: "", scene: "" });
@@ -253,8 +255,8 @@ export function Draft({ story }: { story: Story }) {
           />
           <p className="hint">
             {plan.every((p) => !p.caption && !p.scene) && !data.keepNarration
-              ? "Turn the page for writing prompts. Choose Edit page to add your own words, or let the storyteller expand your idea when you request illustrations."
-              : "Text preview · Unwritten pages show suggestions. Only your captions are fixed when you request illustrations."}
+              ? "Turn the page for writing prompts. Choose Edit page to add your own words, or let the storyteller expand your idea when you ask the team to plan your book."
+              : "Text preview · Unwritten pages show suggestions. Only your captions are fixed when you ask the team to plan your book."}
           </p>
         </section>
       ) : (
@@ -307,7 +309,7 @@ export function Draft({ story }: { story: Story }) {
                 <small>
                   {data.keepNarration
                     ? "Separate paragraphs with a line break to sketch page turns."
-                    : "We’ll expand this idea into a story when you request illustrations. You can keep writing for free."}
+                    : "We’ll expand this idea into a story when you ask the team to plan your book. You can keep writing for free."}
                 </small>
                 {data.keepNarration &&
                   data.userPrompt.trim() &&
@@ -544,12 +546,24 @@ export function Draft({ story }: { story: Story }) {
           )}
         </fieldset>
       )}
+      <div className="row">
+        <h3>Your creative team</h3>
+        <Link
+          className="edit-link"
+          href="/sample"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Try the Dandy editor ↗
+        </Link>
+      </div>
+      <TeamStrip />
       <div className="studio-note">
         <Sparkles size={20} />
         <p>
           {options?.used
             ? "Your illustrated trial has been used. Keep writing, rearranging and previewing this draft for free."
-            : "Your first illustrated preview is free with a verified account. See your characters and up to two illustrated pages before you pay. You can still edit the page text and scene notes afterwards."}{" "}
+            : "One free preview per verified account. Review each page with the team, edit the dialogue and direct your characters. Then ask for up to two illustrated pages before you pay."}{" "}
           Final books start at €9.99, paid once.
         </p>
       </div>

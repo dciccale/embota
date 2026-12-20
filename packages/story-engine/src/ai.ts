@@ -77,6 +77,7 @@ export async function narrate(brief: Brief) {
     pages[pageNumber - 1] = prose;
   const calls = [usage, edited.usage, readThrough.usage];
   return {
+    firstDraft: draft.prose,
     value: assembleManuscript({
       ...manuscript,
       pages: pages.slice(0, -1),

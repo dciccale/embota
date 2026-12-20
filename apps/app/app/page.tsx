@@ -38,9 +38,11 @@ function Card({
             ? "Edit book"
             : book.status === "draft"
               ? "Continue writing"
-              : book.status === "preview_ready"
-                ? "View preview"
-                : label(book.status)}{" "}
+              : book.status === "plan_ready"
+                ? "Review with the team"
+                : book.status === "preview_ready"
+                  ? "View preview"
+                  : label(book.status)}{" "}
           →
         </Link>
         {book.canDelete && (

@@ -33,11 +33,11 @@ export const generate = internalAction({
     const brief = briefSchema.parse(book);
     const store = storage(a);
     if (task.kind === "narrate") {
-      const { value, usage } = await narrate(brief);
+      const { value, usage, firstDraft } = await narrate(brief);
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
-        result: { kind: task.kind, text: value },
+        result: { kind: task.kind, text: value, firstDraft },
       });
       return;
     }
@@ -53,6 +53,13 @@ export const generate = internalAction({
       return;
     }
     const bible = bibleSchema.parse({ ...book, characters });
+    for (const [i, character] of bible.characters.entries()) {
+      const note = characters[i]?.artNote;
+      if (note)
+        character.description +=
+          "\nAuthor's visual changes (override conflicting appearance details in the original description and scenes): " +
+          note;
+    }
     if (task.kind === "storyboard") {
       const plan = book.pagePlan;
       const directions = plan?.some((p) => p.scene.trim() || p.caption.trim())
@@ -100,10 +107,13 @@ export const generate = internalAction({
         refs.push(characters[0].sheetImageKey);
       const { key, usage } = await image(
         "characters/sheet-v" + task.round,
-        sheetPrompt(
-          bible,
-          characters.filter((c) => c.referencePhotoKey).map((c) => c.slug),
-        ),
+        (book.sheetNeedsUpdate
+          ? "Use the previous sheet as a reference. Apply each author's visual change and preserve all other details. "
+          : "") +
+          sheetPrompt(
+            bible,
+            characters.filter((c) => c.referencePhotoKey).map((c) => c.slug),
+          ),
         refs,
         task.round === 0 ? "draft" : "final",
       );
