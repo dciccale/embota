@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev --filter=web --filter=app",
+    "dev": "turbo run dev --filter=web --filter=app --filter=@embota/backend",
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
     "dev:backend": "turbo run dev --filter=@embota/backend",

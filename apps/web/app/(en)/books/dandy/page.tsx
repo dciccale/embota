@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { BookOpen, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import outline from "../../../../../examples/dandy-the-dragon/outline.json";
+import { Brand } from "@/components/navigation";
+import outline from "../../../../../../examples/dandy-the-dragon/outline.json";
 
 export const metadata = { title: `${outline.title} · Embota` };
 
@@ -23,10 +24,7 @@ export default async function Dandy() {
   return (
     <>
       <header>
-        <Link className="brand" href="/">
-          <BookOpen />
-          embota
-        </Link>
+        <Brand lang="en" />
         <a className="button primary" href="/books/dandy/download" download>
           <Download size={16} />
           Download PDF
@@ -37,7 +35,7 @@ export default async function Dandy() {
         <h1>{outline.title}</h1>
         <div className="book-links">
           <Link href="/books/dandy/mixed">
-            Read the new illustrated edition
+            Read Dandy the Dragon’s Big, Growly Tummy
           </Link>
         </div>
         {outline.pages.map(({ pageNumber, vignettes }, i) => {

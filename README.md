@@ -12,15 +12,15 @@ Use Bun 1.4 and Node.js 22 or later. Run these commands from the repository root
 
 ```sh
 bun install --frozen-lockfile
-bun run dev
+bun dev
 ```
 
-Read [Dandy’s sixteen-page adventure](http://localhost:3000/books/dandy/mixed) with mixed vignettes or visit the [original eight-page edition](http://localhost:3000/books/dandy). [The public site](http://localhost:3000) also has a short Roque preview. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun run dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
+This starts the public site, studio and Convex development sync together. Open the public site in [English](http://localhost:3000) or [Spanish](http://localhost:3000/es). Read [Dandy’s sixteen-page adventure](http://localhost:3000/books/dandy/mixed) or preview Roque. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
 
 ### Configure a deployment
 
 1. In Clerk, enable email and Google sign-in. Create a JWT template named `convex` with audience `convex`. Use the Clerk issuer URL for the same environment as the app keys.
-2. Select your Convex deployment in `packages/backend/.env.local`. Configure its environment variables below. Run `bun run dev:backend` separately to sync the schema, functions and components.
+2. Select your Convex deployment in `packages/backend/.env.local`. Configure its environment variables below. Use `bun run dev:backend` to run only Convex sync.
 3. In `apps/app/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL`. Set `NEXT_PUBLIC_MARKETING_URL` for sign-out if needed. The sign-in and sign-up routes are `/app/sign-in` and `/app/sign-up`. Both return to `/app`.
 4. In `apps/web/.env.local`, set `APP_ORIGIN` to the studio origin without the path. The default is `http://localhost:3001`.
 5. Create private R2 buckets named `embota-dev` and `embota-prd`. Issue separate object read and write credentials for each bucket. Allow browser GET and HEAD requests from the respective site origins. See [the development CORS rules](packages/backend/cors.dev.json). Never put object credentials in a browser environment.

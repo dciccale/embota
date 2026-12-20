@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  devIndicators: false,
   transpilePackages: ["@embota/ui"],
   async rewrites() {
     const APP_ORIGIN = process.env.APP_PORT

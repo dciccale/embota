@@ -1,0 +1,21 @@
+# Local credentials and developer configuration
+.env*
+**/.env*
+**/*.pem
+**/.DS_Store
+.vscode/
+.cursor/
+
+# Private books and local build artifacts
+output/
+**/node_modules/
+**/.next/
+**/.turbo/
+**/coverage/
+**/*.tsbuildinfo
+**/*.log
+**/.git/
+
+# Only the published book PDF, outline and narration are needed at build time.
+examples/dandy-the-dragon/first_iteration/
+examples/dandy-the-dragon/assets/*.png
