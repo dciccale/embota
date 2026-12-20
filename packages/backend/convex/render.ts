@@ -5,6 +5,7 @@ import {
   briefSchema,
   coverPrompt,
   pagePrompt,
+  pageReview,
   sheetPrompt,
 } from "@embota/story-engine";
 import {
@@ -100,8 +101,13 @@ export const generate = internalAction({
     if (task.kind === "cover") {
       const { key, usage } = await image(
         "cover/v" + ((book.coverVersion ?? 0) + 1),
-        coverPrompt(bible),
-        [sheet],
+        task.correction
+          ? "Correct the first cover using the second image as authoritative character sheet. Keep all unaffected art. " +
+              coverPrompt(bible) +
+              " Corrections: " +
+              task.correction
+          : coverPrompt(bible),
+        task.correction && book.coverKey ? [book.coverKey, sheet] : [sheet],
       );
       await ctx.runMutation(internal.jobs.save, {
         ...a,
@@ -113,13 +119,13 @@ export const generate = internalAction({
     if (task.kind === "coverQA") {
       if (!book.coverKey) throw Error("Missing cover");
       const { value: issues, usage } = await inspect(
-        bible.coverSpec,
+        { ...bible.coverSpec, cast: bible.characters },
         await Promise.all([sheet, book.coverKey].map(store.read)),
       );
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
-        result: { kind: task.kind, issues },
+        result: { ...task, issues },
       });
       return;
     }
@@ -129,8 +135,16 @@ export const generate = internalAction({
     if (task.kind === "qa") {
       if (!current) throw Error("Missing page art");
       const { value: issues, usage } = await inspect(
-        { textFree: true, spec: pagePrompt(page, bible) },
-        await Promise.all([sheet, current].map(store.read)),
+        pageReview(page, bible),
+        await Promise.all(
+          [
+            sheet,
+            ...(book.coverKey && book.coverIssues?.length === 0
+              ? [book.coverKey]
+              : []),
+            current,
+          ].map(store.read),
+        ),
       );
       await ctx.runMutation(internal.jobs.save, {
         ...a,

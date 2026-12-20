@@ -37,6 +37,17 @@ function Book() {
           {money(book.totalCostMicros)}
         </p>
       </div>
+      {book.narration && (
+        <details className="manuscript card">
+          <summary>
+            {book.keepNarration ? "Your narration" : "Read the full manuscript"}
+          </summary>
+          <p>{book.narration}</p>
+          <small>
+            The manuscript stays as written when you edit the illustrated pages.
+          </small>
+        </details>
+      )}
       {book.status === "failed" ? (
         <div className="card">
           <p className="error">{book.errorMessage}</p>

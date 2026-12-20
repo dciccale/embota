@@ -30,15 +30,67 @@ const pageArgs = {
   instruction: v.optional(v.string()),
   useDraft: v.optional(v.boolean()),
 };
+const coverReview = {
+  kind: v.literal("coverQA"),
+  previous: v.optional(
+    v.object({ key: v.string(), issues: v.array(v.string()) }),
+  ),
+};
+const pageReview = {
+  kind: v.literal("qa"),
+  pageId: v.id("pages"),
+  previous: v.optional(v.id("pageVersions")),
+};
+export const finishing = v.optional(
+  v.object({
+    autoRepair: v.boolean(),
+    skipDrafts: v.boolean(),
+  }),
+);
+// Prioritise mistaken identity over several less severe discrepancies.
+function severity(issues: string[]) {
+  return issues.reduce(
+    (score, issue) => score + (issue.startsWith("identity:") ? 10 : 1),
+    0,
+  );
+}
+export const repairs = internalQuery({
+  args: run,
+  handler: async (ctx, a) => {
+    const { book, pages } = await load(ctx, a);
+    if (
+      book.activeWorkflowId !== a.workflowId ||
+      book.status !== "generating_finals"
+    )
+      throw Error("Inactive workflow");
+    const cover =
+      book.coverKey && book.coverIssues?.length
+        ? { key: book.coverKey, issues: book.coverIssues }
+        : null;
+    const candidates = pages.flatMap((p) =>
+      p.version?.tier === "final" && p.version.qaIssues.length
+        ? [
+            {
+              pageId: p._id,
+              previous: p.version._id,
+              issues: p.version.qaIssues,
+            },
+          ]
+        : [],
+    );
+    candidates.sort((a, b) => severity(b.issues) - severity(a.issues));
+    return { cover, pages: candidates.slice(0, cover ? 1 : 2) };
+  },
+});
 export const task = v.union(
   v.object({ kind: v.literal("narrate") }),
   v.object({ kind: v.literal("design") }),
   v.object({ kind: v.literal("sheet"), round: v.number() }),
   v.object({ kind: v.literal("storyboard") }),
-  v.object({ kind: v.literal("cover") }),
-  v.object({ kind: v.literal("coverQA") }),
+  v.object({ kind: v.literal("cover"), correction: v.optional(v.string()) }),
+  v.object(coverReview),
   v.object({ kind: v.literal("page"), ...pageArgs }),
-  v.object({ kind: v.literal("qa"), pageId: v.id("pages") }),
+  v.object(pageReview),
 );
 export const job = { ...run, operation: v.string() };
 export const snapshot = internalQuery({
@@ -70,7 +122,7 @@ const result = v.union(
   v.object({ kind: v.literal("sheet"), key: v.string() }),
   v.object({ kind: v.literal("storyboard"), pages: v.array(v.object(scene)) }),
   v.object({ kind: v.literal("cover"), key: v.string() }),
-  v.object({ kind: v.literal("coverQA"), issues: v.array(v.string()) }),
+  v.object({ ...coverReview, issues: v.array(v.string()) }),
   v.object({
     kind: v.literal("page"),
     ...pageArgs,
@@ -81,8 +133,7 @@ const result = v.union(
     height: v.number(),
   }),
   v.object({
-    kind: v.literal("qa"),
-    pageId: v.id("pages"),
+    ...pageReview,
     issues: v.array(v.string()),
   }),
 );
@@ -163,6 +214,11 @@ export const save = internalMutation({
           coverIssues: undefined,
         });
       case "coverQA":
+        if (r.previous && severity(r.issues) >= severity(r.previous.issues))
+          return ctx.db.patch("books", bookId, {
+            coverKey: r.previous.key,
+            coverIssues: r.previous.issues,
+          });
         return ctx.db.patch("books", bookId, { coverIssues: r.issues });
       case "page":
       case "qa": {
@@ -180,6 +236,20 @@ export const save = internalMutation({
             qaPassed: !r.issues.length,
             qaIssues: r.issues,
           });
+          if (r.previous) {
+            const original = owned(
+              await ctx.db.get("pageVersions", r.previous),
+              userId,
+            );
+            if (original.pageId !== page._id || original.bookId !== bookId)
+              throw Error("Wrong version");
+            if (severity(r.issues) >= severity(original.qaIssues))
+              return ctx.db.patch("pages", page._id, {
+                activeVersionId: original._id,
+                status: "qa_flagged",
+                updatedAt: now,
+              });
+          }
           return ctx.db.patch("pages", page._id, {
             status: r.issues.length ? "qa_flagged" : "ready",
             updatedAt: now,
@@ -277,10 +347,14 @@ function runner(step: WorkflowCtx, scope: Owner) {
     userId: scope.userId,
     workflowId: step.workflowId,
   };
-  const invoke = (task: Infer<typeof taskValidator>) =>
+  const invoke = (task: Infer<typeof taskValidator>, repairId?: string) =>
     step.runAction(
       internal.render.generate,
-      { ...base, task, operation: step.workflowId + JSON.stringify(task) },
+      {
+        ...base,
+        task,
+        operation: step.workflowId + (repairId ?? JSON.stringify(task)),
+      },
       { retry: { maxAttempts: 3, initialBackoffMs: 2000, base: 2 } },
     );
   const change = (
@@ -316,6 +390,7 @@ export const createBookWorkflow = workflow
       ...owner,
       keepNarration: v.boolean(),
       reviewStoryboard: v.boolean(),
+      finishing,
     },
   })
   .handler(async (step, a): Promise<void> => {
@@ -329,7 +404,7 @@ export const createBookWorkflow = workflow
         break;
     }
     await invoke({ kind: "storyboard" });
-    let drafts = true;
+    let drafts = !a.finishing?.skipDrafts;
     if (a.reviewStoryboard) {
       await change("awaiting_storyboard_approval");
       drafts = await step.awaitEvent({
@@ -344,10 +419,52 @@ export const createBookWorkflow = workflow
       await step.awaitEvent({ name: "finals" });
     }
     const ids = await change("generating_finals");
+    const cover = async () => {
+      await invoke({ kind: "cover" });
+      await invoke({ kind: "coverQA" });
+    };
+    // Preserve the step order of workflows started before these options existed.
+    if (a.finishing) await cover();
     await Promise.all([
       ...ids.map((pageId) => page({ pageId, tier: "final", useDraft: drafts })),
-      invoke({ kind: "cover" }).then(() => invoke({ kind: "coverQA" })),
+      ...(a.finishing ? [] : [cover()]),
     ]);
+    if (a.finishing?.autoRepair) {
+      const plan = await step.runQuery(internal.jobs.repairs, {
+        bookId: a.bookId,
+        userId: a.userId,
+        workflowId: step.workflowId,
+      });
+      if (plan.cover) {
+        await invoke(
+          {
+            kind: "cover",
+            correction: plan.cover.issues.join("\n"),
+          },
+          "repair-cover",
+        );
+        await invoke(
+          { kind: "coverQA", previous: plan.cover },
+          "check-repaired-cover",
+        );
+      }
+      for (const fix of plan.pages) {
+        await invoke(
+          {
+            kind: "page",
+            tier: "final",
+            pageId: fix.pageId,
+            instruction: fix.issues.join("\n"),
+          },
+          `repair-${fix.pageId}`,
+        );
+        await invoke({
+          kind: "qa",
+          pageId: fix.pageId,
+          previous: fix.previous,
+        });
+      }
+    }
     await pdf("digital");
   });
 export const regeneratePageWorkflow = workflow

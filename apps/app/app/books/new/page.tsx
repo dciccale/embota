@@ -31,6 +31,10 @@ export default function Brief() {
               const id = await create({
                 ...spec,
                 reviewStoryboard: form.has("review"),
+                finishing: {
+                  autoRepair: form.has("repair"),
+                  skipDrafts: !form.has("review"),
+                },
               });
               router.replace("/books/" + id);
             });
@@ -110,11 +114,20 @@ export default function Brief() {
           <CompositionPicker />
           <label>
             <input type="checkbox" name="review" defaultChecked /> Review the
-            storyboard and adjust individual layouts before rendering
+            storyboard before rendering
           </label>
           <small>
-            Generation uses paid AI services. You can review your cast before
-            rendering pages.
+            Leave this unchecked to finish the book automatically after you
+            approve the characters.
+          </small>
+          <label>
+            <input type="checkbox" name="repair" defaultChecked /> Automatically
+            correct illustration errors
+          </label>
+          <small>
+            Generation uses paid AI services. Automatic corrections can add up
+            to two image edits per book, about $0.14 plus review costs. You can
+            inspect any remaining issues in the studio.
           </small>
           {notice}
           <button className="primary" type="submit" disabled={busy}>

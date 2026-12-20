@@ -4,7 +4,15 @@ import limiter from "@convex-dev/rate-limiter/test";
 import workflow from "@convex-dev/workflow/test";
 import { estimate, models } from "@embota/story-engine";
 import { convexTest } from "convex-test";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from "vitest";
 import { api } from "./convex/_generated/api";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
@@ -41,9 +49,13 @@ const panel = {
 const pages = [1, 2].map((pageNumber) => ({
   pageNumber,
   layout: "single",
-  vignettes: [panel],
+  vignettes: [{ ...panel, vignetteId: pageNumber + "a" }],
 }));
-const calls = vi.hoisted(() => ({ illustrate: vi.fn(), design: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  illustrate: vi.fn(),
+  design: vi.fn(),
+  inspect: vi.fn(),
+}));
 vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
   ...calls,
@@ -51,7 +63,6 @@ vi.mock("@embota/story-engine/ai", async (original) => ({
     value: pages,
     usage: estimate(models.text, 10, 20),
   }),
-  inspect: async () => ({ value: [], usage: estimate(models.text, 20, 20) }),
 }));
 vi.mock("./convex/storage", async (original) => ({
   ...(await original<typeof import("./convex/storage")>()),
@@ -74,10 +85,17 @@ function setup() {
   };
 }
 describe("Book studio", () => {
-  beforeEach(() => {
+  // The workflow and PDF modules share a scheduler across these test cases.
+  beforeAll(() => {
     vi.useFakeTimers();
+  });
+  beforeEach(() => {
     vi.clearAllMocks();
     images.clear();
+    calls.inspect.mockResolvedValue({
+      value: [],
+      usage: estimate(models.text, 20, 20),
+    });
     calls.design.mockResolvedValue({
       value: {
         styleSheet: {
@@ -106,7 +124,7 @@ describe("Book studio", () => {
       usage: estimate(models.final, 0, 0, 1),
     });
   });
-  afterEach(() => {
+  afterAll(() => {
     vi.useRealTimers();
   });
   test("isolation, review gates, versioning, free dialogue edits, exports and removal", async () => {
@@ -250,6 +268,94 @@ describe("Book studio", () => {
     await flush();
     expect(await user.query(api.books.get, { bookId })).toBeNull();
     expect(images.size).toBe(0);
+  });
+  test.each([true, false])(
+    "automatic finishing with repairs enabled = %s",
+    async (autoRepair) => {
+      const { user, flush } = setup();
+      const bookId = await user.mutation(api.books.create, {
+        ...brief,
+        reviewStoryboard: false,
+        finishing: { autoRepair, skipDrafts: true },
+      });
+      await flush();
+      const report = (...value: string[]) => ({
+        value,
+        usage: estimate(models.text, 20, 20),
+      });
+      let covers = 0;
+      const seen = new Set<string>();
+      calls.inspect.mockImplementation(async (spec: { spec?: string }) => {
+        if (!spec.spec)
+          return ++covers === 1
+            ? report("lettering: restore accent")
+            : report();
+        const v = JSON.parse(spec.spec).scenes[0].vignetteId;
+        if (seen.has(v)) return report();
+        seen.add(v);
+        return report(
+          v === "1a" ? "continuity: fix the key" : "identity: restore hair",
+        );
+      });
+      await user.mutation(api.books.characters, {
+        bookId,
+        approve: true,
+        descriptions: cast.map(({ slug, description }) => ({
+          slug,
+          description,
+        })),
+      });
+      await flush();
+      const data = await user.query(api.books.get, { bookId });
+      if (!data) throw Error("Missing story");
+      expect(data.book.status).toBe("ready");
+      expect(data.book.narration).toBe(brief.userPrompt);
+      expect(data.latest?.status).toBe("ready");
+      expect(data.book.coverVersion).toBe(autoRepair ? 2 : 1);
+      expect(calls.illustrate).toHaveBeenCalledTimes(autoRepair ? 6 : 4);
+      expect(data.pages.every((p) => p.version?.tier === "final")).toBe(true);
+      expect(data.pages[0].status).toBe("qa_flagged");
+      expect(data.pages[1].versionCount).toBe(autoRepair ? 2 : 1);
+      expect(data.pages[1].status).toBe(autoRepair ? "ready" : "qa_flagged");
+      if (autoRepair) {
+        expect(data.pages[1].version?.editInstruction).toContain(
+          "restore hair",
+        );
+        expect(calls.inspect.mock.calls.at(-1)?.[1]).toHaveLength(3);
+      }
+    },
+  );
+  test("a failed quality improvement keeps the better original version", async () => {
+    const { user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, {
+      ...brief,
+      reviewStoryboard: false,
+      finishing: { autoRepair: true, skipDrafts: true },
+    });
+    await flush();
+    calls.inspect.mockImplementation(async (spec: { spec?: string }) => ({
+      value: spec.spec
+        ? ["identity: wrong hair colour"]
+        : ["lettering: incorrect title"],
+      usage: estimate(models.text, 20, 20),
+    }));
+    await user.mutation(api.books.characters, {
+      bookId,
+      approve: true,
+      descriptions: cast.map(({ slug, description }) => ({
+        slug,
+        description,
+      })),
+    });
+    await flush();
+    const data = await user.query(api.books.get, { bookId });
+    expect(data?.book.status).toBe("ready");
+    expect(data?.book.coverKey).toContain("/cover/v1.");
+    expect(data?.book.coverIssues).toHaveLength(1);
+    expect(data?.pages[0].versionCount).toBe(2);
+    expect(data?.pages[0].version?.versionNumber).toBe(1);
+    expect(data?.pages[0].status).toBe("qa_flagged");
+    expect(data?.latest?.revision).toBe(data?.book.revision);
   });
   test("retry resumes after the saved character bible", async () => {
     const { user, flush } = setup();

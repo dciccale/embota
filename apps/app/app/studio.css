@@ -310,3 +310,20 @@ body:has(dialog[open]) {
   gap: 32px;
   padding: 8vh 0;
 }
+
+.manuscript {
+  margin-bottom: 20px;
+}
+.manuscript summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.manuscript p {
+  max-width: 62ch;
+  margin: 24px auto;
+  font:
+    1.2rem / 1.6 Georgia,
+    serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

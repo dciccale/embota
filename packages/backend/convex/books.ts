@@ -17,7 +17,7 @@ import {
   query,
 } from "./_generated/server";
 import { load, owned, requireUserId } from "./access";
-import { workflow } from "./jobs";
+import { finishing, workflow } from "./jobs";
 import { brief, format, owner, scene, tier } from "./schema";
 
 const limiter = new RateLimiter(components.rateLimiter, {
@@ -93,7 +93,7 @@ export const check = internalQuery({
     owned(await ctx.db.get("books", a.bookId), a.userId),
 });
 export const create = mutation({
-  args: { ...brief, reviewStoryboard: v.boolean() },
+  args: { ...brief, reviewStoryboard: v.boolean(), finishing },
   handler: async (ctx, a): Promise<Id<"books">> => {
     const userId = await requireUserId(ctx);
     await limit(ctx, userId);
@@ -119,6 +119,7 @@ export const create = mutation({
       {
         ...context,
         keepNarration: a.keepNarration,
+        finishing: a.finishing,
         reviewStoryboard: a.reviewStoryboard,
       },
       { context, onComplete: internal.jobs.finish, startAsync: true },
