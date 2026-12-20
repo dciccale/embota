@@ -3,6 +3,7 @@ import { api } from "@embota/backend/api";
 import { briefSchema } from "@embota/story-engine";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
+import { CompositionPicker } from "@/components/composition";
 import { Studio, useTask } from "@/components/studio";
 export default function Brief() {
   const create = useMutation(api.books.create),
@@ -106,9 +107,10 @@ export default function Brief() {
               </select>
             </label>
           </div>
+          <CompositionPicker />
           <label>
             <input type="checkbox" name="review" defaultChecked /> Review the
-            storyboard before drafts
+            storyboard and adjust individual layouts before rendering
           </label>
           <small>
             Generation uses paid AI services. You can review your cast before

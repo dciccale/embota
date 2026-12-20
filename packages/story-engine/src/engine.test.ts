@@ -3,12 +3,15 @@ import { PDFDocument } from "pdf-lib";
 import {
   bibleSchema,
   briefSchema,
+  compositionIssue,
   counts,
   estimate,
+  geometry,
   layouts,
   models,
   pagePrompt,
   pageSchema,
+  storyboardPrompt,
   storyboardSchema,
 } from "./index";
 import { renderBookPdf } from "./pdf";
@@ -57,6 +60,68 @@ test("each layout has an exact panel count", () => {
           vignettes: Array(n).fill(panel),
         }).success,
       ).toBe(n === counts[layout]);
+});
+test("art and lettering use the same non-overlapping rectangles in reading order", () => {
+  for (const layout of layouts) {
+    const vignettes = Array.from({ length: counts[layout] }, (_, i) => ({
+      ...page.vignettes[0],
+      vignetteId: String(i),
+    }));
+    const spec = pageSchema.parse({ ...page, layout, vignettes });
+    const prompt = JSON.parse(pagePrompt(spec, bible));
+    const boxes = vignettes.map((_, i) => geometry(layout, i));
+    expect(boxes.reduce((area, b) => area + b.w * b.h, 0)).toBeCloseTo(1);
+    for (const [i, box] of boxes.entries()) {
+      expect(prompt.scenes[i].rectangle).toEqual(box);
+      expect(box.x + box.w).toBeLessThanOrEqual(1);
+      expect(box.y + box.h).toBeLessThanOrEqual(1);
+      for (const earlier of boxes.slice(0, i)) {
+        expect(
+          earlier.x + earlier.w <= box.x || earlier.y + earlier.h <= box.y,
+        ).toBe(true);
+      }
+    }
+  }
+  expect(geometry("wide-top", 0)).toEqual({ x: 0, y: 0, w: 1, h: 0.5 });
+  expect(geometry("wide-bottom", 2)).toEqual({ x: 0, y: 0.5, w: 1, h: 0.5 });
+});
+test("composition preferences guide generation without restricting manual choices", () => {
+  const original = briefSchema.parse({
+    userPrompt: "A story",
+    keepNarration: true,
+    ageGroup: 4,
+    language: "en",
+    targetPageCount: 2,
+    aspectRatio: "landscape",
+    artStylePreset: "Ink",
+  });
+  expect(original.composition).toBe("auto");
+  expect(briefSchema.shape.composition.safeParse("random").success).toBe(false);
+  const split = pageSchema.parse({
+    ...page,
+    pageNumber: 2,
+    layout: "split-vertical",
+    vignettes: [panel, { ...panel, vignetteId: "1b" }],
+  });
+  expect(compositionIssue("auto", [page, page])).toBeUndefined();
+  expect(compositionIssue("mixed", [page, page])).toBeTruthy();
+  expect(compositionIssue("mixed", [split])).toBeUndefined();
+  expect(compositionIssue("mixed", [page, split])).toBeUndefined();
+  expect(compositionIssue("comic", [page, split])).toBeTruthy();
+  expect(compositionIssue("comic", [page, split, split])).toBeUndefined();
+  expect(compositionIssue("full-page", [page])).toBeUndefined();
+  expect(compositionIssue("full-page", [page, split])).toBeTruthy();
+  expect(
+    storyboardSchema(bible, 2).safeParse({ pages: [page, split] }).success,
+  ).toBe(true);
+  const prompt = storyboardPrompt(
+    { ...original, composition: "mixed" },
+    "A story",
+    bible,
+  );
+  expect(prompt).toContain("Vary the layouts");
+  expect(prompt).toContain("wide-top (3)");
+  expect(prompt).toContain("Never split a word");
 });
 test("page order, character IDs and speaker presence are mandatory", () => {
   const board = storyboardSchema(bible, 1);

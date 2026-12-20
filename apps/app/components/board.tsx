@@ -16,10 +16,17 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { api } from "@embota/backend/api";
-import { counts, layouts, type Page, pageSchema } from "@embota/story-engine";
+import {
+  counts,
+  layoutDescriptions,
+  layouts,
+  type Page,
+  pageSchema,
+} from "@embota/story-engine";
 import { useMutation } from "convex/react";
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
+import { LayoutIcon } from "./composition";
 import { type Story, useTask } from "./studio";
 export type Scene = Page & { id: Story["pages"][number]["_id"] };
 export function scenes(story: Story): Scene[] {
@@ -40,6 +47,14 @@ export function Fields({
   layout?: boolean;
 }) {
   function setLayout(next: Page["layout"]) {
+    const removed = scene.vignettes.slice(counts[next]);
+    if (
+      removed.some((v) => v.bubbleText || v.imageryPrompt) &&
+      !window.confirm(
+        `This layout removes ${removed.length === 1 ? "the last panel and its text" : `the last ${removed.length} panels and their text`}. Change layout?`,
+      )
+    )
+      return;
     const vignettes = Array.from(
       { length: counts[next] },
       (_, i) =>
@@ -60,16 +75,21 @@ export function Fields({
       {layout && (
         <label>
           Layout
-          <select
-            value={scene.layout}
-            onChange={(event) =>
-              setLayout(pageSchema.shape.layout.parse(event.target.value))
-            }
-          >
-            {layouts.map((l) => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+          <span className="layout-picker">
+            <LayoutIcon layout={scene.layout} />
+            <select
+              value={scene.layout}
+              onChange={(event) =>
+                setLayout(pageSchema.shape.layout.parse(event.target.value))
+              }
+            >
+              {layouts.map((l) => (
+                <option key={l} value={l}>
+                  {layoutDescriptions[l]}
+                </option>
+              ))}
+            </select>
+          </span>
         </label>
       )}
       {scene.vignettes.map((panel, i) => {

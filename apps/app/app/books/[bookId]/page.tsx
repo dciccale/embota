@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { compositionLabels } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { Board } from "@/components/board";
@@ -31,7 +32,9 @@ function Book() {
         <h2>{book.title}</h2>
         <p>
           {label(book.status)} · {book.targetPageCount} pages ·{" "}
-          {book.language.toUpperCase()} · Est. {money(book.totalCostMicros)}
+          {book.language.toUpperCase()} ·{" "}
+          {compositionLabels[book.composition ?? "auto"]} · Est.{" "}
+          {money(book.totalCostMicros)}
         </p>
       </div>
       {book.status === "failed" ? (

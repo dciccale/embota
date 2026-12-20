@@ -10,6 +10,14 @@ export const owner = { userId: s, bookId: v.id("books") };
 export const tier = v.union(v.literal("draft"), v.literal("final"));
 export const format = v.union(v.literal("digital"), v.literal("print"));
 export const brief = {
+  composition: v.optional(
+    v.union(
+      v.literal("auto"),
+      v.literal("full-page"),
+      v.literal("mixed"),
+      v.literal("comic"),
+    ),
+  ),
   userPrompt: s,
   keepNarration: b,
   ageGroup: n,
@@ -62,6 +70,8 @@ export const scene = {
     v.literal("split-horizontal"),
     v.literal("split-vertical"),
     v.literal("three-panel"),
+    v.literal("wide-top"),
+    v.literal("wide-bottom"),
     v.literal("grid-four"),
   ),
   vignettes: v.array(panel),

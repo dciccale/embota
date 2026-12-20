@@ -8,9 +8,11 @@ import {
   type Bible,
   type Brief,
   bibleSchema,
+  compositionIssue,
   estimate,
   models,
   ratios,
+  storyboardPrompt,
   storyboardSchema,
   type Tier,
 } from "./index";
@@ -24,7 +26,7 @@ export async function narrate(brief: Brief) {
   const { text, usage } = await generateText({
     model: textModel,
     prompt:
-      "Write only original, child-safe read-aloud prose for the specified age, language and page count. Follow the story brief. " +
+      "Write a complete original, child-safe read-aloud story for the requested age, language and page count. Start with a concrete sensory hook. Let a character want something, try, face a surprise, react and make a choice. Use lively dialogue, sound, anticipation and a refrain young listeners can join in. Earn the ending through action and finish with an image or callback. Leave room for the last scene. Write only prose. Follow the story brief. " +
       JSON.stringify(brief),
   });
   return {
@@ -47,16 +49,29 @@ export async function storyboard(
   narration: string,
   bible: Bible,
 ) {
-  const { output, usage } = await generateText({
-    model: textModel,
-    output: Output.object({
-      schema: storyboardSchema(bible, brief.targetPageCount),
-    }),
-    prompt:
-      "Storyboard the interior only, numbered from 1. Treat the approved bible as authoritative. Use character slugs, never names, for charactersPresent and speaker. Speaker must be present. Use null speaker for narration. Put all printed story text in bubbleText, in the requested language. If keepNarration is on, preserve supplied story lines and dialogue verbatim, splitting them across panels. Do not copy direction notes or stage descriptions into speech. Give each panel a unique ID, a scene and a position above the speaker. Never request text, letters or speech balloons in imageryPrompt. Describe only the artwork. Single has 1 panel, split layouts 2, three-panel 3 columns, grid-four 4. " +
-      JSON.stringify({ brief, narration, bible }),
-  });
-  return { value: output.pages, usage: tokens(usage) };
+  const prompt = storyboardPrompt(brief, narration, bible);
+  const schema = storyboardSchema(bible, brief.targetPageCount);
+  let issue = "";
+  let input = 0;
+  let generated = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { output, usage } = await generateText({
+      model: textModel,
+      output: Output.object({ schema }),
+      prompt: issue
+        ? `${prompt}\nCorrect the previous layout choice. ${issue}`
+        : prompt,
+    });
+    input += usage.inputTokens ?? 0;
+    generated += usage.outputTokens ?? 0;
+    issue = compositionIssue(brief.composition, output.pages) ?? "";
+    if (!issue)
+      return {
+        value: output.pages,
+        usage: estimate(models.text, input, generated),
+      };
+  }
+  throw Error(issue);
 }
 export async function illustrate({
   tier,

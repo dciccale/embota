@@ -47,6 +47,7 @@ export async function main(args: string[]) {
       from: { type: "string" },
       aspect: { type: "string" },
       style: { type: "string" },
+      composition: { type: "string" },
     },
   });
   const saved = (await read("prompt.txt"))?.trim();
@@ -86,6 +87,7 @@ export async function main(args: string[]) {
     return;
   }
   const brief = briefSchema.parse({
+    composition: v.composition ?? old?.composition,
     userPrompt,
     keepNarration:
       v["keep-narration"] ?? old?.keepNarration ?? !positionals.length,

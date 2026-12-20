@@ -18,13 +18,14 @@ afterEach(() => {
   rmSync(directory, { recursive: true, force: true });
 });
 
-function story(prompt: string) {
+function story(prompt: string, ...args: string[]) {
   return Bun.spawnSync(
     [
       process.execPath,
       "--no-env-file",
       join(import.meta.dir, "index.ts"),
       prompt,
+      ...args,
     ],
     {
       cwd: directory,
@@ -36,6 +37,11 @@ function story(prompt: string) {
     },
   );
 }
+test("validates the composition before contacting a provider", () => {
+  const result = story("A dragon", "--composition", "invalid");
+  expect(result.exitCode).toBe(1);
+  expect(result.stderr.toString()).toContain("composition");
+});
 
 test("refuses a different prompt without overwriting an existing story", async () => {
   const path = join(directory, "prompt.txt");

@@ -47,13 +47,26 @@ The generator uses paid services. Estimates in the library use fixed rates in th
 
 Workflow progress persists when you close the browser. After an error, resolve the reported problem and retry. The workflow reuses completed steps. Deleting a book removes its stored versions and exports.
 
+### Choose the page composition
+
+The composition controls how the storyboard distributes action across a page. Choose it separately from the illustration style and page shape.
+
+| Studio preference | CLI option | Generated storyboard |
+| --- | --- | --- |
+| Automatic | `--composition auto` | Choose layouts to fit the story. This is the default for new and existing briefs. |
+| Full-page illustrations | `--composition full-page` | One scene per page. |
+| Mixed vignettes | `--composition mixed` | Vary the layouts across the book. A one-page story uses multiple panels. |
+| Comic style | `--composition comic` | Use multiple panels on most pages. |
+
+Keep storyboard review enabled to change any page before rendering. Try stacked panels for a before-and-after scene, side-by-side panels for a conversation or three columns for a sequence of attempts. A wide panel can span the top or bottom of a pair of smaller panels. Use the four-panel grid for action and reactions. Changing to fewer panels removes the extra panels after confirmation. Check the speakers, text and scene order before approval.
+
 ## Run the CLI
 
 Use a separate output directory per story. The default is `output/v2`. Set `OPENAI_API_KEY` and either `GEMINI_API_KEY` or `GOOGLE_CLOUD_PROJECT` in your shell or root `.env.local`. Vertex uses Application Default Credentials or a short-lived `GOOGLE_OAUTH_ACCESS_TOKEN`. Keep all credentials out of Git.
 
 ```sh
 export EMBOTA_OUTPUT_DIR=output/garden
-bun run story "A curious cat explores a garden" --age 4 --language en --pages 6 --aspect landscape --style Gouache --draft
+bun run story "A curious cat explores a garden" --age 4 --language en --pages 6 --aspect landscape --style Gouache --composition mixed --draft
 bun run story
 bun run story --page 3 --edit "Make the watering can light blue"
 bun run pdf

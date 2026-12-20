@@ -112,7 +112,10 @@ describe("Book studio", () => {
   test("isolation, review gates, versioning, free dialogue edits, exports and removal", async () => {
     const { t, user, other, flush } = setup();
     await expect(t.mutation(api.books.create, brief)).rejects.toThrow();
-    const bookId = await user.mutation(api.books.create, brief);
+    const bookId = await user.mutation(api.books.create, {
+      ...brief,
+      composition: "mixed",
+    });
     const get = async () => {
       await flush();
       const state = await user.query(api.books.get, { bookId });
@@ -145,13 +148,33 @@ describe("Book studio", () => {
       approve: true,
       descriptions,
     });
-    expect((await get()).book.status).toBe("awaiting_storyboard_approval");
+    const board = await get();
+    expect(board.book.status).toBe("awaiting_storyboard_approval");
+    expect(board.book.composition).toBe("mixed");
+    await user.mutation(api.books.savePages, {
+      bookId,
+      revision: board.book.revision,
+      pages: board.pages.map((p, i) => ({
+        id: p._id,
+        pageNumber: i + 1,
+        layout: i === 0 ? "wide-top" : "wide-bottom",
+        vignettes: [
+          panel,
+          { ...panel, vignetteId: "1b" },
+          { ...panel, vignetteId: "1c" },
+        ],
+      })),
+    });
     await user.mutation(api.books.approve, {
       bookId,
       stage: "storyboard",
       drafts: true,
     });
     const drafts = await get();
+    expect(drafts.pages.map((p) => p.layout)).toEqual([
+      "wide-top",
+      "wide-bottom",
+    ]);
     expect(drafts.book.status).toBe("reviewing_drafts");
     await user.mutation(api.books.approve, {
       bookId,
@@ -233,6 +256,9 @@ describe("Book studio", () => {
     for (let i = 0; i < 3; i++)
       calls.illustrate.mockRejectedValueOnce(Error("429"));
     const bookId = await user.mutation(api.books.create, brief);
+    expect(
+      (await user.query(api.books.get, { bookId }))?.book.composition,
+    ).toBe("auto");
     await flush();
     expect((await user.query(api.books.get, { bookId }))?.book.status).toBe(
       "failed",

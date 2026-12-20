@@ -134,6 +134,50 @@ fieldset {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.composition {
+  padding: 0;
+  border: none;
+}
+.composition legend {
+  margin-bottom: 8px;
+}
+.composition label {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  position: relative;
+  padding: 16px;
+  height: 100%;
+}
+.composition label:has(:checked) {
+  border-color: var(--green);
+  background: #f0f7ef;
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.composition input {
+  position: absolute;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.composition small {
+  font-weight: 400;
+  font-size: 13px;
+}
+.sample-pages,
+.layout-picker {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+}
+.layout-picker select {
+  min-width: 0;
+  margin-left: 8px;
+}
+.layout-picker svg {
+  flex-shrink: 0;
+}
 .prose {
   white-space: pre-wrap;
 }
