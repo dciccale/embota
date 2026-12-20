@@ -51,6 +51,8 @@ export default function MixedDandy() {
               <span className="kicker">Page {i + 1}</span>
               <h2>{scene.title}</h2>
               <p>{scene.text}</p>
+              {scene.moral && <p className="moral">{scene.moral}</p>}
+              {scene.closing && <h2>{scene.closing}</h2>}
             </div>
           </section>
         ))}
