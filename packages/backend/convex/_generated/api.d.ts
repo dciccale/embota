@@ -11,8 +11,10 @@
 import type * as access from "../access.js";
 import type * as assets from "../assets.js";
 import type * as books from "../books.js";
+import type * as crons from "../crons.js";
 import type * as exports from "../exports.js";
 import type * as http from "../http.js";
+import type * as invitations from "../invitations.js";
 import type * as jobs from "../jobs.js";
 import type * as render from "../render.js";
 import type * as storage from "../storage.js";
@@ -28,8 +30,10 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   assets: typeof assets;
   books: typeof books;
+  crons: typeof crons;
   exports: typeof exports;
   http: typeof http;
+  invitations: typeof invitations;
   jobs: typeof jobs;
   render: typeof render;
   storage: typeof storage;

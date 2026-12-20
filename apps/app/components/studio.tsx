@@ -2,9 +2,10 @@
 import { UserButton } from "@clerk/nextjs";
 import { api } from "@embota/backend/api";
 import type { Doc } from "@embota/backend/dataModel";
-import { useAction, useConvexAuth } from "convex/react";
+import { useAction, useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { BookOpen } from "lucide-react";
+import { ConvexError } from "convex/values";
+import { BookOpen, Users } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 export type Story = NonNullable<FunctionReturnType<typeof api.books.get>>;
@@ -12,6 +13,10 @@ export const money = (n: number) => "$" + (n / 1000000).toFixed(3);
 export const label = (s: string) => s.replaceAll("_", " ");
 export function Studio({ children }: { children: ReactNode }) {
   const auth = useConvexAuth();
+  const active = useQuery(
+    api.workspaces.current,
+    auth.isAuthenticated ? {} : "skip",
+  );
   return (
     <>
       <header>
@@ -20,15 +25,25 @@ export function Studio({ children }: { children: ReactNode }) {
           embota
         </Link>
         <div className="row">
-          <Link href="/">My books</Link>
+          <Link href="/">Books</Link>
+          {active && (
+            <Link
+              className="workspace-link"
+              href="/workspaces"
+              title="Switch or manage workspaces"
+            >
+              <Users size={16} />
+              <span>{active.name}</span>
+            </Link>
+          )}
           <UserButton />
         </div>
       </header>
       <main>
-        {auth.isLoading ? (
+        {auth.isLoading || (auth.isAuthenticated && !active) ? (
           <p>Opening your library…</p>
         ) : auth.isAuthenticated ? (
-          children
+          <div key={active?.workspaceId}>{children}</div>
         ) : (
           <p>
             Sign in to open your library. <a href="/app/sign-in">Sign in ↗</a>
@@ -48,7 +63,13 @@ export function useTask() {
     try {
       await task();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Please try again.");
+      setError(
+        e instanceof ConvexError && typeof e.data === "string"
+          ? e.data
+          : e instanceof Error
+            ? e.message
+            : "Please try again.",
+      );
     } finally {
       setBusy(false);
     }

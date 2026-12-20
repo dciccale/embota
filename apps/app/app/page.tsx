@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -34,25 +34,30 @@ function Card({
       </Link>
       <div className="row">
         <span className="badge">{label(book.status)}</span>
-        <button
-          type="button"
-          aria-label={"Delete " + book.title}
-          disabled={busy || book.status === "deleting"}
-          onClick={() => {
-            if (
-              confirm("Delete this book, including every page version and PDF?")
-            )
-              run(() => remove({ bookId: book._id }));
-          }}
-        >
-          <Trash2 size={16} />
-        </button>
+        {book.canDelete && (
+          <button
+            type="button"
+            aria-label={"Delete " + book.title}
+            disabled={busy || book.status === "deleting"}
+            onClick={() => {
+              if (
+                confirm(
+                  "Delete this book, including every page version and PDF?",
+                )
+              )
+                run(() => remove({ bookId: book._id }));
+            }}
+          >
+            <Trash2 size={16} />
+          </button>
+        )}
       </div>
       {notice}
     </article>
   );
 }
 function Library() {
+  const current = useQuery(api.workspaces.current, {});
   const { results, status, loadMore } = usePaginatedQuery(
     api.books.list,
     {},
@@ -63,8 +68,11 @@ function Library() {
     <>
       <div className="row heading">
         <div>
-          <span className="kicker">Your library</span>
-          <h1>My books</h1>
+          <Link className="kicker" href="/workspaces">
+            {current?.personal ? "Your library" : "Shared library"} · Switch or
+            manage →
+          </Link>
+          <h1>{current?.personal ? "My books" : current?.name}</h1>
         </div>
         <button
           className="primary"

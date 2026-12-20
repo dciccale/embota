@@ -114,6 +114,24 @@ export default defineSchema({
     .index("by_personalOwner", ["kind.userId"])
     .index("by_teamPublicId", ["teamPublicId"]),
   deletedAccounts: defineTable({ userId: s }).index("by_userId", ["userId"]),
+  collaborators: defineTable({
+    userId: s,
+    name: s,
+    email: v.optional(s),
+  })
+    .index("by_userId", ["userId"])
+    .index("by_email", ["email"]),
+  invitationRoutes: defineTable({
+    workspaceId: bookScope.workspaceId,
+    inviteId: s,
+    tokenDigest: s,
+    role: v.union(v.literal("admin"), v.literal("member")),
+    invitedBy: s,
+    expiresAt: n,
+  })
+    .index("by_inviteId", ["inviteId"])
+    .index("by_tokenDigest", ["tokenDigest"])
+    .index("by_expiresAt", ["expiresAt"]),
   settings: defineTable({
     userId: s,
     theme: v.union(v.literal("dark"), v.literal("light"), v.literal("system")),

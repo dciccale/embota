@@ -1,10 +1,16 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-// Define public routes (sign-in and sign-up pages)
-const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"]);
+// The invitation page saves the link fragment before starting Clerk sign-in.
+const isPublicRoute = createRouteMatcher([
+  "/sign-in(.*)",
+  "/sign-up(.*)",
+  "/invitations",
+  "/app/invitations",
+  "/app/sign-in(.*)",
+  "/app/sign-up(.*)",
+]);
 
 export default clerkMiddleware(async (auth, req) => {
-  // Protect all routes except sign-in and sign-up
   if (!isPublicRoute(req)) {
     await auth.protect();
   }

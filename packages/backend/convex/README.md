@@ -1,10 +1,44 @@
 # Embota backend
 
-Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. Book creation also provisions it for direct API clients. The server verifies ownership and membership and resolves the workspace from the session. Clients cannot select another workspace.
+Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. The server resolves the selected workspace from the session and checks membership. Select the workspace name in the header to create, switch or manage workspaces. Choosing a default sets the fallback when the selected workspace becomes unavailable.
 
 The workspace owns books, characters, pages, versions, exports and usage. Each workflow records who started it. R2 keys use `workspaces/<workspaceId>/books/<bookId>/`. Signed read links expire after ten minutes. The browser refreshes links before expiry.
 
-The signed Clerk deletion webhook closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace. It never uses authorship to select books for deletion.
+## Identity and invitations
+
+Configure these claims in the Clerk `convex` template for each environment.
+
+```json
+{
+  "aud": "convex",
+  "email": "{{user.primary_email_address}}",
+  "email_verified": "{{user.email_verified}}",
+  "name": "{{user.full_name}}"
+}
+```
+
+Only a verified primary email can send or accept invitations. Owners and admins can copy an invitation link or open an email draft. The link opens `/app/invitations`. Its token travels in the URL fragment. The page removes the fragment and keeps the token in tab storage during sign-in. Acceptance checks the recipient and the sender’s current permissions. Replacing a link invalidates the previous one.
+
+Automatic delivery is optional. Configure the following variables in Convex to use Plunk.
+
+| Variable           | Value                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `APP_ORIGIN`       | Public site origin without `/app`. Use HTTPS or localhost.                          |
+| `PLUNK_API_KEY`    | Secret key for this environment                                                     |
+| `PLUNK_FROM_EMAIL` | Sender on a verified domain                                                         |
+| `PLUNK_TEST_MODE`  | Set to `false` only when real emails should go out. Otherwise share links manually. |
+
+## Shared workspace permissions
+
+| Role   | Permissions                                                                                                    |
+| ------ | -------------------------------------------------------------------------------------------------------------- |
+| Member | View, create, edit and export shared books, access reference photos, delete their own books and leave          |
+| Admin  | Member permissions plus renaming, managing regular members and their invitations, and deleting any shared book |
+| Owner  | All admin permissions plus managing admins, transferring ownership and closing the workspace                   |
+
+Transfer ownership before leaving a workspace. The former owner becomes an admin. If Clerk deletes an owner’s account directly, Embota transfers each shared workspace to its longest-standing active admin or, if needed, its longest-standing active member. It closes workspaces with no remaining members. The signed webhook also closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace.
+
+## Upgrading
 
 This schema requires workspace IDs. Before upgrading an installation with user-owned books, finish active workflows, migrate existing records and copy their R2 objects to the workspace paths. Empty installations need no data migration.
 

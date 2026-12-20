@@ -1,0 +1,218 @@
+"use client";
+import { api } from "@embota/backend/api";
+import type { Id } from "@embota/backend/dataModel";
+import {
+  useAction,
+  useMutation,
+  usePaginatedQuery,
+  useQuery,
+} from "convex/react";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import { Copy, Mail, UserPlus } from "lucide-react";
+import { useState } from "react";
+import { useTask } from "./studio";
+
+type Invite = FunctionReturnType<typeof api.invitations.invite>;
+type Request = FunctionArgs<typeof api.invitations.invite>["request"];
+export function Invitations({
+  workspaceId,
+  owner,
+}: {
+  workspaceId: Id<"workspaceAccounts">;
+  owner: boolean;
+}) {
+  const enabled = useQuery(api.invitations.emailEnabled, {});
+  const send = useAction(api.invitations.invite);
+  const revoke = useMutation(api.invitations.revoke);
+  const { results, status, loadMore } = usePaginatedQuery(
+    api.invitations.pending,
+    { workspaceId },
+    { initialNumItems: 10 },
+  );
+  const task = useTask();
+  const [created, setCreated] = useState<Invite | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  const sendEmail = Boolean(enabled) && !manual;
+  const link = created
+    ? window.location.origin + "/app/invitations#" + created.token
+    : "";
+  function issue(request: Request, form?: HTMLFormElement) {
+    task.run(async () => {
+      setCreated(null);
+      setCopied(false);
+      const result = await send({ workspaceId, request, sendEmail });
+      setCreated(result);
+      form?.reset();
+    });
+  }
+  return (
+    <section className="card stack">
+      <h2>Invite someone</h2>
+      <p className="quiet">
+        Only the person who verifies the invited address can join. Share the
+        link privately.
+      </p>
+      <form
+        className="inline-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          issue(
+            {
+              email: String(data.get("email")),
+              role: data.get("role") === "admin" ? "admin" : "member",
+            },
+            event.currentTarget,
+          );
+        }}
+      >
+        <label>
+          Email address
+          <input
+            name="email"
+            type="email"
+            maxLength={254}
+            required
+            autoComplete="off"
+            placeholder="name@example.com"
+          />
+        </label>
+        {owner && (
+          <label>
+            Role
+            <select name="role">
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+        )}
+        <button
+          type="submit"
+          className="primary"
+          disabled={task.busy || enabled === undefined}
+        >
+          <UserPlus size={16} />
+          {sendEmail ? "Send invite" : "Create invite link"}
+        </button>
+      </form>
+      {enabled && (
+        <label>
+          <input
+            type="checkbox"
+            checked={manual}
+            onChange={(event) => setManual(event.target.checked)}
+          />{" "}
+          Share links myself
+        </label>
+      )}
+      {task.notice}
+      {created && (
+        <div className="invite-result stack" role="status">
+          <strong>
+            {created.delivery === "sent"
+              ? "Email queued for "
+              : created.delivery === "failed"
+                ? "Email delivery failed. Share this link with "
+                : "Invitation ready for "}
+            {created.email}
+          </strong>
+          <small>
+            Expires {new Date(created.expiresAt).toLocaleDateString()}. Copy the
+            link before leaving this page.
+          </small>
+          <input
+            aria-label="Private invitation link"
+            readOnly
+            value={link}
+            onFocus={(e) => e.target.select()}
+          />
+          <div className="row compact">
+            <button
+              type="button"
+              onClick={() =>
+                task.run(async () => {
+                  await navigator.clipboard.writeText(link);
+                  setCopied(true);
+                })
+              }
+            >
+              <Copy size={16} />
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <a
+              className="button"
+              href={
+                "mailto:" +
+                encodeURIComponent(created.email) +
+                "?subject=Join%20my%20Embota%20library&body=" +
+                encodeURIComponent(
+                  "Join my workspace on Embota with this private link. Sign in with this email address.\n\n" +
+                    link,
+                )
+              }
+            >
+              <Mail size={16} />
+              Open email draft
+            </a>
+            <button type="button" onClick={() => setCreated(null)}>
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      {results.length > 0 && <h3>Pending invitations</h3>}
+      {results.map((item) => (
+        <div key={item.inviteId} className="row member-line">
+          <div>
+            <strong>{item.email}</strong>
+            <small>
+              {item.role} ·{" "}
+              {item.deliveryState === "failed"
+                ? "Email failed · "
+                : item.deliveryState === "sent"
+                  ? "Email queued · "
+                  : ""}
+              Expires {new Date(item.expiresAt).toLocaleDateString()}
+            </small>
+          </div>
+          <div className="row compact">
+            <button
+              type="button"
+              disabled={task.busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Replace the previous invitation? The old link will stop working.",
+                  )
+                )
+                  issue({ inviteId: item.inviteId });
+              }}
+            >
+              {sendEmail ? "Resend" : "Replace link"}
+            </button>
+            <button
+              type="button"
+              className="danger"
+              disabled={task.busy}
+              onClick={() => {
+                if (confirm("Revoke the invitation for " + item.email + "?"))
+                  task.run(async () => {
+                    await revoke({ workspaceId, inviteId: item.inviteId });
+                    if (created?.email === item.email) setCreated(null);
+                  });
+              }}
+            >
+              Revoke
+            </button>
+          </div>
+        </div>
+      ))}
+      {status === "CanLoadMore" && (
+        <button type="button" onClick={() => loadMore(10)}>
+          More invitations
+        </button>
+      )}
+    </section>
+  );
+}

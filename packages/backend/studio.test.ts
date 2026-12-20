@@ -16,7 +16,7 @@ import {
   test,
   vi,
 } from "vitest";
-import { api, components } from "./convex/_generated/api";
+import { api, components, internal } from "./convex/_generated/api";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
 
@@ -136,6 +136,294 @@ describe("Book studio", () => {
   afterAll(() => {
     vi.useRealTimers();
   });
+  function group() {
+    const { t, flush } = setup();
+    function person(id: string, verified = true) {
+      return t.withIdentity({
+        subject: "user_" + id,
+        name: id,
+        email: id + "@example.com",
+        emailVerified: verified,
+      });
+    }
+    const owner = person("ana"),
+      admin = person("leo"),
+      member = person("sam");
+    return { t, owner, admin, member, person, flush };
+  }
+  test("email delivery is opt-in and reports failure without losing the manual link", async () => {
+    const { owner, member } = group();
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "Family books",
+    });
+    const send = (email: string) =>
+      owner.action(api.invitations.invite, {
+        workspaceId,
+        request: { email, role: "member" },
+        sendEmail: true,
+      });
+    const mock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          data: { emails: [{ email: "queued-id" }] },
+        }),
+      )
+      .mockRejectedValueOnce(Error("offline"));
+    vi.stubGlobal("fetch", mock);
+    vi.stubEnv("PLUNK_TEST_MODE", "true");
+    vi.stubEnv("PLUNK_API_KEY", "test");
+    vi.stubEnv("PLUNK_FROM_EMAIL", "books@example.com");
+    vi.stubEnv("APP_ORIGIN", "https://example.com");
+    try {
+      expect(await owner.query(api.invitations.emailEnabled, {})).toBe(false);
+      await expect(send("leo@example.com")).rejects.toThrow("delivery is off");
+      expect(mock).not.toHaveBeenCalled();
+      vi.stubEnv("PLUNK_TEST_MODE", "false");
+      const sent = await send("leo@example.com");
+      expect(sent.delivery).toBe("sent");
+      expect(mock.mock.calls[0][1].body).toContain(
+        "https://example.com/app/invitations#" + sent.token,
+      );
+      const failed = await send("sam@example.com");
+      expect(failed.delivery).toBe("failed");
+      expect(
+        (
+          await owner.query(api.invitations.pending, {
+            workspaceId,
+            paginationOpts,
+          })
+        ).page
+          .map((i) => i.deliveryState)
+          .sort(),
+      ).toEqual(["failed", "sent"]);
+      expect(
+        await member.mutation(api.invitations.preview, { token: failed.token }),
+      ).toEqual({ role: "member", name: "Family books" });
+      await member.mutation(api.invitations.accept, { token: failed.token });
+    } finally {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    }
+  });
+  test("invitations bind a verified recipient, rotate and expire, and cannot restore access", async () => {
+    const { owner, member, person } = group();
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "Picture books",
+    });
+    const request = { email: "sam@example.com", role: "member" } as const;
+    const args = { workspaceId, request, sendEmail: false };
+    const first = await owner.action(api.invitations.invite, args);
+    expect(first.delivery).toBe("manual");
+    const list = async () =>
+      (
+        await owner.query(api.invitations.pending, {
+          workspaceId,
+          paginationOpts,
+        })
+      ).page;
+    const pending = (await list())[0];
+    await expect(owner.action(api.invitations.invite, args)).rejects.toThrow();
+    await expect(
+      person("sam", false).mutation(api.invitations.accept, {
+        token: first.token,
+      }),
+    ).rejects.toThrow("Verify");
+    await expect(
+      person("eve").mutation(api.invitations.accept, { token: first.token }),
+    ).rejects.toThrow();
+    const replacement = await owner.action(api.invitations.invite, {
+      ...args,
+      request: { inviteId: pending.inviteId },
+    });
+    expect(replacement.token).not.toBe(first.token);
+    await expect(
+      member.mutation(api.invitations.accept, { token: first.token }),
+    ).rejects.toThrow();
+    await owner.mutation(api.invitations.revoke, {
+      workspaceId,
+      inviteId: (await list())[0].inviteId,
+    });
+    await expect(
+      member.mutation(api.invitations.accept, { token: replacement.token }),
+    ).rejects.toThrow();
+    const { token } = await owner.action(api.invitations.invite, args);
+    await member.mutation(api.invitations.accept, { token });
+    expect(await member.query(api.workspaces.current, {})).toMatchObject({
+      workspaceId,
+      role: "member",
+    });
+    expect(await list()).toHaveLength(0);
+    await owner.mutation(api.workspaces.removeMember, {
+      workspaceId,
+      targetUserId: "user_sam",
+    });
+    await expect(
+      member.mutation(api.invitations.accept, { token }),
+    ).rejects.toThrow();
+    await expect(
+      member.mutation(api.workspaces.select, { workspaceId }),
+    ).rejects.toThrow();
+    const expiring = await owner.action(api.invitations.invite, args);
+    const now = Date.now();
+    try {
+      vi.setSystemTime(expiring.expiresAt + 1);
+      await expect(
+        member.mutation(api.invitations.accept, { token: expiring.token }),
+      ).rejects.toThrow();
+    } finally {
+      vi.setSystemTime(now);
+    }
+  });
+  test("workspace isolation, admin boundaries, role changes and ownership transfer", async () => {
+    const { owner, admin, member, person, flush } = group();
+    const personal = await owner.mutation(api.workspaces.ensure, {});
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "The library",
+    });
+    const invite = async (
+      email: string,
+      role: "member" | "admin",
+      by = owner,
+    ) =>
+      by.action(api.invitations.invite, {
+        workspaceId,
+        request: { email, role },
+        sendEmail: false,
+      });
+    const join = async (
+      who: typeof owner,
+      email: string,
+      role: "admin" | "member",
+      by = owner,
+    ) => {
+      const { token } = await invite(email, role, by);
+      await who.mutation(api.invitations.accept, { token });
+    };
+    await join(admin, "leo@example.com", "admin");
+    await join(member, "sam@example.com", "member", admin);
+    await expect(invite("eve@example.com", "admin", admin)).rejects.toThrow();
+    await expect(invite("eve@example.com", "member", member)).rejects.toThrow();
+    await expect(
+      admin.mutation(api.workspaces.changeRole, {
+        workspaceId,
+        targetUserId: "user_sam",
+        role: "admin",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      member.mutation(api.workspaces.rename, { workspaceId, name: "No" }),
+    ).rejects.toThrow();
+    await admin.mutation(api.workspaces.rename, {
+      workspaceId,
+      name: "Our library",
+    });
+    expect(
+      (
+        await member.query(api.workspaces.members, {
+          workspaceId,
+          paginationOpts,
+        })
+      ).page.every((m) => !m.email),
+    ).toBe(true);
+    await expect(
+      owner.mutation(api.books.create, { ...brief, workspaceId: personal }),
+    ).rejects.toThrow();
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    await flush();
+    expect(
+      (await member.query(api.books.get, { bookId }))?.book.createdBy,
+    ).toBe("user_ana");
+    await expect(
+      member.mutation(api.assets.remove, { bookId }),
+    ).rejects.toThrow();
+    await owner.mutation(api.workspaces.select, { workspaceId: personal });
+    expect(await owner.query(api.books.get, { bookId })).toBeNull();
+    await expect(invite("eve@example.com", "member")).rejects.toThrow();
+    await owner.mutation(api.workspaces.select, { workspaceId });
+    await owner.mutation(api.workspaces.setDefault, { workspaceId });
+    expect((await owner.query(api.workspaces.current, {}))?.isDefault).toBe(
+      true,
+    );
+    const pending = await invite("eve@example.com", "member", admin);
+    await owner.mutation(api.workspaces.changeRole, {
+      workspaceId,
+      targetUserId: "user_leo",
+      role: "member",
+    });
+    await expect(
+      person("eve").mutation(api.invitations.accept, { token: pending.token }),
+    ).rejects.toThrow();
+    await expect(
+      owner.mutation(api.workspaces.leave, { workspaceId }),
+    ).rejects.toThrow();
+    await owner.mutation(api.workspaces.transfer, {
+      workspaceId,
+      targetUserId: "user_sam",
+    });
+    await expect(
+      owner.mutation(api.workspaces.remove, {
+        workspaceId,
+        confirmation: "Our library",
+      }),
+    ).rejects.toThrow();
+    await admin.mutation(api.workspaces.leave, { workspaceId });
+    expect(await admin.query(api.books.get, { bookId })).toBeNull();
+    await expect(
+      member.mutation(api.workspaces.remove, {
+        workspaceId,
+        confirmation: "Wrong",
+      }),
+    ).rejects.toThrow();
+    await member.mutation(api.workspaces.remove, {
+      workspaceId,
+      confirmation: "Our library",
+    });
+    await flush();
+    expect(await owner.query(api.books.get, { bookId })).toBeNull();
+    expect(images.size).toBe(0);
+  });
+  test("the Clerk deletion job transfers shared work to admins and purges empty teams", async () => {
+    const { t, owner, admin, member, flush } = group();
+    const empty = await owner.mutation(api.workspaces.create, {
+      name: "Empty",
+    });
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "Family",
+    });
+    for (const [who, email, role] of [
+      [member, "sam@example.com", "member"],
+      [admin, "leo@example.com", "admin"],
+    ] as const) {
+      const { token } = await owner.action(api.invitations.invite, {
+        workspaceId,
+        request: { email, role },
+        sendEmail: false,
+      });
+      await who.mutation(api.invitations.accept, { token });
+    }
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_ana" });
+    await flush();
+    expect(
+      await t.run((ctx) => ctx.db.get("workspaceAccounts", empty)),
+    ).toBeNull();
+    expect(await admin.query(api.workspaces.current, {})).toMatchObject({
+      workspaceId,
+      role: "owner",
+    });
+    expect(
+      (
+        await admin.query(api.workspaces.members, {
+          workspaceId,
+          paginationOpts,
+        })
+      ).page,
+    ).toHaveLength(2);
+  });
   test("provisions one personal team per account and checks live team access", async () => {
     const { t, user, other } = setup();
     await expect(t.mutation(api.workspaces.ensure, {})).rejects.toThrow(
@@ -209,6 +497,14 @@ describe("Book studio", () => {
     });
     const key = prefix(shared) + "cover.jpg";
     images.set(key, new Uint8Array([1]));
+    expect(
+      (await user.query(api.books.list, { paginationOpts })).page.map(
+        (b) => b._id,
+      ),
+    ).toEqual([shared.bookId]);
+    await user.mutation(api.workspaces.select, { workspaceId: personal });
+    const otherPersonal = await other.mutation(api.workspaces.ensure, {});
+    await other.mutation(api.workspaces.select, { workspaceId: otherPersonal });
     expect(
       (await user.query(api.books.list, { paginationOpts })).page.map(
         (b) => b._id,

@@ -51,6 +51,7 @@ export const list = query({
       page: result.page.map(
         ({
           _id,
+          createdBy,
           title,
           status,
           coverKey,
@@ -59,6 +60,7 @@ export const list = query({
           totalCostMicros,
         }) => ({
           _id,
+          canDelete: current.role !== "member" || createdBy === current.actorId,
           title,
           status,
           coverKey,
@@ -110,9 +112,19 @@ export const check = internalQuery({
   },
 });
 export const create = mutation({
-  args: { ...brief, reviewStoryboard: v.boolean(), finishing },
+  args: {
+    ...brief,
+    reviewStoryboard: v.boolean(),
+    finishing,
+    workspaceId: v.optional(v.id("workspaceAccounts")),
+  },
   handler: async (ctx, a): Promise<Id<"books">> => {
-    const { workspaceId, actorId } = await ensureWorkspace(ctx);
+    const personal = await ensureWorkspace(ctx);
+    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    if (workspaceId !== (a.workspaceId ?? personal.workspaceId))
+      throw new ConvexError(
+        "Workspace changed. Check where you want to create this book.",
+      );
     await limit(ctx, actorId);
     const spec = briefSchema.parse(a);
     const now = Date.now();

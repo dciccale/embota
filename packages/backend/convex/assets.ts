@@ -101,8 +101,12 @@ export const checkCharacter = internalMutation({
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
-    const { workspaceId } = await requireWorkspace(ctx);
-    owned(await ctx.db.get("books", bookId), workspaceId);
+    const { workspaceId, actorId, role } = await requireWorkspace(ctx);
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    if (role === "member" && book.createdBy !== actorId)
+      throw new ConvexError(
+        "Only the author or a workspace manager can delete this book.",
+      );
     await ctx.scheduler.runAfter(0, internal.assets.purge, {
       workspaceId,
       bookId,
