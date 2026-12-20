@@ -20,26 +20,60 @@ export function validateKey(scope: StorageScope, key: string) {
     throw Error("Invalid asset path");
   return key;
 }
-export function storage(scope: StorageScope) {
-  const {
-    R2_ACCESS_KEY_ID: accessKeyId,
-    R2_SECRET_ACCESS_KEY: secretAccessKey,
-    R2_ACCOUNT_ID,
-    R2_ENDPOINT,
-    R2_BUCKET,
-  } = process.env;
+function bucketBase() {
+  const { R2_ENDPOINT, R2_ACCOUNT_ID, R2_BUCKET } = process.env;
   const endpoint =
     R2_ENDPOINT ??
     (R2_ACCOUNT_ID
       ? "https://" + R2_ACCOUNT_ID + ".r2.cloudflarestorage.com"
       : null);
   if (
-    !accessKeyId ||
-    !secretAccessKey ||
     !endpoint ||
     !R2_BUCKET ||
     !["embota-dev", "embota-prd"].includes(R2_BUCKET)
   )
+    throw Error("Configure Embota R2 storage");
+  return endpoint + "/" + R2_BUCKET + "/";
+}
+
+// Forward only existing, time-limited R2 signatures. Never sign a caller-supplied path.
+export async function serveMedia(request: Request) {
+  const url = new URL(request.url);
+  const key = url.pathname.slice("/media/".length);
+  if (
+    !/^workspaces\/[a-zA-Z0-9_-]+\/books\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_./-]+$/.test(
+      key,
+    ) ||
+    key.includes("..") ||
+    !url.searchParams.has("X-Amz-Signature")
+  )
+    return new Response(null, { status: 404 });
+  const upstream = await fetch(bucketBase() + key + url.search, {
+    method: "GET",
+    redirect: "error",
+  });
+  if (!upstream.ok)
+    return new Response(null, { status: upstream.status === 403 ? 403 : 404 });
+  const pdf = key.endsWith(".pdf");
+  const headers = new Headers({
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Type": pdf
+      ? "application/pdf"
+      : upstream.headers.get("content-type") === "image/jpeg"
+        ? "image/jpeg"
+        : "image/png",
+  });
+  if (pdf)
+    headers.set("Content-Disposition", 'attachment; filename="embota.pdf"');
+  return new Response(upstream.body, { headers });
+}
+export function storage(scope: StorageScope) {
+  const {
+    R2_ACCESS_KEY_ID: accessKeyId,
+    R2_SECRET_ACCESS_KEY: secretAccessKey,
+  } = process.env;
+  if (!accessKeyId || !secretAccessKey)
     throw Error("Configure Embota R2 storage");
   const client = new AwsClient({
     accessKeyId,
@@ -47,7 +81,7 @@ export function storage(scope: StorageScope) {
     region: "auto",
     service: "s3",
   });
-  const base = endpoint + "/" + R2_BUCKET + "/";
+  const base = bucketBase();
   const path = prefix(scope);
   function url(key: string) {
     return base + validateKey(scope, key);
@@ -79,12 +113,15 @@ export function storage(scope: StorageScope) {
       });
     },
     async sign(key: string) {
-      return (
+      const signed = (
         await client.sign(url(key) + "?X-Amz-Expires=600", {
           method: "GET",
           aws: { signQuery: true },
         })
       ).url;
+      return (
+        process.env.CONVEX_SITE_URL + "/media/" + key + new URL(signed).search
+      );
     },
     async clear() {
       for (;;) {

@@ -6,7 +6,14 @@ import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 
+import { serveMedia } from "./storage";
+
 const http = httpRouter();
+http.route({
+  pathPrefix: "/media/",
+  method: "GET",
+  handler: httpAction(async (_ctx, req) => serveMedia(req)),
+});
 registerRoutes(http, components.stripe, {
   onEvent: async (ctx, event) => {
     if (event.livemode) return;
