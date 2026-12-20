@@ -98,6 +98,17 @@ export const pageSchema = z
     "Incorrect panel count",
   );
 export type Page = z.infer<typeof pageSchema>;
+const storyFidelity =
+  "Keep the author's central events, motives, consequences and resolution in order. Preserve who does what and why. Never turn a deliberate choice into an accident. Use gentle, age-appropriate imagery for difficult moments. Add details only where the author leaves room. Give regret, apologies and responses their own beats when the plot calls for them. Show what changes in the final action. If the author asks for a moral or a closing page, reserve space for it and include it explicitly.";
+
+export function narrationPrompt(brief: Brief) {
+  return [
+    "Write a complete, original, child-safe read-aloud story for the requested age, language and page count. Write only prose.",
+    storyFidelity,
+    "Open with a concrete sensory hook. Build anticipation through dialogue, sound, and a refrain young listeners can join in. Slow down for the emotional turning point. Let the ending echo an earlier moment. Before finishing, check the story against the original request, including the last scene.",
+    JSON.stringify(brief),
+  ].join("\n");
+}
 const pacing = {
   auto: "Choose the best layout for each page. Let the rhythm of the story determine when to change formats.",
   "full-page":
@@ -141,6 +152,8 @@ export function storyboardPrompt(
 ) {
   return [
     "Storyboard the interior in the requested language, numbered from 1. Read the entire story first. Plan the ending and work back so every important event fits.",
+    storyFidelity,
+    "Keep the cause of each action clear in both the artwork and the printed text. A listener should understand the story from the captions alone. Do not leave an essential event only in narrationGoal or imageryPrompt.",
     "Preserve the child's experience of the story. Establish the hero's wish, show what goes wrong and why, give reactions room, and let the hero make a choice that earns the ending. Use read-aloud rhythm, dialogue, repetition with a twist and page-turn surprises when appropriate. Keep the resolution on the page.",
     pacing[brief.composition],
     "A single image can hold a quiet moment. Stack two wide shots for before and after, put two speakers side by side, use three panels for escalating attempts, and a four-panel grid for setup, action, result and reaction. Vary only when it serves the story. Each panel advances time or changes viewpoint. Keep visual continuity of cast, props and location between scenes. Never show an outcome before it happens.",

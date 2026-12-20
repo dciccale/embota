@@ -11,6 +11,7 @@ import {
   compositionIssue,
   estimate,
   models,
+  narrationPrompt,
   ratios,
   storyboardPrompt,
   storyboardSchema,
@@ -25,9 +26,7 @@ function tokens(usage: { inputTokens?: number; outputTokens?: number }) {
 export async function narrate(brief: Brief) {
   const { text, usage } = await generateText({
     model: textModel,
-    prompt:
-      "Write a complete original, child-safe read-aloud story for the requested age, language and page count. Start with a concrete sensory hook. Let a character want something, try, face a surprise, react and make a choice. Use lively dialogue, sound, anticipation and a refrain young listeners can join in. Earn the ending through action and finish with an image or callback. Leave room for the last scene. Write only prose. Follow the story brief. " +
-      JSON.stringify(brief),
+    prompt: narrationPrompt(brief),
   });
   return {
     value: z.string().trim().min(1).max(32000).parse(text),

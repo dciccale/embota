@@ -9,6 +9,7 @@ import {
   geometry,
   layouts,
   models,
+  narrationPrompt,
   pagePrompt,
   pageSchema,
   storyboardPrompt,
@@ -122,6 +123,27 @@ test("composition preferences guide generation without restricting manual choice
   expect(prompt).toContain("Vary the layouts");
   expect(prompt).toContain("wide-top (3)");
   expect(prompt).toContain("Never split a word");
+});
+test("the narrator and storyboard retain the author's cause and ending", () => {
+  const brief = briefSchema.parse({
+    userPrompt:
+      "A hungry dragon eats his neighbours, asks forgiveness and helps them escape. End with a moral.",
+    keepNarration: false,
+    ageGroup: 5,
+    language: "en",
+    targetPageCount: 16,
+    aspectRatio: "landscape",
+    artStylePreset: "Gouache",
+  });
+  const prose = "He wanted one more bite. He gobbled up the baker.";
+  const plan = storyboardPrompt(brief, prose, bible);
+  for (const prompt of [narrationPrompt(brief), plan]) {
+    expect(prompt).toContain(brief.userPrompt);
+    expect(prompt).toContain("Never turn a deliberate choice into an accident");
+    expect(prompt).toContain("moral or a closing page");
+  }
+  expect(plan).toContain(prose);
+  expect(plan).toContain("understand the story from the captions alone");
 });
 test("page order, character IDs and speaker presence are mandatory", () => {
   const board = storyboardSchema(bible, 1);
