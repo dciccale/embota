@@ -99,16 +99,59 @@ export const pageSchema = z
   );
 export type Page = z.infer<typeof pageSchema>;
 const storyFidelity =
-  "Keep the author's central events, motives, consequences and resolution in order. Preserve who does what and why. Never turn a deliberate choice into an accident. Use gentle, age-appropriate imagery for difficult moments. Add details only where the author leaves room. Give regret, apologies and responses their own beats when the plot calls for them. Show what changes in the final action. If the author asks for a moral or a closing page, reserve space for it and include it explicitly.";
+  "Keep the author's central events, motives, consequences and resolution in order. Preserve who does what and why. Never turn a deliberate choice into an accident. A mistake can be impulsive. Avoid making a sympathetic hero cruel or calculating. Use gentle, age-appropriate imagery for difficult moments. Add details only where the author leaves room. Give regret, apologies and responses their own beats when the plot calls for them. Show what changes in the final action. If the author asks for a moral or a closing page, reserve space for it and include it explicitly.";
 
 export function narrationPrompt(brief: Brief) {
   return [
-    "Write a complete, original, child-safe read-aloud story for the requested age, language and page count. Write only prose.",
+    "Write a complete, original, child-safe read-aloud story for the requested age, language and page count. First identify the author's non-negotiable events and the final action that pays them off. Set moralRequested only for an explicitly requested moral, and closingRequested for a requested ending page or end marker. Then write the complete prose draft. Plain text, no markup.",
     storyFidelity,
-    "Open with a concrete sensory hook. Build anticipation through dialogue, sound, and a refrain young listeners can join in. Slow down for the emotional turning point. Let the ending echo an earlier moment. Before finishing, check the story against the original request, including the last scene.",
+    "Write for a child listening aloud. Ground relationships in shared habits. Where a friendship is tested, make us care about it first. For ages four to six, a typical read-aloud page can have 35 to 65 words with much shorter beats for surprises. Give even a silly character a tender moment. Use playful fairy-tale action, never a threatening speech. Avoid moral lectures, confessions that spell out the plot or adult phrases in dialogue. Open with a concrete sensory hook. Build anticipation through dialogue, sound, and a refrain young listeners can join in. Slow down for the emotional turning point. Let the ending echo an earlier moment. Before finishing, check the story against the original request, including the last scene.",
     JSON.stringify(brief),
   ].join("\n");
 }
+export const draftSchema = z.object({
+  essentialEvents: z.array(line),
+  payoff: line,
+  moralRequested: z.boolean(),
+  closingRequested: z.boolean(),
+  prose: z.string().trim().min(1).max(32000),
+});
+type Draft = z.infer<typeof draftSchema>;
+export function manuscriptPrompt(brief: Brief, draft: Draft) {
+  return [
+    "You are the final picture-book editor. Read the brief and draft aloud in your head. Return the revised story in the requested language, one string per interior page, in order. Separate lines inside each page with single newlines. No page numbers, headings, editorial notes or illustration instructions.",
+    storyFidelity,
+    "Compare the draft to the original request first. Restore any missing plot point. Keep the strongest original details and dialogue. Give the protagonist a specific desire and a meaningful choice. Turn explanations of feelings into a pause, a sound that disappears, a small gesture or something a child can see. Let the characters affected speak for themselves. Let a changed decision resolve the conflict before any lesson. Bring back an early detail with a different meaning. Earn the last line.",
+    "Read for rhythm, breath, page turns and humour. Trade repeated sentence shapes for a refrain with a payoff. Keep the language natural for this child's age. Vary short pages with fuller scenes. Never introduce new peril at the end. Give returning friends names, distinctive habits and real dialogue. Replace adult teaching language, threats, promises about abstract concepts and speeches explaining the lesson with words a child would actually say. Let a recurring object or joke connect the opening and closing. Use the last page for a satisfying closing image. For a requested moral, finish the action by the penultimate page, then include a short, concrete moral in the narrator's voice (one or two lines), and a localized 'The End' on its own final line.",
+    `Write exactly ${brief.targetPageCount - 1} pages in pages. Write the last page separately in closingPage. For a one-page story put the whole story in closingPage. Never truncate the story at the page limit. Plain text only. Use moral and endMark only when requested. Otherwise set them to null. Never repeat those lines in closingPage.`,
+    JSON.stringify({ brief, draft }),
+  ].join("\n");
+}
+
+export function manuscriptSchema(
+  count: number,
+  draft: Pick<Draft, "moralRequested" | "closingRequested">,
+) {
+  const page = z.string().trim().min(1).max(1500);
+  return z.object({
+    pages: z.array(page).length(count - 1),
+    closingPage: page,
+    moral: draft.moralRequested ? line.max(125) : z.null(),
+    endMark: draft.closingRequested ? line.max(30) : z.null(),
+  });
+}
+
+export function assembleManuscript(
+  output: z.infer<ReturnType<typeof manuscriptSchema>>,
+) {
+  const closing = [output.closingPage, output.moral, output.endMark]
+    .filter(Boolean)
+    .join("\n");
+  return [...output.pages, closing]
+    .map((page) => page.replace(/\n\s*\n/g, "\n").replaceAll("**", ""))
+    .join("\n\n");
+}
+
 const pacing = {
   auto: "Choose the best layout for each page. Let the rhythm of the story determine when to change formats.",
   "full-page":
@@ -156,6 +199,11 @@ export function storyboardPrompt(
     "Keep the cause of each action clear in both the artwork and the printed text. A listener should understand the story from the captions alone. Do not leave an essential event only in narrationGoal or imageryPrompt.",
     "Preserve the child's experience of the story. Establish the hero's wish, show what goes wrong and why, give reactions room, and let the hero make a choice that earns the ending. Use read-aloud rhythm, dialogue, repetition with a twist and page-turn surprises when appropriate. Keep the resolution on the page.",
     pacing[brief.composition],
+    ...(brief.keepNarration
+      ? []
+      : [
+          "When the manuscript has one paragraph per page, preserve those page turns. Adapt each paragraph to crisp, expressive picture-book captions. Introduce named characters through narration before they speak. Alternate narration and dialogue. Narrate visible actions instead of making characters explain what they are doing or what they already know. Use natural dialogue for requests, surprises, jokes and emotion. Choose the most memorable spoken words. Keep vital causes, apologies, replies and closing lines audible. Preserve any explicit moral and end marker verbatim on the final page. Use plain text, no Markdown. Leave the full prose in the manuscript. Aim for one short breath per panel. Prefer 3 to 10 words per small panel, up to 20 words for a full-page scene. Keep a closing image and moral together on one full page when possible. Save extra detail for the manuscript.",
+        ]),
     "A single image can hold a quiet moment. Stack two wide shots for before and after, put two speakers side by side, use three panels for escalating attempts, and a four-panel grid for setup, action, result and reaction. Vary only when it serves the story. Each panel advances time or changes viewpoint. Keep visual continuity of cast, props and location between scenes. Never show an outcome before it happens.",
     ...layouts.map(
       (layout) =>
@@ -188,6 +236,27 @@ export function storyboardSchema(bible: Bible, count: number) {
       "Check page numbers, character IDs and speakers",
     );
 }
+export function applyRevisions(
+  brief: Brief,
+  bible: Bible,
+  pages: Page[],
+  edits: Page[],
+) {
+  if (brief.keepNarration || !edits.length) return pages;
+  const byPage = new Map(edits.map((p) => [p.pageNumber, p]));
+  if (
+    byPage.size !== edits.length ||
+    edits.some((p) => !pages[p.pageNumber - 1])
+  )
+    return pages;
+  const result = storyboardSchema(bible, brief.targetPageCount).safeParse({
+    pages: pages.map((p) => byPage.get(p.pageNumber) ?? p),
+  });
+  if (!result.success || compositionIssue(brief.composition, result.data.pages))
+    return pages;
+  return result.data.pages;
+}
+
 export function geometry(layout: Page["layout"], index: number) {
   if (layout === "wide-top" || layout === "wide-bottom") {
     const top = layout === "wide-top";
@@ -224,6 +293,14 @@ export function pagePrompt(page: Page, bible: Bible) {
     })),
   });
 }
+export function pageReview(page: Page, bible: Bible) {
+  return {
+    textFree: true,
+    spec: pagePrompt(page, bible),
+    captions: page.vignettes.map((v) => v.bubbleText),
+  };
+}
+
 export function sheetPrompt(bible: Bible, photoOrder: string[] = []) {
   return (
     "Illustrate a character turnaround sheet on neutral ivory. Front and side poses, consistent proportions and exact colors, no text. Match any supplied reference photos. " +

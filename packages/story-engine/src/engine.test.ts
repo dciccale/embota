@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import { PDFDocument } from "pdf-lib";
+import { narrate } from "./ai";
 import {
+  applyRevisions,
+  assembleManuscript,
   bibleSchema,
   briefSchema,
   compositionIssue,
@@ -8,9 +11,11 @@ import {
   estimate,
   geometry,
   layouts,
+  manuscriptSchema,
   models,
   narrationPrompt,
   pagePrompt,
+  pageReview,
   pageSchema,
   storyboardPrompt,
   storyboardSchema,
@@ -144,6 +149,87 @@ test("the narrator and storyboard retain the author's cause and ending", () => {
   }
   expect(plan).toContain(prose);
   expect(plan).toContain("understand the story from the captions alone");
+});
+test("the manuscript reserves its closing page and enforces a requested moral", () => {
+  const schema = manuscriptSchema(2, {
+    moralRequested: true,
+    closingRequested: true,
+  });
+  const ending = {
+    pages: ["**Crash!**\n\nOh no!"],
+    closingPage: "We rebuilt it.",
+    moral: "Help a friend.",
+    endMark: "The End",
+  };
+  expect(assembleManuscript(schema.parse(ending))).toBe(
+    "Crash!\nOh no!\n\nWe rebuilt it.\nHelp a friend.\nThe End",
+  );
+  for (const change of [
+    { pages: [] },
+    { closingPage: "" },
+    { moral: null },
+    { endMark: null },
+  ]) {
+    expect(schema.safeParse({ ...ending, ...change }).success).toBe(false);
+  }
+  expect(
+    assembleManuscript(
+      manuscriptSchema(1, {
+        moralRequested: false,
+        closingRequested: false,
+      }).parse({
+        pages: [],
+        closingPage: "One page.",
+        moral: null,
+        endMark: null,
+      }),
+    ),
+  ).toBe("One page.");
+});
+test("editor preserves supplied text and only commits a complete valid set of storyboard changes", async () => {
+  const brief = briefSchema.parse({
+    userPrompt: "Keep every word.",
+    keepNarration: true,
+    language: "en",
+    ageGroup: 5,
+    artStylePreset: "Ink",
+    composition: "full-page",
+    targetPageCount: 1,
+    aspectRatio: "square",
+  });
+  expect(await narrate(brief)).toEqual({
+    value: brief.userPrompt,
+    usage: estimate(models.text),
+  });
+  const [first] = page.vignettes;
+  if (!first) throw Error("Missing test panel");
+  const edited = {
+    ...page,
+    vignettes: [{ ...first, bubbleText: "Revised" }],
+  };
+  expect(applyRevisions(brief, bible, [page], [edited])).toEqual([page]);
+  const generated = { ...brief, keepNarration: false };
+  expect(applyRevisions(generated, bible, [page], [edited])).toEqual([edited]);
+  for (const edits of [
+    [edited, edited],
+    [{ ...edited, pageNumber: 2 }],
+    [{ ...edited, vignettes: [] }],
+    [
+      {
+        ...edited,
+        layout: "split-horizontal" as const,
+        vignettes: [panel, { ...panel, vignetteId: "1b" }].map((v) => ({
+          ...first,
+          vignetteId: v.vignetteId,
+        })),
+      },
+    ],
+  ]) {
+    expect(applyRevisions(generated, bible, [page], edits)).toEqual([page]);
+  }
+  const spec = pageReview(edited, bible);
+  expect(spec.captions).toEqual(["Revised"]);
+  expect(spec.spec).not.toContain("Revised");
 });
 test("page order, character IDs and speaker presence are mandatory", () => {
   const board = storyboardSchema(bible, 1);

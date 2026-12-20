@@ -5,6 +5,7 @@ import {
   bibleSchema,
   briefSchema,
   pagePrompt,
+  pageReview,
   sheetPrompt,
   storyboardSchema,
 } from "@embota/story-engine";
@@ -214,7 +215,7 @@ export async function main(args: string[]) {
       if (!v.draft && !existsSync(path("qa-" + n + ".json")))
         await json(
           "qa-" + n + ".json",
-          await inspect({ textFree: true, spec: pagePrompt(page, bible) }, [
+          await inspect(pageReview(page, bible), [
             sheet,
             await bytes(imagePath),
           ]),
