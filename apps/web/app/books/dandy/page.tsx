@@ -35,6 +35,11 @@ export default async function Dandy() {
       <main className="story">
         <div className="kicker">A read-aloud story · {scenes.length} pages</div>
         <h1>{outline.title}</h1>
+        <div className="book-links">
+          <Link href="/books/dandy/mixed">
+            Read the new illustrated edition
+          </Link>
+        </div>
         {outline.pages.map(({ pageNumber, vignettes }, i) => {
           const scene = scenes[i];
           if (!scene || Number(scene[1]) !== pageNumber)

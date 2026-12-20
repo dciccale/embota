@@ -4,9 +4,15 @@ import { ArrowUpRight, BookOpen, Star } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import story from "./books/dandy/mixed/story.json";
 
 const samples = [
-  { id: "dandy", title: "Dandy the Dragon", count: 8, lang: "English" },
+  {
+    id: "dandy",
+    title: "Dandy the Dragon",
+    count: story.length + 1,
+    lang: "English",
+  },
   {
     id: "roque",
     title: "Roque y el Taller de las Llaves Aventureras",
@@ -64,24 +70,17 @@ export default function Home() {
             </div>
             <Reader
               key={sample.id}
-              hasCover={sample.id === "roque"}
-              pages={Array.from(
-                { length: sample.count },
-                (_, i) => "/books/" + sample.id + "-" + (i + 1) + ".webp",
+              pages={Array.from({ length: sample.count }, (_, i) =>
+                sample.id === "dandy"
+                  ? `/books/dandy-mixed/${i}.webp`
+                  : `/books/roque-${i + 1}.webp`,
               ).map((src, i) => (
                 <Image
                   key={src}
                   src={src}
-                  alt={
-                    sample.title +
-                    (sample.id === "dandy"
-                      ? `, page ${i + 1}`
-                      : i
-                        ? `, page ${i}`
-                        : ", cover")
-                  }
+                  alt={sample.title + (i ? `, page ${i}` : ", cover")}
                   width={1350}
-                  height={sample.id === "dandy" ? 900 : 1012}
+                  height={sample.id === "dandy" ? 1044 : 1012}
                   unoptimized
                   priority={!i}
                 />
@@ -89,10 +88,11 @@ export default function Home() {
             />
             {sample.id === "dandy" ? (
               <div className="book-links">
-                <Link href="/books/dandy">Read the full story</Link>
-                <a href="/books/dandy/download" download>
+                <Link href="/books/dandy/mixed">Read the full story</Link>
+                <a href="/books/dandy-mixed/dandy.pdf" download>
                   Download PDF
                 </a>
+                <Link href="/books/dandy">Original edition</Link>
               </div>
             ) : (
               <small>{sample.title} · Preview</small>

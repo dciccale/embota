@@ -103,6 +103,9 @@ em {
   margin: 18px auto 44px;
   text-wrap: balance;
 }
+.story h1 + .book-links {
+  margin: -20px 0 36px;
+}
 .story section {
   display: grid;
   grid-template-columns: 1.65fr 1fr;
