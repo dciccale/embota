@@ -87,13 +87,7 @@ export function Home({ lang }: { lang: Locale }) {
         <section id="characters" className="chapter cast wrap">
           <h2>{t.castTitle}</h2>
           <p className="lead">{t.castIntro}</p>
-          <Cast
-            people={t.people}
-            sheet={t.sheet}
-            scene={t.scene}
-            views={t.views}
-            page={t.controls.page}
-          />
+          <Cast lang={lang} />
         </section>
         <section id="stories" className="chapter stories">
           <Shelf lang={lang} story={stories[lang]} />

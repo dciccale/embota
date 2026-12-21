@@ -55,11 +55,6 @@
   align-items: center;
   gap: 8px;
 }
-.story .note {
-  font: inherit;
-  color: var(--secondary);
-  margin: -16px 0 24px;
-}
 @media (max-width: 850px) {
   .story section {
     grid-template-columns: 1fr;

@@ -15,15 +15,8 @@ const characters = [
   { id: "mayor", page: 14 },
 ] as const;
 
-export function Cast({
-  people,
-  sheet,
-  scene,
-  views,
-  page,
-}: Pick<typeof copy.en, "people" | "sheet" | "scene" | "views"> & {
-  page: string;
-}) {
+export function Cast({ lang }: { lang: Locale }) {
+  const { people, sheet, scene, views, controls, dandyAssets } = copy[lang];
   const [selected, select] = useState<(typeof characters)[number]>(
     characters[0],
   );
@@ -60,7 +53,7 @@ export function Cast({
         <figure>
           <div className="scene">
             <Image
-              src={`/books/dandy-mixed/${selected.page}.webp`}
+              src={`${dandyAssets}/${selected.page}.webp`}
               alt={`${name} · ${scene}`}
               width={1350}
               height={1044}
@@ -68,7 +61,7 @@ export function Cast({
             />
           </div>
           <figcaption>
-            {scene} · {page} {selected.page}
+            {scene} · {controls.page} {selected.page}
           </figcaption>
         </figure>
       </div>
@@ -93,7 +86,7 @@ export function Shelf({ lang, story }: { lang: Locale; story: DandyStory }) {
           aria-pressed={dandy}
           onClick={() => setBook("dandy")}
         >
-          Dandy · {lang === "es" ? "EN + ES" : "English"}
+          Dandy · {lang === "es" ? "Español" : "English"}
         </button>
         <button
           type="button"
@@ -129,7 +122,7 @@ export function Shelf({ lang, story }: { lang: Locale; story: DandyStory }) {
                     </Link>
                     <a
                       className="text-link"
-                      href="/books/dandy-mixed/dandy.pdf"
+                      href={`${t.dandyAssets}/dandy.pdf`}
                       download
                     >
                       <Download size={17} />
@@ -141,9 +134,7 @@ export function Shelf({ lang, story }: { lang: Locale; story: DandyStory }) {
             );
           }}
           pages={Array.from({ length: dandy ? story.length + 1 : 3 }, (_, i) =>
-            dandy
-              ? `/books/dandy-mixed/${i}.webp`
-              : `/books/roque-${i + 1}.webp`,
+            dandy ? `${t.dandyAssets}/${i}.webp` : `/books/roque-${i + 1}.webp`,
           ).map((src, i) => (
             <Image
               key={src}

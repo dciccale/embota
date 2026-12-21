@@ -20,28 +20,23 @@ export function Story({ lang }: { lang: Locale }) {
         </div>
         <h1>{t.dandy}</h1>
         <div className="book-links">
-          <a href="/books/dandy-mixed/dandy.pdf" download>
+          <a href={`${t.dandyAssets}/dandy.pdf`} download>
             <Download size={16} />
             {t.pdf}
           </a>
-          <a href="/books/dandy-mixed/read-aloud.pdf" download>
+          <a href={`${t.dandyAssets}/read-aloud.pdf`} download>
             <Download size={16} />
             {t.aloudPdf}
           </a>
         </div>
-        {lang === "es" && (
-          <p className="note">
-            Las ilustraciones conservan los textos en inglés.
-          </p>
-        )}
         {story.map((scene, i) => (
           <section key={scene.title} id={`page-${i + 1}`}>
             <a
-              href={`/books/dandy-mixed/${i + 1}.webp`}
+              href={`${t.dandyAssets}/${i + 1}.webp`}
               aria-label={`${t.enlarge} ${i + 1}, ${scene.title}`}
             >
               <Image
-                src={`/books/dandy-mixed/${i + 1}.webp`}
+                src={`${t.dandyAssets}/${i + 1}.webp`}
                 alt={scene.title}
                 width={1350}
                 height={1044}
