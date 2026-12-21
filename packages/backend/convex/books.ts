@@ -18,7 +18,7 @@ import {
   query,
 } from "./_generated/server";
 import { deletionBlock, load, owned } from "./access";
-import { billingEnabled, reserveRedraw } from "./billing";
+import { billingEnabled, requireFit, reserveRedraw } from "./billing";
 import { finishing, workflow } from "./jobs";
 import { brief, format, scene, tier } from "./schema";
 
@@ -172,6 +172,7 @@ export const create = mutation({
     const spec = valid(briefSchema, a, briefError);
     const now = Date.now();
     const billed = billingEnabled();
+    if (!billed) requireFit(spec);
     const bookId = await ctx.db.insert("books", {
       ...spec,
       workspaceId,
@@ -273,6 +274,8 @@ export const characters = mutation({
       await limit(ctx, actorId);
       await reserveRedraw(ctx, book);
     }
+    // Adding a photo clears the character's sheet.
+    let changed = characters.some((c) => !c.sheetImageKey);
     for (const c of characters) {
       const input = a.descriptions.find((d) => d.slug === c.slug);
       const description = valid(
@@ -286,7 +289,9 @@ export const characters = mutation({
           : input.artNote.trim() || undefined;
       if (artNote && artNote.length > 500)
         throw new ConvexError("Shorten the design note to 500 characters.");
-      if (a.approve && (c.description !== description || c.artNote !== artNote))
+      const edited = c.description !== description || c.artNote !== artNote;
+      changed ||= edited;
+      if (a.approve && edited)
         throw new ConvexError(
           "Regenerate the sheet after changing descriptions.",
         );
@@ -300,6 +305,7 @@ export const characters = mutation({
     await ctx.db.patch("books", book._id, {
       updatedBy: actorId,
       status: a.approve ? "generating_storyboard" : "generating_bible",
+      ...(a.approve ? {} : { sheetNeedsUpdate: changed || undefined }),
     });
     await workflow.sendEvent(ctx, {
       name: "characters",

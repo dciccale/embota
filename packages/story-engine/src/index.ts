@@ -23,6 +23,25 @@ export const briefSchema = z.object({
   artStylePreset: z.string().trim().min(1).max(120),
 });
 export type Brief = z.infer<typeof briefSchema>;
+const captionLimit = 180;
+// The most text a book can print. A full-page illustration holds one caption.
+export function textLimit(
+  pages: number,
+  composition: Brief["composition"] = "auto",
+) {
+  return pages * captionLimit * (composition === "full-page" ? 1 : 4);
+}
+// Kept wording cannot be shortened, so it must fit before the book starts.
+export function manuscriptTooLong(
+  book: Pick<Brief, "keepNarration" | "userPrompt" | "targetPageCount"> &
+    Partial<Pick<Brief, "composition">>,
+) {
+  return (
+    book.keepNarration &&
+    book.userPrompt.trim().replace(/\s+/g, " ").length >
+      textLimit(book.targetPageCount, book.composition)
+  );
+}
 export const compositionLabels = {
   auto: "Automatic",
   "full-page": "Full-page illustrations",
@@ -103,7 +122,7 @@ export const counts = {
 export const vignetteSchema = z.object({
   vignetteId: line,
   speaker: slug.nullable(),
-  bubbleText: z.string().max(180),
+  bubbleText: z.string().max(captionLimit),
   narrationGoal: line,
   imageryPrompt: line,
   charactersPresent: z.array(slug),
@@ -123,11 +142,33 @@ export type Page = z.infer<typeof pageSchema>;
 const storyFidelity =
   "Keep the author's central events, motives, consequences and resolution in order. Preserve who does what and why. Never turn a deliberate choice into an accident. A mistake can be impulsive. Avoid making a sympathetic hero cruel or calculating. Use gentle, age-appropriate imagery for difficult moments. Add details only where the author leaves room. Give regret, apologies and responses their own beats when the plot calls for them. Show what changes in the final action. If the author asks for a moral or a closing page, reserve space for it and include it explicitly.";
 
-export function narrationPrompt(brief: Brief) {
+// Requirements that the author wrote outside the story itself.
+export function authorNotes({
+  title,
+  pages = [],
+}: {
+  title?: string;
+  pages?: { caption: string; scene: string }[];
+}) {
+  const notes = pages.flatMap((p, i) => {
+    const openingCaption = p.caption.trim() || undefined;
+    const illustration = p.scene.trim() || undefined;
+    return openingCaption || illustration
+      ? [{ page: i + 1, openingCaption, illustration }]
+      : [];
+  });
+  if (!title?.trim() && !notes.length) return "";
+  return (
+    "The author also supplied a title or page notes. Treat them as requirements. Use a supplied title exactly as written and make the story suit it. Keep each noted moment on its page. An opening caption is printed word for word at the start of its page, so make the rest of that page follow from it. Never mention the notes in the story. " +
+    JSON.stringify({ title: title?.trim() || undefined, pages: notes })
+  );
+}
+export function narrationPrompt(brief: Brief, notes = "") {
   return [
     "Write a complete, original, child-safe read-aloud story for the requested age, language and page count. First identify the author's non-negotiable events and the final action that pays them off. Set moralRequested only for an explicitly requested moral, and closingRequested for a requested ending page or end marker. Then write the complete prose draft. Plain text, no markup.",
     storyFidelity,
     "Write for a child listening aloud. Ground relationships in shared habits. Where a friendship is tested, make us care about it first. For ages four to six, a typical read-aloud page can have 35 to 65 words with much shorter beats for surprises. Give even a silly character a tender moment. Use playful fairy-tale action, never a threatening speech. Avoid moral lectures, confessions that spell out the plot or adult phrases in dialogue. Open with a concrete sensory hook. Build anticipation through dialogue, sound, and a refrain young listeners can join in. Slow down for the emotional turning point. Let the ending echo an earlier moment. Before finishing, check the story against the original request, including the last scene.",
+    ...(notes ? [notes] : []),
     JSON.stringify(brief),
   ].join("\n");
 }
@@ -139,13 +180,14 @@ export const draftSchema = z.object({
   prose: z.string().trim().min(1).max(32000),
 });
 type Draft = z.infer<typeof draftSchema>;
-export function manuscriptPrompt(brief: Brief, draft: Draft) {
+export function manuscriptPrompt(brief: Brief, draft: Draft, notes = "") {
   return [
     "You are the final picture-book editor. Read the brief and draft aloud in your head. Return the revised story in the requested language, one string per interior page, in order. Separate lines inside each page with single newlines. No page numbers, headings, editorial notes or illustration instructions.",
     storyFidelity,
     "Compare the draft to the original request first. Restore any missing plot point. Keep the strongest original details and dialogue. Give the protagonist a specific desire and a meaningful choice. Turn explanations of feelings into a pause, a sound that disappears, a small gesture or something a child can see. Let the characters affected speak for themselves. Let a changed decision resolve the conflict before any lesson. Bring back an early detail with a different meaning. Earn the last line.",
     "Read for rhythm, breath, page turns and humour. Trade repeated sentence shapes for a refrain with a payoff. Keep the language natural for this child's age. Vary short pages with fuller scenes. Never introduce new peril at the end. Give returning friends names, distinctive habits and real dialogue. Replace adult teaching language, threats, promises about abstract concepts and speeches explaining the lesson with words a child would actually say. Let a recurring object or joke connect the opening and closing. Use the last page for a satisfying closing image. For a requested moral, finish the action by the penultimate page, then include a short, concrete moral in the narrator's voice (one or two lines), and a localized 'The End' on its own final line.",
     `Write exactly ${brief.targetPageCount - 1} pages in pages. Write the last page separately in closingPage. For a one-page story put the whole story in closingPage. Never truncate the story at the page limit. Plain text only. Use moral and endMark only when requested. Otherwise set them to null. Never repeat those lines in closingPage.`,
+    ...(notes ? [notes] : []),
     JSON.stringify({ brief, draft }),
   ].join("\n");
 }

@@ -1889,6 +1889,108 @@ describe("Book studio", () => {
     await flush();
     await check();
   });
+  test("the author's title and page notes reach the writer and designer", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    calls.narrate.mockResolvedValue({
+      value: "¡Hola!",
+      usage: estimate(models.text, 10, 20),
+    });
+    const { owner, flush } = group();
+    const { reviewStoryboard: _review, ...draft } = brief;
+    const bookId = await owner.mutation(api.books.create, brief);
+    await owner.mutation(api.books.saveDraft, {
+      ...draft,
+      bookId,
+      keepNarration: false,
+      revision: 0,
+      title: "El farol azul",
+      pagePlan: [
+        { caption: "", scene: "" },
+        { caption: "¡Chis!", scene: "Llueve" },
+      ],
+    });
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    for (const call of [calls.narrate, calls.design]) {
+      const notes = call.mock.lastCall?.[2];
+      expect(notes).toContain("El farol azul");
+      expect(notes).toContain(
+        '{"page":2,"openingCaption":"¡Chis!","illustration":"Llueve"}',
+      );
+    }
+  });
+  test("a manuscript that cannot fit stays a draft until the author changes it", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner } = group();
+    const long = { ...brief, userPrompt: "palabra ".repeat(200) };
+    const bookId = await owner.mutation(api.books.create, long);
+    const start = () => owner.mutation(api.billing.preview, { bookId });
+    await expect(start()).rejects.toThrow("fit in this book");
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId, plan: "storybook" }),
+    ).rejects.toThrow("fit in this book");
+    const { reviewStoryboard: _review, ...draft } = long;
+    await owner.mutation(api.books.saveDraft, {
+      ...draft,
+      bookId,
+      revision: 0,
+      title: "",
+      targetPageCount: 3,
+      pagePlan: Array.from({ length: 3 }, () => ({ caption: "", scene: "" })),
+    });
+    await start();
+    vi.stubEnv("STRIPE_SECRET_KEY", undefined);
+    await expect(owner.mutation(api.books.create, long)).rejects.toThrow(
+      "fit in this book",
+    );
+  });
+  test("a changed character keeps the previous sheet and an unchanged redraw starts fresh", async () => {
+    const { t, user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, brief);
+    await flush();
+    const get = () => user.query(api.books.get, { bookId });
+    async function redraw(description: string) {
+      const sheet = (await get())?.characters[0]?.sheetImageKey;
+      if (!sheet) throw Error("Missing sheet");
+      // Give each saved sheet its own content to recognize it as a reference.
+      const saved = new TextEncoder().encode(sheet);
+      images.set(sheet, saved);
+      await user.mutation(api.books.characters, {
+        bookId,
+        approve: false,
+        descriptions: [{ slug: "roque", description }],
+      });
+      await flush();
+      const input = calls.illustrate.mock.lastCall?.[0];
+      return { input, saved };
+    }
+    for (const description of ["Red hair", "Green hat"]) {
+      const { input, saved } = await redraw(description);
+      expect(input.images).toEqual([saved]);
+      expect(input.prompt).toContain("previous sheet");
+      expect(input.prompt).toContain(description);
+    }
+    const { input } = await redraw("Green hat");
+    expect(input.images).toEqual([]);
+    expect(input.prompt).not.toContain("previous sheet");
+
+    const story = await get();
+    const character = story?.characters[0];
+    if (!character) throw Error("Missing character");
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "storybook", redraws: 0 }),
+    );
+    const stored = images.size;
+    await expect(
+      user.action(api.assets.reference, {
+        bookId,
+        characterId: character._id,
+        bytes: new Uint8Array([255, 216]).buffer,
+      }),
+    ).rejects.toThrow("need a redraw");
+    expect(images.size).toBe(stored);
+    expect((await get())?.characters[0]?.sheetImageKey).toBeTruthy();
+  });
   test("a rejected edit keeps the finished book usable and returns the redraw", async () => {
     const { t, user, flush, bookId, get } = await finished();
     const before = await get();

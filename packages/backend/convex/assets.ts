@@ -89,6 +89,9 @@ export const checkCharacter = internalMutation({
     );
     if (book.status !== "awaiting_character_approval" || c.bookId !== a.bookId)
       throw Error("Review closed");
+    // A new photo needs a new sheet. Without a redraw the book would be stuck.
+    if (book.edition && !book.redraws)
+      throw new ConvexError("You need a redraw to use a new photo.");
     if (a.key) {
       await ctx.db.patch("books", book._id, {
         updatedBy: actorId,

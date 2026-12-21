@@ -38,6 +38,7 @@ function tokens(usage: { inputTokens?: number; outputTokens?: number }) {
 export async function narrate(
   brief: Brief,
   onStep?: (step: "edit" | "readThrough") => Promise<void>,
+  notes = "",
 ) {
   if (brief.keepNarration)
     return { value: brief.userPrompt, usage: estimate(models.text) };
@@ -46,7 +47,7 @@ export async function narrate(
     abortSignal: deadline(),
     output: Output.object({ schema: draftSchema }),
     model: textModel,
-    prompt: narrationPrompt(brief),
+    prompt: narrationPrompt(brief, notes),
   });
   await onStep?.("edit");
   const edited = await generateText({
@@ -55,7 +56,7 @@ export async function narrate(
     output: Output.object({
       schema: manuscriptSchema(brief.targetPageCount, draft),
     }),
-    prompt: manuscriptPrompt(brief, draft),
+    prompt: manuscriptPrompt(brief, draft, notes),
   });
   const manuscript = edited.output;
   const pages = [...manuscript.pages, manuscript.closingPage];
@@ -79,6 +80,7 @@ export async function narrate(
       "You are a children's author reading the manuscript to a small, restless audience. Make a final line edit. Return complete replacement prose only for pages that need it, once per page, in the requested language. Keep every event, motive, character, sequence, and page boundary. Leave the separate moral and end marker untouched and out of the replacements. No markup.",
       "Listen for dull summaries, grown-up dialogue and repeated explanations. Remove editorial language about the protagonist choosing, learning or taking responsibility. Let us see the act and hear the apology instead. Give us short lines a child can repeat, sounds, silence, surprising specifics and a bit of mischief where appropriate. Vary sentence lengths. Give the emotional turning point time. Keep distinctive voices. Make the ending answer the opening.",
       "Trace props, locations and speakers from one page to the next. Resolve missing transitions, repeated actions and unexplained reappearances. Do not invent a new cause or substitute an accident for the protagonist's actions. Keep the requested tone and length. Return no edits if already strong.",
+      ...(notes ? [notes] : []),
       JSON.stringify({
         brief,
         essentialEvents: draft.essentialEvents,
@@ -105,13 +107,14 @@ export async function narrate(
     ),
   };
 }
-export async function design(brief: Brief, narration: string) {
+export async function design(brief: Brief, narration: string, notes = "") {
   const { output, usage } = await generateText({
     abortSignal: deadlines()(),
     model: textModel,
     output: Output.object({ schema: designSchema }),
     prompt:
       "Design a canonical children's book style guide and cover for this story. Read the entire manuscript. Include every recurring named character, even one who appears only briefly at the beginning and end. Keep background crowds as extras. Fix relative heights, signature props, and stable location details in the style guide. Give each recurring character a unique lowercase ASCII slug. In description, specify identity, silhouette, proportions, colors with hex values, and age, hair and outfit where relevant. In anatomy, write short sentences specific to that character. Follow the author's design, including unusual or absent features. For unspecified details choose a coherent design for that particular body. Specify the number and placement of eyes, mouths, limbs and distinctive moving parts where relevant. Identify any lookalike markings or parts that must stay nonfacial. State how parts attach and how this character moves and gestures. Preserve any intentional story transformations. Use the specified language for the title and subtitle. Use an empty subtitle when unnecessary. The cover imagery prompt must describe only a visual scene. Never include story dialogue, text or speech balloons in it. " +
+      (notes ? notes + " " : "") +
       JSON.stringify({ brief, narration }),
   });
   return { value: assembleDesign(output), usage: tokens(usage) };

@@ -5,6 +5,7 @@ import {
   applyRevisions,
   assembleDesign,
   assembleManuscript,
+  authorNotes,
   bibleSchema,
   briefSchema,
   compositionIssue,
@@ -15,6 +16,7 @@ import {
   geometry,
   layouts,
   manuscriptSchema,
+  manuscriptTooLong,
   models,
   narrationPrompt,
   pagePrompt,
@@ -436,3 +438,36 @@ test("every caption an author can save fits every panel", async () => {
         })),
       });
 }, 30_000);
+test("kept wording must fit the pages and composition", () => {
+  const book = {
+    keepNarration: true,
+    userPrompt: "a".repeat(1440),
+    targetPageCount: 2,
+  };
+  expect(manuscriptTooLong(book)).toBe(false);
+  expect(
+    manuscriptTooLong({ ...book, userPrompt: `${book.userPrompt}b` }),
+  ).toBe(true);
+  expect(
+    manuscriptTooLong({ ...book, userPrompt: `a${" \n".repeat(2000)}b` }),
+  ).toBe(false);
+  expect(manuscriptTooLong({ ...book, composition: "full-page" })).toBe(true);
+  expect(
+    manuscriptTooLong({
+      ...book,
+      composition: "full-page",
+      keepNarration: false,
+    }),
+  ).toBe(false);
+});
+test("author notes keep page numbers and are absent when nothing was supplied", () => {
+  const blank = { caption: " ", scene: "" };
+  expect(authorNotes({})).toBe("");
+  expect(authorNotes({ title: " ", pages: [blank] })).toBe("");
+  const notes = authorNotes({
+    title: "Pip",
+    pages: [blank, { caption: "Boo!", scene: "" }],
+  });
+  expect(notes).toContain('"title":"Pip"');
+  expect(notes).toContain('[{"page":2,"openingCaption":"Boo!"}]');
+});

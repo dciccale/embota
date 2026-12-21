@@ -1,4 +1,5 @@
 import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import { manuscriptTooLong } from "@embota/story-engine";
 import { ConvexError, v } from "convex/values";
 import { offers } from "../catalog";
 import { developmentSite } from "../stripeSandbox";
@@ -24,6 +25,12 @@ export function billingEnabled() {
     process.env.CONVEX_SITE_URL !== developmentSite ||
     !!process.env.STRIPE_SECRET_KEY
   );
+}
+export function requireFit(book: Parameters<typeof manuscriptTooLong>[0]) {
+  if (manuscriptTooLong(book))
+    throw new ConvexError(
+      "Your manuscript doesn’t fit in this book. Add pages, choose another composition or let the storyteller adapt it.",
+    );
 }
 async function trial(ctx: QueryCtx, actorId: string) {
   return ctx.db
@@ -82,6 +89,7 @@ export const preview = mutation({
       book.createdBy !== actorId
     )
       throw new ConvexError("Preview unavailable.");
+    requireFit(book);
     if (
       !(await ctx.auth.getUserIdentity())?.emailVerified ||
       (await trial(ctx, actorId))
@@ -232,6 +240,7 @@ export const reserve = internalMutation({
               (b.status === "plan_ready" || b.status === "preview_ready"));
     if (!valid)
       throw new ConvexError("This purchase is unavailable for this book.");
+    if (b.status === "draft") requireFit(b);
     const orderId = await ctx.db.insert("orders", {
       workspaceId,
       bookId,

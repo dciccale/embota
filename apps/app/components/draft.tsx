@@ -4,6 +4,8 @@ import {
   type Brief,
   compositionLabels,
   compositions,
+  manuscriptTooLong,
+  textLimit,
 } from "@embota/story-engine";
 import { Reader } from "@embota/ui/components/reader";
 import { useMutation, useQuery } from "convex/react";
@@ -124,6 +126,8 @@ export function Draft({ story }: { story: Story }) {
   }, [data, dirty, failure, locked, saving, book._id, save]);
   useUnsavedChanges(dirty);
   const hasNotes = plan.some((p) => p.caption.trim() || p.scene.trim());
+  const tooLong = manuscriptTooLong({ ...data, targetPageCount: plan.length });
+  const limit = textLimit(plan.length, data.composition).toLocaleString(lang);
   const trial = options && !options.used && story.creator && !locked;
   const captions = data.keepNarration && (
     <ManuscriptCaptions
@@ -208,6 +212,16 @@ export function Draft({ story }: { story: Story }) {
                         "You can keep editing for free. The book’s creator can request a preview if they have one available.",
                       )}
             </p>
+            {tooLong && (
+              <p className="error">
+                {lang === "es"
+                  ? `Tu manuscrito es demasiado largo. Con estos ajustes caben ${limit} caracteres.`
+                  : `Your manuscript is too long. These settings hold up to ${limit} characters.`}{" "}
+                {t(
+                  "Add pages, choose another composition or start with an idea so the storyteller can adapt it.",
+                )}
+              </p>
+            )}
             {trial && options.verified && (
               <small>
                 {t("You’ll confirm first. Your one free preview includes")}{" "}
@@ -218,7 +232,10 @@ export function Draft({ story }: { story: Story }) {
               </small>
             )}
           </div>
-          <Billing story={story} disabled={dirty || saving || stale} />
+          <Billing
+            story={story}
+            disabled={dirty || saving || stale || tooLong}
+          />
         </section>
       )}
       <div className="tools">

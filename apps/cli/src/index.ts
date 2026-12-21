@@ -4,10 +4,12 @@ import { parseArgs } from "node:util";
 import {
   bibleSchema,
   briefSchema,
+  manuscriptTooLong,
   pagePrompt,
   pageReview,
   sheetPrompt,
   storyboardSchema,
+  textLimit,
 } from "@embota/story-engine";
 import {
   design,
@@ -101,6 +103,10 @@ export async function main(args: string[]) {
   });
   if (old && JSON.stringify(old) !== JSON.stringify(brief))
     throw Error("Brief changed. Choose a new output directory.");
+  if (!old && manuscriptTooLong(brief))
+    throw Error(
+      `Manuscript too long. These settings hold up to ${textLimit(brief.targetPageCount, brief.composition)} characters. Add --pages, change --composition or omit --keep-narration.`,
+    );
   const target =
     v.page === undefined
       ? undefined

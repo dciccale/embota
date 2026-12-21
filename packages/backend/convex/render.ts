@@ -1,6 +1,7 @@
 "use node";
 import { vWorkflowId } from "@convex-dev/workflow";
 import {
+  authorNotes,
   bibleSchema,
   briefSchema,
   coverPrompt,
@@ -86,6 +87,7 @@ export const generate = internalAction({
     if (!data) return;
     const { book, pages, characters } = data;
     const brief = briefSchema.parse(book);
+    const notes = authorNotes({ title: book.draftTitle, pages: book.pagePlan });
     const store = storage(a);
     const report = async (step: Infer<typeof activity>): Promise<void> => {
       await ctx.runMutation(internal.jobs.report, { ...a, activity: step });
@@ -101,7 +103,7 @@ export const generate = internalAction({
       await report(task.kind);
     }
     if (task.kind === "narrate") {
-      const { value, usage, firstDraft } = await narrate(brief, report);
+      const { value, usage, firstDraft } = await narrate(brief, report, notes);
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
@@ -111,7 +113,7 @@ export const generate = internalAction({
     }
     if (!book.narration) throw Error("Missing narration");
     if (task.kind === "design") {
-      const { value, usage } = await design(brief, book.narration);
+      const { value, usage } = await design(brief, book.narration, notes);
       if (book.draftTitle) value.coverSpec.title = book.draftTitle;
       await ctx.runMutation(internal.jobs.save, {
         ...a,
@@ -189,18 +191,18 @@ export const generate = internalAction({
         c.referencePhotoKey ? [c.referencePhotoKey] : [],
       );
       const sampleRedraw = task.round === 0 && book.sampleRedrawn;
-      if (
-        (task.round === 1 || sampleRedraw) &&
-        book.edition &&
-        characters[0]?.sheetImageKey
-      )
-        refs.push(characters[0].sheetImageKey);
+      // Keep the approved look when the author asks for a change. Otherwise start fresh.
+      const previous =
+        task.round === 1 || sampleRedraw || book.sheetNeedsUpdate
+          ? characters.find((c) => c.sheetImageKey)?.sheetImageKey
+          : undefined;
+      if (previous) refs.push(previous);
       const { key, usage } = await image(
         sampleRedraw
           ? `characters/sheet-sample-redraw-${book.sheetVersion + 1}`
           : "characters/sheet-v" + task.round,
-        (book.sheetNeedsUpdate
-          ? "Use the previous sheet as a reference. Apply each author's visual change and preserve all other details. "
+        (previous
+          ? "The last image is the previous sheet. Use it as a reference. Apply the current descriptions, each author's visual change and any reference photo, and preserve all other details. "
           : "") +
           sheetPrompt(
             bible,

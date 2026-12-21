@@ -71,7 +71,7 @@ export function Characters({ book, characters }: Story) {
               <input
                 type="file"
                 accept="image/png,image/jpeg"
-                disabled={busy}
+                disabled={busy || book.redraws === 0}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   if (file)
@@ -87,6 +87,9 @@ export function Characters({ book, characters }: Story) {
                 }}
               />
             </label>
+            {book.redraws === 0 && (
+              <small>{t("You need a redraw to use a new photo.")}</small>
+            )}
             {c.referencePhotoKey && <small>{t("Reference saved")}</small>}
           </div>
         ))}

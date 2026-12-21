@@ -748,6 +748,12 @@ const spanish = {
     "Termina o cancela la compra pendiente de este espacio antes de cerrarlo.",
   "Finish or cancel the current checkout first.":
     "Termina o cancela primero la compra actual.",
+  "Your manuscript doesn’t fit in this book. Add pages, choose another composition or let the storyteller adapt it.":
+    "Tu manuscrito no cabe en este libro. Añade páginas, elige otra composición o deja que el equipo lo adapte.",
+  "Add pages, choose another composition or start with an idea so the storyteller can adapt it.":
+    "Añade páginas, elige otra composición o empieza con una idea para que el equipo la adapte.",
+  "You need a redraw to use a new photo.":
+    "Necesitas un redibujo para usar una foto nueva.",
   "Something went wrong": "Algo ha salido mal",
   "We couldn’t show this page. Your saved work is safe.":
     "No hemos podido mostrar esta página. Tu trabajo guardado está a salvo.",
