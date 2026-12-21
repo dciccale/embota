@@ -90,7 +90,7 @@ function Book({ story }: { story: Story }) {
       </div>
       {book.status === "failed" ? (
         <div className="card stack">
-          <p className="error">{book.errorMessage}</p>
+          <p className="error">{label(book.errorMessage ?? "")}</p>
           {task.notice}
           <button
             type="button"

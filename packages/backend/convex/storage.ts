@@ -48,10 +48,22 @@ export async function serveMedia(request: Request) {
     !url.searchParams.has("X-Amz-Signature")
   )
     return new Response(null, { status: 404 });
-  const upstream = await fetch(bucketBase() + key + url.search, {
-    method: "GET",
-    redirect: "error",
-  });
+  // Limit the wait for headers only. A large download can take longer.
+  const wait = new AbortController();
+  const timer = setTimeout(() => wait.abort(), 30_000);
+  let upstream: Response;
+  try {
+    upstream = await fetch(bucketBase() + key + url.search, {
+      method: "GET",
+      redirect: "error",
+      signal: wait.signal,
+    });
+  } catch (error) {
+    if (wait.signal.aborted) return new Response(null, { status: 504 });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
   if (!upstream.ok)
     return new Response(null, { status: upstream.status === 403 ? 403 : 404 });
   const pdf = key.endsWith(".pdf");
@@ -87,7 +99,10 @@ export function storage(scope: StorageScope) {
     return base + validateKey(scope, key);
   }
   async function checked(target: string, options: RequestInit = {}) {
-    const response = await client.fetch(target, options);
+    const response = await client.fetch(target, {
+      signal: AbortSignal.timeout(120_000),
+      ...options,
+    });
     if (!response.ok)
       throw Error("Storage request failed (" + response.status + ")");
     return response;

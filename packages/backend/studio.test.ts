@@ -895,7 +895,7 @@ describe("Book studio", () => {
       status: "awaiting_character_approval",
     });
     expect(calls.illustrate).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       calls.illustrate.mockRejectedValueOnce(Error("429"));
     await owner.mutation(api.books.characters, {
       bookId,
@@ -1618,7 +1618,7 @@ describe("Book studio", () => {
   });
   test("retry resumes after the saved character bible", async () => {
     const { user, flush } = setup();
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       calls.illustrate.mockRejectedValueOnce(Error("429"));
     const bookId = await user.mutation(api.books.create, brief);
     expect(
@@ -1629,10 +1629,139 @@ describe("Book studio", () => {
       "failed",
     );
     await user.mutation(api.books.run, { bookId, action: { kind: "retry" } });
+    expect((await user.query(api.books.get, { bookId }))?.book.status).toBe(
+      "generating_bible",
+    );
     await flush();
     expect((await user.query(api.books.get, { bookId }))?.book.status).toBe(
       "awaiting_character_approval",
     );
     expect(calls.design).toHaveBeenCalledTimes(1);
+  });
+  async function finished(autoRepair = false) {
+    const { t, user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, {
+      ...brief,
+      reviewStoryboard: false,
+      finishing: { autoRepair, skipDrafts: true },
+    });
+    await flush();
+    await user.mutation(api.books.characters, {
+      bookId,
+      approve: true,
+      descriptions: cast.map(({ slug, description }) => ({
+        slug,
+        description,
+      })),
+    });
+    await flush();
+    const get = async () => {
+      const story = await user.query(api.books.get, { bookId });
+      const [first] = story?.pages ?? [];
+      if (!story || !first) throw Error("Missing story");
+      return { ...story, first };
+    };
+    return { t, user, flush, bookId, get };
+  }
+  test("a rejected edit keeps the finished book usable and returns the redraw", async () => {
+    const { t, user, flush, bookId, get } = await finished();
+    const before = await get();
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "storybook", redraws: 1 }),
+    );
+    calls.illustrate.mockRejectedValue(Error("SAFETY"));
+    await user.mutation(api.books.run, {
+      bookId,
+      action: {
+        kind: "edit",
+        pageId: before.first._id,
+        instruction: "Add a hat",
+      },
+    });
+    await flush();
+    const after = await get();
+    expect(after.book).toMatchObject({ status: "ready", redraws: 1 });
+    expect(after.book.pendingRedraw).toBeUndefined();
+    expect(after.book.activeWorkflowId).toBeUndefined();
+    expect(after.book.errorMessage).toContain("No redraw was used");
+    expect(after.first).toMatchObject({
+      status: "ready",
+      activeVersionId: before.first.activeVersionId,
+    });
+    await user.mutation(api.books.run, {
+      bookId,
+      action: { kind: "export", format: "print" },
+    });
+    await flush();
+    const exported = await get();
+    expect(exported.latest).toMatchObject({ status: "ready", format: "print" });
+    expect(exported.book.errorMessage).toBeUndefined();
+  });
+  test("a checker outage keeps new artwork and marks it as unchecked", async () => {
+    const { user, flush, bookId, get } = await finished();
+    const { first } = await get();
+    calls.inspect.mockRejectedValue(Error("503"));
+    for (const action of [
+      { kind: "regenerate", pageId: first._id, tier: "final" },
+      { kind: "cover" },
+    ] as const) {
+      await user.mutation(api.books.run, { bookId, action });
+      await flush();
+    }
+    const after = await get();
+    expect(after.book.status).toBe("ready");
+    expect(after.book.coverKey).toContain("/cover/v2.");
+    expect(after.book.coverIssues).toBeUndefined();
+    expect(after.first).toMatchObject({ status: "ready", versionCount: 2 });
+    expect(after.first.version).toMatchObject({
+      versionNumber: 2,
+      qaSkipped: true,
+    });
+    expect(after.first.version?.qaPassed).toBeUndefined();
+  });
+  test("an automatic correction that cannot be checked restores the original", async () => {
+    calls.inspect.mockImplementation(async (spec: { spec?: string }) => {
+      if (calls.illustrate.mock.calls.length > 4) throw Error("503");
+      return {
+        value: spec.spec ? ["identity: wrong hair"] : ["lettering: wrong"],
+        usage: estimate(models.text, 20, 20),
+      };
+    });
+    const { get } = await finished(true);
+    const { book, first } = await get();
+    expect(book.status).toBe("ready");
+    expect(book.coverKey).toContain("/cover/v1.");
+    expect(book.coverIssues).toHaveLength(1);
+    expect(first).toMatchObject({ versionCount: 2, status: "qa_flagged" });
+    expect(first.version?.versionNumber).toBe(1);
+  });
+  test("a book with all its artwork stays editable when its PDF fails", async () => {
+    const original = calls.illustrate.getMockImplementation();
+    // An unreadable image reaches the PDF step because the checker is mocked.
+    calls.illustrate.mockImplementation(async (input) => ({
+      ...(await original?.(input)),
+      value: new Uint8Array([1, 2, 3]),
+    }));
+    const { get } = await finished();
+    const { book, latest } = await get();
+    expect(book.status).toBe("ready");
+    expect(book.errorMessage).toContain("PDF");
+    expect(latest?.status).toBe("failed");
+  });
+  test("incomplete panels explain what to fix", async () => {
+    const { user, bookId, get } = await finished();
+    const { book, pages: saved } = await get();
+    await expect(
+      user.mutation(api.books.savePages, {
+        bookId,
+        revision: book.revision,
+        pages: saved.map((p) => ({
+          id: p._id,
+          pageNumber: p.pageNumber,
+          layout: p.layout,
+          vignettes: p.vignettes.map((v) => ({ ...v, imageryPrompt: " " })),
+        })),
+      }),
+    ).rejects.toThrow("Add illustration notes to every panel");
   });
 });

@@ -85,7 +85,12 @@ function PageProgress({ story }: { story: Story }) {
   const states = targets.map((page) => {
     if (sample && page.status === "generating") return "waiting";
     if (page.version?.tier !== (draft ? "draft" : "final")) return "waiting";
-    if (sample && page.version.qaPassed === undefined) return "checking";
+    if (
+      sample &&
+      page.version.qaPassed === undefined &&
+      !page.version.qaSkipped
+    )
+      return "checking";
     if (page.status === "ready" || page.status === "qa_flagged") return "done";
     return "checking";
   });

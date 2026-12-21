@@ -193,6 +193,7 @@ export default defineSchema({
     activity: v.optional(activity),
     activeWorkflowId: v.optional(vWorkflowId),
     errorMessage: v.optional(s),
+    failedStatus: v.optional(status),
     totalCostMicros: n,
     createdAt: n,
     updatedAt: n,
@@ -253,6 +254,7 @@ export default defineSchema({
     height: n,
     costMicros: n,
     qaPassed: v.optional(b),
+    qaSkipped: v.optional(b),
     qaIssues: strs,
     createdAt: n,
   })

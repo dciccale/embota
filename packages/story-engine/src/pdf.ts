@@ -22,20 +22,68 @@ export const trims = {
 const ink = rgb(0.13, 0.15, 0.25),
   paper = rgb(1, 0.995, 0.96);
 
-function wrap(text: string, font: PDFFont, width: number, size: number) {
+function wrap(
+  text: string,
+  font: PDFFont,
+  width: number,
+  size: number,
+  split: boolean,
+) {
+  const fits = (value: string) => font.widthOfTextAtSize(value, size) <= width;
   const result: string[] = [];
   for (const paragraph of text.split("\n")) {
     let row = "";
     for (const word of paragraph.split(/\s+/)) {
       const candidate = row ? row + " " + word : word;
-      if (row && font.widthOfTextAtSize(candidate, size) > width) {
+      if (!row || fits(candidate)) row = candidate;
+      else {
         result.push(row);
         row = word;
-      } else row = candidate;
+      }
+      if (split && !fits(row)) {
+        let part = "";
+        for (const letter of row) {
+          if (part && !fits(part + letter)) {
+            result.push(part);
+            part = "";
+          }
+          part += letter;
+        }
+        row = part;
+      }
     }
     result.push(row);
   }
   return result;
+}
+// Prefer the author's words and line breaks. Then split long words, then reflow the lines.
+function fitText(
+  text: string,
+  font: PDFFont,
+  { w, h }: { w: number; h: number },
+  base: number,
+) {
+  const max = w * 0.81;
+  for (const [value, split] of [
+    [text, false],
+    [text, true],
+    [text.replace(/\s+/g, " "), true],
+  ] as const) {
+    let size = base;
+    let lines = wrap(value, font, max, size, split);
+    const wide = () => lines.some((l) => font.widthOfTextAtSize(l, size) > max);
+    while (size > 7 && (lines.length * size * 1.25 > h * 0.25 || wide())) {
+      size -= 0.5;
+      lines = wrap(value, font, max, size, split);
+    }
+    const width =
+      Math.max(...lines.map((l) => font.widthOfTextAtSize(l, size))) +
+      size * 1.6;
+    const height = (lines.length * 1.22 + 0.85) * size;
+    if (width <= w * 0.96 && height <= h * 0.4)
+      return { lines, size, width, height };
+  }
+  throw new Error("Shorten the caption to fit its panel.");
 }
 function caption(
   sheet: PDFPage,
@@ -47,22 +95,12 @@ function caption(
 ) {
   if (!text.trim()) return;
   const { x, y, w, h } = box;
-  let size = title ? Math.min(w * 0.08, 48) : Math.min(w * 0.08, h * 0.055, 26);
-  const max = w * 0.81;
-  let lines = wrap(text, font, max, size);
-  while (
-    size > 7 &&
-    (lines.length * size * 1.25 > h * 0.25 ||
-      lines.some((l) => font.widthOfTextAtSize(l, size) > max))
-  ) {
-    size -= 0.5;
-    lines = wrap(text, font, max, size);
-  }
-  const width =
-    Math.max(...lines.map((l) => font.widthOfTextAtSize(l, size))) + size * 1.6;
-  const height = (lines.length * 1.22 + 0.85) * size;
-  if (width > w * 0.96 || height > h * 0.4)
-    throw new Error("Shorten the caption to fit its panel.");
+  const { lines, size, width, height } = fitText(
+    text,
+    font,
+    box,
+    title ? Math.min(w * 0.08, 48) : Math.min(w * 0.08, h * 0.055, 26),
+  );
   const left =
     x +
     (w - width) *

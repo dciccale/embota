@@ -274,7 +274,11 @@ export function applyRevisions(
   const result = storyboardSchema(bible, brief.targetPageCount).safeParse({
     pages: pages.map((p) => byPage.get(p.pageNumber) ?? p),
   });
-  if (!result.success || compositionIssue(brief.composition, result.data.pages))
+  if (
+    !result.success ||
+    (compositionIssue(brief.composition, result.data.pages) &&
+      !compositionIssue(brief.composition, pages))
+  )
     return pages;
   return result.data.pages;
 }

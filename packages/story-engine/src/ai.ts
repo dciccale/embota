@@ -27,6 +27,11 @@ import {
 import { vertexAuth } from "./vertex";
 
 const textModel = openai(models.text);
+// Stop hung requests before Convex ends the whole action at ten minutes.
+function deadlines() {
+  const action = AbortSignal.timeout(540_000);
+  return () => AbortSignal.any([action, AbortSignal.timeout(240_000)]);
+}
 function tokens(usage: { inputTokens?: number; outputTokens?: number }) {
   return estimate(models.text, usage.inputTokens, usage.outputTokens);
 }
@@ -36,13 +41,16 @@ export async function narrate(
 ) {
   if (brief.keepNarration)
     return { value: brief.userPrompt, usage: estimate(models.text) };
+  const deadline = deadlines();
   const { output: draft, usage } = await generateText({
+    abortSignal: deadline(),
     output: Output.object({ schema: draftSchema }),
     model: textModel,
     prompt: narrationPrompt(brief),
   });
   await onStep?.("edit");
   const edited = await generateText({
+    abortSignal: deadline(),
     model: textModel,
     output: Output.object({
       schema: manuscriptSchema(brief.targetPageCount, draft),
@@ -53,6 +61,7 @@ export async function narrate(
   const pages = [...manuscript.pages, manuscript.closingPage];
   await onStep?.("readThrough");
   const readThrough = await generateText({
+    abortSignal: deadline(),
     model: textModel,
     output: Output.object({
       schema: z.object({
@@ -98,6 +107,7 @@ export async function narrate(
 }
 export async function design(brief: Brief, narration: string) {
   const { output, usage } = await generateText({
+    abortSignal: deadlines()(),
     model: textModel,
     output: Output.object({ schema: designSchema }),
     prompt:
@@ -114,11 +124,13 @@ export async function storyboard(
 ) {
   const prompt = storyboardPrompt(brief, narration, bible);
   const schema = storyboardSchema(bible, brief.targetPageCount);
+  const deadline = deadlines();
   let issue = "";
   let input = 0;
   let generated = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     const { output, usage } = await generateText({
+      abortSignal: deadline(),
       model: textModel,
       output: Output.object({ schema }),
       prompt: issue
@@ -128,11 +140,13 @@ export async function storyboard(
     input += usage.inputTokens ?? 0;
     generated += usage.outputTokens ?? 0;
     issue = compositionIssue(brief.composition, output.pages) ?? "";
-    if (issue) continue;
+    // The layout style is a preference. Accept a valid second board that misses it.
+    if (issue && !attempt) continue;
     let pages = output.pages;
     if (!brief.keepNarration) {
       await onStep?.("review");
       const review = await generateText({
+        abortSignal: deadline(),
         model: textModel,
         output: Output.object({
           schema: z.object({ edits: z.array(pageSchema) }),
@@ -151,7 +165,7 @@ export async function storyboard(
     }
     return { value: pages, usage: estimate(models.text, input, generated) };
   }
-  throw Error(issue);
+  throw Error("Missing storyboard");
 }
 export async function illustrate({
   tier,
@@ -183,6 +197,7 @@ export async function illustrate({
       },
     },
     maxRetries: 0,
+    abortSignal: AbortSignal.timeout(240_000),
   });
   const value = image.uint8Array;
   const { width, height, type } = imageSize(value);
@@ -207,6 +222,9 @@ export function editPrompt(instruction: string) {
 }
 export async function inspect(spec: unknown, images: Uint8Array[]) {
   const { output, usage } = await generateText({
+    // The studio skips a check that fails, so try harder before giving up.
+    maxRetries: 4,
+    abortSignal: AbortSignal.timeout(240_000),
     model: textModel,
     output: Output.object({
       schema: z.object({

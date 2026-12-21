@@ -4,6 +4,8 @@ import {
   bibleSchema,
   briefSchema,
   coverPrompt,
+  estimate,
+  models,
   pagePrompt,
   pageReview,
   sheetPrompt,
@@ -97,6 +99,21 @@ export const generate = internalAction({
       });
       return;
     }
+    // An unavailable checker must not discard finished artwork.
+    async function check(spec: unknown, keys: string[]) {
+      const images = await Promise.all(keys.map(store.read));
+      try {
+        const { value: issues, usage } = await inspect(spec, images);
+        return { issues, usage };
+      } catch (error) {
+        console.error("Artwork check unavailable", {
+          bookId: a.bookId,
+          operation: a.operation,
+          error: String(error),
+        });
+        return { issues: [], usage: estimate(models.text), unchecked: true };
+      }
+    }
     async function image(
       path: string,
       prompt: string,
@@ -167,14 +184,14 @@ export const generate = internalAction({
     }
     if (task.kind === "coverQA") {
       if (!book.coverKey) throw Error("Missing cover");
-      const { value: issues, usage } = await inspect(
+      const { usage, ...review } = await check(
         { ...bible.coverSpec, cast: bible.characters },
-        await Promise.all([sheet, book.coverKey].map(store.read)),
+        [sheet, book.coverKey],
       );
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
-        result: { ...task, issues },
+        result: { ...task, ...review },
       });
       return;
     }
@@ -183,22 +200,17 @@ export const generate = internalAction({
     const current = page.version?.imageKey;
     if (task.kind === "qa") {
       if (!current) throw Error("Missing page art");
-      const { value: issues, usage } = await inspect(
-        pageReview(page, bible),
-        await Promise.all(
-          [
-            sheet,
-            ...(book.coverKey && book.coverIssues?.length === 0
-              ? [book.coverKey]
-              : []),
-            current,
-          ].map(store.read),
-        ),
-      );
+      const { usage, ...review } = await check(pageReview(page, bible), [
+        sheet,
+        ...(book.coverKey && book.coverIssues?.length === 0
+          ? [book.coverKey]
+          : []),
+        current,
+      ]);
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
-        result: { ...task, issues },
+        result: { ...task, ...review },
       });
       return;
     }

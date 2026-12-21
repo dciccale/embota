@@ -135,7 +135,7 @@ function Proof({
 }
 
 export function Spreads(story: Story) {
-  const { t, readerLabels, lang } = useLanguage();
+  const { t, label, readerLabels, lang } = useLanguage();
   const ask = useConfirmation();
   const { book, pages, latest } = story;
   const ready = book.status === "ready",
@@ -167,6 +167,10 @@ export function Spreads(story: Story) {
   const canRedraw = !book.edition || !!book.redraws;
   const locked = task.busy || !!story.pendingPlan;
   const stale = !!edits && edits.revision !== book.revision;
+  const empty = items.find((item) =>
+    item.vignettes.some((v) => !v.imageryPrompt.trim()),
+  );
+  const blocked = locked || stale || !!empty;
   const link =
     latest?.pdfKey && latest.revision === book.revision
       ? urls[latest.pdfKey]
@@ -279,7 +283,7 @@ export function Spreads(story: Story) {
             <button
               type="button"
               className="primary"
-              disabled={locked || stale}
+              disabled={blocked}
               onClick={() => task.run(saveAll)}
             >
               {t("Save changes")}
@@ -290,7 +294,7 @@ export function Spreads(story: Story) {
           {board && book.edition !== "storybook" && (
             <button
               type="button"
-              disabled={locked}
+              disabled={blocked}
               onClick={() => render(true)}
             >
               {t("Review illustrated drafts first")}
@@ -300,7 +304,7 @@ export function Spreads(story: Story) {
             <button
               type="button"
               className="primary"
-              disabled={locked || stale}
+              disabled={blocked}
               onClick={() => render(false)}
             >
               {t("Approve & create final art")}
@@ -323,14 +327,23 @@ export function Spreads(story: Story) {
           <p>
             {stale
               ? t("This book changed elsewhere. Reload before editing again.")
-              : t(
-                  "Unsaved changes · Preview shows your edits. Save before exporting, reordering or buying.",
-                )}
+              : empty
+                ? lang === "es"
+                  ? `Añade notas de ilustración a todas las viñetas de la página ${empty.pageNumber}.`
+                  : `Add illustration notes to every panel on page ${empty.pageNumber}.`
+                : t(
+                    "Unsaved changes · Preview shows your edits. Save before exporting, reordering or buying.",
+                  )}
           </p>
           <button type="button" onClick={() => setEdits(null)}>
             {t("Discard changes")}
           </button>
         </div>
+      )}
+      {ready && book.errorMessage && !task.busy && (
+        <p className="error" role="alert">
+          {label(book.errorMessage)}
+        </p>
       )}
       {task.notice}
       {mode === "read" ? (
@@ -515,10 +528,17 @@ export function Spreads(story: Story) {
                     {issue}
                   </p>
                 ))}
+                {ready && book.coverKey && !book.coverIssues && (
+                  <p>
+                    {t(
+                      "We couldn’t check this illustration automatically. Look it over before you export.",
+                    )}
+                  </p>
+                )}
                 {ready && (
                   <button
                     type="button"
-                    disabled={locked || !canRedraw}
+                    disabled={blocked || !canRedraw}
                     onClick={() => redraw("cover")}
                   >
                     {t("Redraw cover · 1 redraw")}
@@ -539,6 +559,13 @@ export function Spreads(story: Story) {
                 {issue}
               </p>
             ))}
+            {page.version?.qaSkipped && (
+              <p>
+                {t(
+                  "We couldn’t check this illustration automatically. Look it over before you export.",
+                )}
+              </p>
+            )}
             <fieldset disabled={locked} className="page-fields">
               <Fields
                 scene={scene}
@@ -562,7 +589,7 @@ export function Spreads(story: Story) {
             <button
               type="button"
               className="primary"
-              disabled={!edits || locked || stale}
+              disabled={!edits || blocked}
               onClick={() => task.run(saveAll)}
             >
               {edits ? t("Save changes") : t("All changes saved")}
@@ -590,14 +617,14 @@ export function Spreads(story: Story) {
                     </label>
                     <button
                       type="button"
-                      disabled={locked || !canRedraw || !instruction.trim()}
+                      disabled={blocked || !canRedraw || !instruction.trim()}
                       onClick={() => redraw("edit")}
                     >
                       {t("Apply change · 1 redraw")}
                     </button>
                     <button
                       type="button"
-                      disabled={locked || !canRedraw}
+                      disabled={blocked || !canRedraw}
                       onClick={() => redraw("regenerate")}
                     >
                       {t("Redraw from scene · 1 redraw")}

@@ -153,7 +153,11 @@ const result = v.union(
   v.object({ kind: v.literal("sheet"), key: v.string() }),
   v.object({ kind: v.literal("storyboard"), pages: v.array(v.object(scene)) }),
   v.object({ kind: v.literal("cover"), key: v.string() }),
-  v.object({ ...coverReview, issues: v.array(v.string()) }),
+  v.object({
+    ...coverReview,
+    issues: v.array(v.string()),
+    unchecked: v.optional(v.boolean()),
+  }),
   v.object({
     kind: v.literal("page"),
     ...pageArgs,
@@ -166,6 +170,7 @@ const result = v.union(
   v.object({
     ...pageReview,
     issues: v.array(v.string()),
+    unchecked: v.optional(v.boolean()),
   }),
 );
 export const save = internalMutation({
@@ -244,11 +249,16 @@ export const save = internalMutation({
           coverIssues: undefined,
         });
       case "coverQA":
-        if (r.previous && severity(r.issues) >= severity(r.previous.issues))
+        // Keep the known original when a correction cannot be verified.
+        if (
+          r.previous &&
+          (r.unchecked || severity(r.issues) >= severity(r.previous.issues))
+        )
           return ctx.db.patch("books", bookId, {
             coverKey: r.previous.key,
             coverIssues: r.previous.issues,
           });
+        if (r.unchecked) return;
         return ctx.db.patch("books", bookId, { coverIssues: r.issues });
       case "page":
       case "qa": {
@@ -262,10 +272,13 @@ export const save = internalMutation({
           );
           if (current.pageId !== page._id || current.bookId !== bookId)
             throw Error("Wrong version");
-          await ctx.db.patch("pageVersions", current._id, {
-            qaPassed: !r.issues.length,
-            qaIssues: r.issues,
-          });
+          await ctx.db.patch(
+            "pageVersions",
+            current._id,
+            r.unchecked
+              ? { qaSkipped: true }
+              : { qaPassed: !r.issues.length, qaIssues: r.issues },
+          );
           if (r.previous) {
             const original = owned(
               await ctx.db.get("pageVersions", r.previous),
@@ -273,7 +286,10 @@ export const save = internalMutation({
             );
             if (original.pageId !== page._id || original.bookId !== bookId)
               throw Error("Wrong version");
-            if (severity(r.issues) >= severity(original.qaIssues))
+            if (
+              r.unchecked ||
+              severity(r.issues) >= severity(original.qaIssues)
+            )
               return ctx.db.patch("pages", page._id, {
                 activeVersionId: original._id,
                 status: "qa_flagged",
@@ -314,7 +330,7 @@ export const save = internalMutation({
     }
   },
 });
-// A failed job retains its reservation. Retrying the same workflow settles it once.
+// A failed job that can only be retried keeps its reservation. The same workflow settles it once.
 function completeRedraw(book: { pendingRedraw?: boolean; redraws?: number }) {
   if (!book.pendingRedraw) return {};
   if (!book.redraws) throw Error("Missing redraw allowance");
@@ -350,7 +366,8 @@ export const transition = internalMutation({
 });
 export const finish = internalMutation({
   args: {
-    context: v.object(workflowScope),
+    // Set for changes to a finished book, which stays usable if they fail.
+    context: v.object({ ...workflowScope, finished: v.optional(v.boolean()) }),
     workflowId: vWorkflowId,
     result: vResultValidator,
   },
@@ -364,29 +381,64 @@ export const finish = internalMutation({
       book.status === "deleting"
     )
       return;
-    const failed = a.result.kind !== "success";
-    const errorMessage = failed
-      ? "Generation stopped. Check model access, billing and storage, then retry."
-      : undefined;
-    await ctx.db.patch("books", bookId, {
-      status: failed ? "failed" : "ready",
-      activity: undefined,
-      ...(failed ? {} : completeRedraw(book)),
-      activeWorkflowId: failed ? a.workflowId : undefined,
-      errorMessage,
-      updatedAt: Date.now(),
+    const now = Date.now();
+    if (a.result.kind === "success") {
+      await ctx.db.patch("books", bookId, {
+        status: "ready",
+        activity: undefined,
+        ...completeRedraw(book),
+        activeWorkflowId: undefined,
+        errorMessage: undefined,
+        updatedAt: now,
+      });
+      await workflow.cleanup(ctx, a.workflowId);
+      return;
+    }
+    console.error("Book workflow failed", {
+      bookId,
+      workflowId: a.workflowId,
+      status: book.status,
+      result: a.result,
     });
-    if (failed) {
-      const { pages, latest } = await load(ctx, a.context);
-      for (const p of pages)
-        if (p.status === "generating")
-          await ctx.db.patch("pages", p._id, { status: "failed" });
-      if (latest?.status === "rendering")
-        await ctx.db.patch("bookExports", latest._id, {
-          status: "failed",
-          errorMessage,
+    const { pages, latest } = await load(ctx, a.context);
+    const complete =
+      !!book.coverKey && pages.every((p) => p.version?.tier === "final");
+    const usable = a.context.finished || complete;
+    const errorMessage = !usable
+      ? "We couldn’t finish this step. Your progress is saved. Try again."
+      : book.status === "exporting_pdf"
+        ? "We couldn’t create your PDF. Your book is saved. Try exporting it again."
+        : book.pendingRedraw
+          ? "We couldn’t finish that illustration. No redraw was used. Try again or describe a different change."
+          : "We couldn’t finish the last step. Your book is saved and you can keep editing.";
+    await ctx.db.patch("books", bookId, {
+      activity: undefined,
+      errorMessage,
+      updatedAt: now,
+      ...(usable
+        ? {
+            status: "ready" as const,
+            activeWorkflowId: undefined,
+            pendingRedraw: undefined,
+          }
+        : { status: "failed" as const, failedStatus: book.status }),
+    });
+    for (const p of pages)
+      if (p.status === "generating")
+        await ctx.db.patch("pages", p._id, {
+          status:
+            !usable || !p.version
+              ? "failed"
+              : p.version.qaPassed === false
+                ? "qa_flagged"
+                : "ready",
         });
-    } else await workflow.cleanup(ctx, a.workflowId);
+    if (latest?.status === "rendering")
+      await ctx.db.patch("bookExports", latest._id, {
+        status: "failed",
+        errorMessage,
+      });
+    if (usable) await workflow.cleanup(ctx, a.workflowId);
   },
 });
 function runner(step: WorkflowCtx, scope: WorkflowScope) {
@@ -404,7 +456,8 @@ function runner(step: WorkflowCtx, scope: WorkflowScope) {
         task,
         operation: step.workflowId + (repairId ?? JSON.stringify(task)),
       },
-      { retry: { maxAttempts: 3, initialBackoffMs: 2000, base: 2 } },
+      // Wait about 5, 20 and 80 seconds to outlast per-minute provider quotas.
+      { retry: { maxAttempts: 4, initialBackoffMs: 5000, base: 4 } },
     );
   const change = (
     status: Infer<typeof statusValidator>,

@@ -8,6 +8,7 @@ import {
 } from "@embota/story-engine";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import type { z } from "zod";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -34,6 +35,14 @@ export async function limit(ctx: MutationCtx, userId: string) {
   await limiter.limit(ctx, "generate", { key: userId, throws: true });
 }
 const id = { bookId: v.id("books") };
+const changed = "This book changed. Reload to see its latest status.";
+// Convex hides ordinary errors in production. Explain invalid input to the author.
+function valid<T>(schema: z.ZodType<T>, value: unknown, message: string) {
+  const result = schema.safeParse(value);
+  if (!result.success) throw new ConvexError(message);
+  return result.data;
+}
+const briefError = "Check your story, page count and book settings.";
 export const list = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
@@ -148,7 +157,7 @@ export const create = mutation({
         "Workspace changed. Check where you want to create this book.",
       );
     await limit(ctx, actorId);
-    const spec = briefSchema.parse(a);
+    const spec = valid(briefSchema, a, briefError);
     const now = Date.now();
     const billed = billingEnabled();
     const bookId = await ctx.db.insert("books", {
@@ -204,7 +213,7 @@ export const saveDraft = mutation({
       throw new ConvexError(
         "This draft has changed or checkout has started. Reopen the book before editing.",
       );
-    const spec = briefSchema.parse(a);
+    const spec = valid(briefSchema, a, briefError);
     const draftTitle = a.title.trim();
     if (
       draftTitle.length > 140 ||
@@ -254,8 +263,10 @@ export const characters = mutation({
     }
     for (const c of characters) {
       const input = a.descriptions.find((d) => d.slug === c.slug);
-      const description = characterSchema.shape.description.parse(
+      const description = valid(
+        characterSchema.shape.description,
         input?.description,
+        "Describe each character in 1 to 1,000 characters.",
       );
       const artNote =
         input?.artNote === undefined
@@ -314,7 +325,11 @@ export const savePages = mutation({
     )
       throw new ConvexError("Book changed. Reload before editing.");
     const bible = bibleSchema.parse({ ...book, characters });
-    const checked = storyboardSchema(bible, book.targetPageCount).parse(a);
+    const checked = valid(
+      storyboardSchema(bible, book.targetPageCount),
+      a,
+      "Add illustration notes to every panel, then check the text and speakers.",
+    );
     if (new Set(a.pages.map((p) => p.id)).size !== pages.length)
       throw Error("Duplicate pages");
     let changed = false;
@@ -361,6 +376,7 @@ export const savePages = mutation({
       updatedBy: actorId,
       updatedAt: Date.now(),
       revision: book.revision + 1,
+      errorMessage: undefined,
       ...(designChanged && book.sheetVersion ? { sheetNeedsUpdate: true } : {}),
     });
     return book.revision + 1;
@@ -384,7 +400,7 @@ export const approve = mutation({
       book.status !==
         (board ? "awaiting_storyboard_approval" : "reviewing_drafts")
     )
-      throw Error("Invalid review");
+      throw new ConvexError(changed);
     await ctx.db.patch("books", book._id, {
       updatedBy: actorId,
       status: board && a.drafts ? "generating_drafts" : "generating_finals",
@@ -410,7 +426,7 @@ export const selectVersion = mutation({
       version.bookId !== a.bookId ||
       !pages.some((p) => p._id === version.pageId)
     )
-      throw Error("Invalid version");
+      throw new ConvexError(changed);
     await ctx.db.patch("pages", version.pageId, {
       activeVersionId: a.versionId,
       status: version.qaPassed === false ? "qa_flagged" : "ready",
@@ -443,7 +459,7 @@ export const run = mutation({
     await limit(ctx, actorId);
     if (action.kind === "retry") {
       if (book.status !== "failed" || !book.activeWorkflowId)
-        throw Error("Nothing to retry");
+        throw new ConvexError(changed);
       const steps = await workflow.listSteps(ctx, book.activeWorkflowId, {
         order: "asc",
         paginationOpts: { numItems: 256, cursor: null },
@@ -452,11 +468,13 @@ export const run = mutation({
       await ctx.db.patch("books", bookId, {
         updatedBy: actorId,
         status:
-          book.edition === "preview"
+          book.failedStatus ??
+          (book.edition === "preview"
             ? book.sheetVersion && !book.sheetNeedsUpdate
               ? "generating_drafts"
               : "generating_bible"
-            : "generating_finals",
+            : "generating_finals"),
+        failedStatus: undefined,
         errorMessage: undefined,
       });
       await workflow.restart(ctx, book.activeWorkflowId, {
@@ -469,7 +487,7 @@ export const run = mutation({
       throw new ConvexError("Wait for the current operation.");
     if (action.kind !== "export") await reserveRedraw(ctx, book);
     const opts = {
-      context,
+      context: { ...context, finished: true },
       onComplete: internal.jobs.finish,
       startAsync: true,
     };
@@ -508,8 +526,10 @@ export const run = mutation({
                 {
                   ...context,
                   pageId: action.pageId,
-                  instruction: characterSchema.shape.description.parse(
+                  instruction: valid(
+                    characterSchema.shape.description,
                     action.instruction,
+                    "Describe the change in 1 to 1,000 characters.",
                   ),
                 },
                 opts,
@@ -517,6 +537,7 @@ export const run = mutation({
     await ctx.db.patch("books", bookId, {
       updatedBy: actorId,
       status: action.kind === "export" ? "exporting_pdf" : "generating_finals",
+      errorMessage: undefined,
       activeWorkflowId,
       updatedAt: Date.now(),
     });

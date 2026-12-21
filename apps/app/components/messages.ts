@@ -726,6 +726,26 @@ const spanish = {
   "Export print PDF": "Exportar PDF para imprimir",
   "Download digital PDF": "Descargar PDF digital",
   "Download print PDF": "Descargar PDF para imprimir",
+  "We couldn’t check this illustration automatically. Look it over before you export.":
+    "No hemos podido comprobar esta ilustración automáticamente. Revísala antes de exportar.",
+  "We couldn’t finish this step. Your progress is saved. Try again.":
+    "No hemos podido terminar este paso. Tu progreso está guardado. Inténtalo de nuevo.",
+  "We couldn’t create your PDF. Your book is saved. Try exporting it again.":
+    "No hemos podido crear el PDF. Tu libro está guardado. Intenta exportarlo de nuevo.",
+  "We couldn’t finish that illustration. No redraw was used. Try again or describe a different change.":
+    "No hemos podido terminar la ilustración. No se ha usado ningún redibujo. Inténtalo de nuevo o describe otro cambio.",
+  "We couldn’t finish the last step. Your book is saved and you can keep editing.":
+    "No hemos podido terminar el último paso. Tu libro está guardado y puedes seguir editando.",
+  "This book changed. Reload to see its latest status.":
+    "Este libro ha cambiado. Recarga la página para ver su estado actual.",
+  "Check your story, page count and book settings.":
+    "Revisa el cuento, el número de páginas y los ajustes del libro.",
+  "Describe each character in 1 to 1,000 characters.":
+    "Describe cada personaje con entre 1 y 1.000 caracteres.",
+  "Add illustration notes to every panel, then check the text and speakers.":
+    "Añade notas de ilustración a todas las viñetas y revisa los textos y quién habla.",
+  "Describe the change in 1 to 1,000 characters.":
+    "Describe el cambio con entre 1 y 1.000 caracteres.",
 };
 
 export type Message = keyof typeof spanish;

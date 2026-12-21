@@ -158,7 +158,7 @@ export function Studio({
   );
 }
 export function useTask() {
-  const { t } = useLanguage();
+  const { t, label } = useLanguage();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const run = async (task: () => Promise<unknown>) => {
@@ -170,7 +170,7 @@ export function useTask() {
     } catch (e) {
       setError(
         e instanceof ConvexError && typeof e.data === "string"
-          ? e.data
+          ? label(e.data)
           : e instanceof Error
             ? e.message
             : t("Please try again."),
