@@ -60,6 +60,28 @@ export const bibleSchema = z
     "Repeated character ID",
   );
 export type Bible = z.infer<typeof bibleSchema>;
+// Require a physical design from the Designer, but keep the saved character
+// format compatible with existing books and the editor's visual notes.
+export const designSchema = bibleSchema.safeExtend({
+  characters: z
+    .array(
+      characterSchema.extend({
+        description: line.max(600),
+        anatomy: line.max(399),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+export function assembleDesign(design: z.infer<typeof designSchema>): Bible {
+  return {
+    ...design,
+    characters: design.characters.map(({ anatomy, ...character }) => ({
+      ...character,
+      description: `${character.description} ${anatomy}`,
+    })),
+  };
+}
 export const layouts = [
   "single",
   "split-horizontal",
@@ -209,7 +231,7 @@ export function storyboardPrompt(
       (layout) =>
         `${layout} (${counts[layout]}): ${layoutDescriptions[layout]}`,
     ),
-    "The layout must have exactly the indicated number of vignettes in reading order. Give each a unique ID and a specific visual moment. The approved character sheet is authoritative. Use character slugs in charactersPresent and speaker. A speaker must be visible. Use null speaker for narration. Put all printed story text in bubbleText, with at most 180 characters per panel. Use a short line for a small panel. Set bubblePosition above the speaker. Only describe art in imageryPrompt, without text, letters or balloons.",
+    "The layout must have exactly the indicated number of vignettes in reading order. Give each a unique ID and a specific visual moment. The approved character sheet is authoritative. Use character slugs in charactersPresent and speaker. A speaker must be visible. Use null speaker for narration. Put all printed story text in bubbleText, with at most 180 characters per panel. Use a short line for a small panel. Set bubblePosition above the speaker. In each imageryPrompt pair each name or family role with its physical identity from the cast. Describe actions possible for that body. Only describe art, without text, letters or balloons.",
     brief.keepNarration
       ? "Keep the supplied story lines and dialogue verbatim. Exclude stage directions. Split at natural phrase boundaries only. Never split a word. Account for the last line and all key actions before returning."
       : "Write complete, natural sentences. Let the pictures carry visual details and keep the story clear to a child listening without seeing them.",
@@ -278,17 +300,43 @@ export function geometry(layout: Page["layout"], index: number) {
     h: 1 / rows,
   };
 }
-export function pagePrompt(page: Page, bible: Bible) {
-  const present = new Set(page.vignettes.flatMap((v) => v.charactersPresent));
+const characterAnatomy =
+  "Follow each character’s own design and any author overrides independently. Keep the specified number, location and attachment of eyes, limbs and other features across views and poses. Draw eyes only where specified. Never turn unrelated markings or parts into additional eyes. Preserve unusual or absent features. Allow parts to be hidden by perspective. Express gestures with existing parts. Change anatomy only for an explicit transformation in the story.";
+
+export function pagePrompt(
+  page: Page,
+  bible: Bible,
+  previousIssues?: string[],
+) {
+  // Avoid feeding any quoted misprinted text back to the illustrator.
+  const corrections = new Set(
+    previousIssues?.map((issue) =>
+      issue.startsWith("lettering:")
+        ? "Keep the entire picture free of lettering, including the sky and margins."
+        : issue,
+    ),
+  );
   return JSON.stringify({
-    instructions:
-      "Paint one edge-to-edge picture book page. The first reference is the approved character sheet. If another image is provided, use it for composition only. Match the first reference exactly including apparent age, facial features, hair color, proportions, size, colors and clothing in every panel. Never age up children. No writing, letters, captions or speech balloons. Follow the specified panel arrangement exactly, in reading order left to right then top to bottom. Separate panels with thin cream gutters. Each scene occupies one rectangle, measured in fractions from top left. Do not combine scenes or spill across panels. Draw only the cast listed in each scene. Reserve the upper third of each panel as quiet background for lettering. Keep all faces below it. Place the speaker below the indicated position.",
+    instructions: [
+      "Paint one edge-to-edge picture book illustration. Output artwork only. No writing, letters, labels, signatures, captions or speech balloons. Ignore lettering on any reference image. All names and scene descriptions are for visual identification only.",
+      "The first reference is the approved character sheet. If another image is provided, use it for composition only. Draw only the cast listed in each scene. Match each character to the sheet in every panel. Keep the same species or object type, body shape, size, colors, face, age, hair and clothing. Family roles and gestures never imply a human body. Adapt poses, buildings and props to the characters. Never age up children.",
+      characterAnatomy,
+      "Follow the specified panel arrangement exactly, in reading order left to right then top to bottom. Separate panels with thin cream gutters. Each scene occupies one rectangle, measured in fractions from top left. Do not combine scenes or spill across panels. Paint the upper third of each panel as uninterrupted, quiet scenery. Keep all faces below it.",
+    ].join(" "),
     style: bible.styleSheet,
-    cast: bible.characters.filter((c) => present.has(c.slug)),
+    previousMistakesToAvoid: corrections.size ? [...corrections] : undefined,
     layout: page.layout,
     arrangement: layoutDescriptions[page.layout],
-    scenes: page.vignettes.map(({ bubbleText: _, ...scene }, i) => ({
-      ...scene,
+    scenes: page.vignettes.map((scene, i) => ({
+      vignetteId: scene.vignetteId,
+      imageryPrompt: scene.imageryPrompt,
+      cast: bible.characters
+        .filter((c) => scene.charactersPresent.includes(c.slug))
+        .map((c) =>
+          c.slug === scene.speaker && scene.bubblePosition
+            ? { ...c, horizontalPosition: scene.bubblePosition }
+            : c,
+        ),
       rectangle: geometry(page.layout, i),
     })),
   });
@@ -303,7 +351,9 @@ export function pageReview(page: Page, bible: Bible) {
 
 export function sheetPrompt(bible: Bible, photoOrder: string[] = []) {
   return (
-    "Illustrate a character turnaround sheet on neutral ivory. Front and side poses, consistent proportions and exact colors, no text. Match any supplied reference photos. " +
+    "Illustrate a character turnaround sheet on neutral ivory. Front and side poses, consistent proportions and exact colors, no labels or text. Match any supplied reference photos. " +
+    characterAnatomy +
+    " " +
     JSON.stringify({
       cast: bible.characters,
       photoOrder,
@@ -314,6 +364,8 @@ export function sheetPrompt(bible: Bible, photoOrder: string[] = []) {
 export function coverPrompt(bible: Bible) {
   return (
     "Paint an inviting full bleed book cover. Match apparent age, hair, clothing and proportions in the character sheet. Exclude speech bubbles and dialogue. Paint the exact title and any subtitle prominently in the upper third, preserving accents and punctuation. No other lettering. " +
+    characterAnatomy +
+    " " +
     JSON.stringify({
       ...bible.coverSpec,
       style: bible.styleSheet,

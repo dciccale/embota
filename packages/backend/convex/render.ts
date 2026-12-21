@@ -183,11 +183,13 @@ export const generate = internalAction({
     }
     if (task.instruction && !current) throw Error("Missing edit source");
     const references = task.instruction && current ? [current, sheet] : [sheet];
-    if (task.useDraft && page.version?.tier === "draft" && current)
+    const draft = page.version?.tier === "draft" ? page.version : null;
+    // Keep known mistakes out of the reference images, even after checkout.
+    if (task.useDraft && draft && !draft.qaIssues.length && current)
       references.push(current);
     const prompt = task.instruction
       ? editPrompt(task.instruction)
-      : pagePrompt(page, bible);
+      : pagePrompt(page, bible, draft?.qaIssues);
     const { usage, ...art } = await image(
       "pages/" +
         page.pageNumber +

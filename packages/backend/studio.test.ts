@@ -1048,6 +1048,17 @@ describe("Book studio", () => {
       "wide-bottom",
     ]);
     expect(drafts.book.status).toBe("reviewing_drafts");
+    const flagged = drafts.pages[0]?.activeVersionId;
+    if (!flagged) throw Error("Missing draft");
+    await t.run((ctx) =>
+      ctx.db.patch("pageVersions", flagged, {
+        qaPassed: false,
+        qaIssues: [
+          "lettering: Panel 2 contains an unwanted signature",
+          "identity: Remove duplicate eyes",
+        ],
+      }),
+    );
     await user.mutation(api.books.approve, {
       bookId,
       stage: "finals",
@@ -1085,11 +1096,15 @@ describe("Book studio", () => {
     ).toBeGreaterThan(100);
     const [first, second] = ready.pages;
     expect(first.version?.versionNumber).toBe(2);
-    for (const [i, page] of ready.pages.entries())
-      expect(page.version?.referenceKeys).toEqual([
-        ready.characters[0].sheetImageKey,
-        drafts.pages[i].version?.imageKey,
-      ]);
+    expect(first.version?.referenceKeys).toEqual([
+      ready.characters[0].sheetImageKey,
+    ]);
+    expect(first.version?.promptUsed).toContain("Remove duplicate eyes");
+    expect(first.version?.promptUsed).not.toContain("unwanted signature");
+    expect(second.version?.referenceKeys).toEqual([
+      ready.characters[0].sheetImageKey,
+      drafts.pages[1].version?.imageKey,
+    ]);
     expect(
       await user.mutation(api.books.savePages, {
         bookId,

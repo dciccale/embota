@@ -3,11 +3,14 @@ import { PDFDocument } from "pdf-lib";
 import { narrate } from "./ai";
 import {
   applyRevisions,
+  assembleDesign,
   assembleManuscript,
   bibleSchema,
   briefSchema,
   compositionIssue,
   counts,
+  coverPrompt,
+  designSchema,
   estimate,
   geometry,
   layouts,
@@ -17,6 +20,7 @@ import {
   pagePrompt,
   pageReview,
   pageSchema,
+  sheetPrompt,
   storyboardPrompt,
   storyboardSchema,
 } from "./index";
@@ -244,6 +248,127 @@ test("page order, character IDs and speaker presence are mandatory", () => {
   expect(prompt).toContain("blond toddler");
   expect(prompt).not.toContain("hammer");
   expect(prompt).not.toContain(panel.bubbleText);
+});
+test("the illustrator gets the exact physical cast in every panel, including family roles", () => {
+  const mother = {
+    slug: "mama",
+    name: "Mamá",
+    role: "supporting" as const,
+    description: "A green truck with cream bumpers",
+  };
+  const scene = {
+    ...panel,
+    charactersPresent: ["mama"],
+    speaker: "mama",
+    imageryPrompt: "Mamá sonríe desde la puerta.",
+  };
+  const spec = pageSchema.parse({
+    pageNumber: 1,
+    layout: "split-vertical",
+    vignettes: [
+      { ...scene, charactersPresent: ["roque", "mama"] },
+      { ...scene, vignetteId: "1b" },
+    ],
+  });
+  const prompt = JSON.parse(
+    pagePrompt(spec, { ...bible, characters: [...bible.characters, mother] }),
+  );
+  const positionedMother = { ...mother, horizontalPosition: "center" };
+  expect(prompt.scenes[0].cast).toEqual([
+    bible.characters[0],
+    positionedMother,
+  ]);
+  expect(prompt.scenes[1].cast).toEqual([positionedMother]);
+  expect(prompt.scenes[1].bubbleText).toBeUndefined();
+});
+test("the Designer supplies anatomy per character without changing saved books", () => {
+  const spider = {
+    slug: "silk",
+    name: "Silk",
+    role: "protagonist",
+    description: "A purple spider.",
+    anatomy:
+      "Eight eyes in two rows. Eight legs attached to the front body segment.",
+  };
+  const truck = {
+    slug: "mama",
+    name: "Mamá",
+    role: "supporting",
+    description: "A green truck.",
+    anatomy: "Two eyes on the windshield only. Plain headlights.",
+  };
+  expect(designSchema.safeParse(bible).success).toBe(false);
+  expect(bibleSchema.parse(bible)).toEqual(bible);
+  const cast = assembleDesign(
+    designSchema.parse({
+      ...bible,
+      characters: [spider, truck],
+    }),
+  );
+  expect(bibleSchema.parse(cast)).toEqual(cast);
+  const scene = pageSchema.parse({
+    ...page,
+    vignettes: [
+      {
+        ...panel,
+        speaker: "silk",
+        charactersPresent: ["silk", "mama"],
+        imageryPrompt: "Silk greets Mamá.",
+      },
+    ],
+  });
+  const prompt = JSON.parse(pagePrompt(scene, cast));
+  expect(
+    prompt.scenes[0].cast.map((c: { description: string }) => c.description),
+  ).toEqual([
+    `${spider.description} ${spider.anatomy}`,
+    `${truck.description} ${truck.anatomy}`,
+  ]);
+  for (const spec of [
+    sheetPrompt(cast),
+    coverPrompt(cast),
+    pageReview(scene, cast).spec,
+  ]) {
+    expect(spec).toContain(spider.anatomy);
+    expect(spec).toContain(truck.anatomy);
+  }
+  const solo = { ...cast, characters: cast.characters.slice(0, 1) };
+  const soloPage = pageSchema.parse({
+    ...scene,
+    vignettes: [
+      {
+        ...scene.vignettes[0],
+        charactersPresent: ["silk"],
+        imageryPrompt: "Silk dances.",
+      },
+    ],
+  });
+  for (const spec of [
+    sheetPrompt(solo),
+    coverPrompt(solo),
+    pagePrompt(soloPage, solo),
+  ]) {
+    expect(spec).toContain(spider.anatomy);
+    expect(spec).not.toMatch(/two eyes|windshield|headlights/i);
+  }
+});
+test("the art prompt excludes lettering, editorial notes and quoted text from rejected images", () => {
+  const prompt = pagePrompt(page, bible, [
+    "lettering: Panel 1 shows a signature —narentruck",
+    "lettering: Panel 2 contains unexpected letters",
+    "identity: Remove duplicate eyes",
+  ]);
+  expect(prompt).not.toContain("—narentruck");
+  expect(prompt).not.toContain(panel.narrationGoal);
+  expect(prompt).not.toContain(panel.bubbleText);
+  const spec = JSON.parse(prompt);
+  expect(spec.scenes[0].speaker).toBeUndefined();
+  expect(spec.scenes[0].bubblePosition).toBeUndefined();
+  expect(spec.scenes[0].imageryPrompt).toBe(panel.imageryPrompt);
+  expect(spec.previousMistakesToAvoid).toEqual([
+    expect.stringContaining("free of lettering"),
+    "identity: Remove duplicate eyes",
+  ]);
 });
 test("age limits and model estimates", () => {
   expect(briefSchema.shape.ageGroup.safeParse(9).success).toBe(false);
