@@ -8,4 +8,10 @@ crons.interval(
   internal.invitations.prune,
   {},
 );
+crons.interval(
+  "resume unfinished deletions",
+  { minutes: 10 },
+  internal.assets.resume,
+  {},
+);
 export default crons;

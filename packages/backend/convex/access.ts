@@ -15,6 +15,20 @@ export function deletionBlock(
     return "Wait for processing to finish before deleting this book.";
   return null;
 }
+export function appOrigin() {
+  const { APP_ORIGIN: origin } = process.env;
+  if (!origin) return null;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return null;
+  }
+  return url.protocol === "https:" ||
+    (url.hostname === "localhost" && url.protocol === "http:")
+    ? url.origin
+    : null;
+}
 export function owned<T extends { workspaceId: Id<"workspaceAccounts"> }>(
   doc: T | null,
   workspaceId: Id<"workspaceAccounts">,

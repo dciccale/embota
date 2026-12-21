@@ -1,4 +1,4 @@
-import { DAY, RateLimiter } from "@convex-dev/rate-limiter";
+import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { ConvexError, v } from "convex/values";
 import { offers } from "../catalog";
 import { developmentSite } from "../stripeSandbox";
@@ -169,7 +169,40 @@ export async function reserveRedraw(ctx: MutationCtx, book: Doc<"books">) {
     throw new ConvexError("No redraws left for this book.");
   await ctx.db.patch("books", book._id, { pendingRedraw: true });
 }
+// Only for orders without a session. Nobody has their payment link yet.
+async function expire(ctx: MutationCtx, order: Doc<"orders">) {
+  await ctx.db.patch("orders", order._id, { status: "expired" });
+  await ctx.db.patch("books", order.bookId, { pendingOrder: undefined });
+}
+// Stop the checkout of a book that is being deleted.
+export async function closeCheckout(ctx: MutationCtx, book: Doc<"books">) {
+  const order = book.pendingOrder
+    ? await ctx.db.get("orders", book.pendingOrder)
+    : null;
+  if (order?.status !== "pending") return;
+  if (order.sessionId)
+    await ctx.scheduler.runAfter(0, internal.checkout.expire, {
+      sessionId: order.sessionId,
+    });
+  else await expire(ctx, order);
+}
 export const purchase = { bookId: v.id("books"), plan };
+// Returns false when Stripe must cancel the checkout first.
+export const abandon = internalMutation({
+  args: { bookId: v.id("books") },
+  handler: async (ctx, { bookId }) => {
+    const { workspaceId, role } = await requireWorkspace(ctx);
+    if (role !== "owner")
+      throw new ConvexError("Only the workspace owner can purchase.");
+    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    const order = book.pendingOrder
+      ? await ctx.db.get("orders", book.pendingOrder)
+      : null;
+    if (order?.sessionId) return false;
+    if (order) await expire(ctx, order);
+    return true;
+  },
+});
 export const reserve = internalMutation({
   args: purchase,
   handler: async (ctx, { bookId, plan }) => {
@@ -179,9 +212,12 @@ export const reserve = internalMutation({
     const b = owned(await ctx.db.get("books", bookId), workspaceId);
     if (b.pendingOrder) {
       const existing = await ctx.db.get("orders", b.pendingOrder);
-      if (existing?.plan === plan && existing.status === "pending")
-        return existing;
-      throw new ConvexError("Finish or cancel the current checkout first.");
+      if (existing?.plan !== plan || existing.status !== "pending")
+        throw new ConvexError("Finish or cancel the current checkout first.");
+      // Stripe remembers a request for 24 hours. Start a new order before then.
+      const stale = Date.now() - existing._creationTime > 23 * HOUR;
+      if (existing.sessionId || !stale) return existing;
+      await expire(ctx, existing);
     }
     const valid =
       plan === "upgrade"
@@ -219,7 +255,7 @@ export const bind = internalMutation({
       order.status !== "pending" ||
       (order.sessionId && order.sessionId !== sessionId)
     )
-      throw Error("Checkout no longer available.");
+      throw new ConvexError("Checkout no longer available.");
     await ctx.db.patch("orders", orderId, { sessionId });
   },
 });
@@ -234,7 +270,7 @@ export const settle = internalMutation({
     bookId: v.string(),
     plan,
   },
-  handler: async (ctx, a) => {
+  handler: async (ctx, a): Promise<void> => {
     const order = await ctx.db.get("orders", a.orderId);
     if (order?.status !== "pending") return;
     const { workspaceId, actorId, bookId, plan } = order;
@@ -247,7 +283,23 @@ export const settle = internalMutation({
       a.cents !== order.cents
     )
       throw Error("Checkout does not match order.");
-    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    const target = await ctx.db.get("books", bookId);
+    if (
+      !target ||
+      target.status === "deleting" ||
+      !(await ctx.db.get("workspaceAccounts", workspaceId))
+    ) {
+      if (a.paid)
+        console.error("Refund needed: payment for a deleted book", {
+          orderId: order._id,
+          sessionId: a.sessionId,
+        });
+      await ctx.db.patch("orders", order._id, {
+        status: a.paid ? "refund_due" : "expired",
+      });
+      return;
+    }
+    const book = owned(target, workspaceId);
     if (book.pendingOrder !== order._id) throw Error("Unexpected order.");
     await ctx.db.patch("orders", order._id, {
       status: a.paid ? "paid" : "expired",

@@ -23,7 +23,7 @@ Automatic delivery is optional. Configure the following variables in Convex to u
 
 | Variable           | Value                                                                               |
 | ------------------ | ----------------------------------------------------------------------------------- |
-| `APP_ORIGIN`       | Public site origin without `/app`. Use HTTPS or localhost.                          |
+| `APP_ORIGIN`       | Public site origin without `/app`. Use HTTPS or localhost. Checkout returns here.   |
 | `PLUNK_API_KEY`    | Secret key for this environment                                                     |
 | `PLUNK_FROM_EMAIL` | Sender on a verified domain                                                         |
 | `PLUNK_TEST_MODE`  | Set to `false` only when real emails should go out. Otherwise share links manually. |
@@ -37,6 +37,12 @@ Automatic delivery is optional. Configure the following variables in Convex to u
 | Owner  | All admin permissions plus managing admins, transferring ownership and closing the workspace                   |
 
 Transfer ownership before leaving a workspace. The former owner becomes an admin. If Clerk deletes an owner’s account directly, Embota transfers each shared workspace to its longest-standing active admin or, if needed, its longest-standing active member. It closes workspaces with no remaining members. The signed webhook also closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace.
+
+## Checkout and deletion
+
+Finish or cancel an open checkout before you delete its book or close its workspace. If Clerk deletes an account during checkout, Embota expires the Stripe session. If the payment completes first, the order gets the status `refund_due` and the log shows `Refund needed`. Refund these orders in Stripe.
+
+A job checks for unfinished book deletions every ten minutes and restarts them.
 
 ## Upgrading
 

@@ -2,7 +2,8 @@
 import { ConvexError, v } from "convex/values";
 import { connect, findPrice } from "../stripeSandbox";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import { action, internalAction } from "./_generated/server";
+import { appOrigin } from "./access";
 import { plan } from "./schema";
 
 export const open = action({
@@ -13,6 +14,8 @@ export const open = action({
       !process.env.STRIPE_WEBHOOK_SECRET
     )
       throw new ConvexError("Sandbox checkout is not connected.");
+    if (cancel && (await ctx.runMutation(internal.billing.abandon, { bookId })))
+      return null;
     const order = await ctx.runMutation(internal.billing.reserve, {
       bookId,
       plan,
@@ -28,9 +31,8 @@ export const open = action({
       orderId: order._id,
       plan,
     };
-    const returnUrl = "http://localhost:3000/app/books/" + bookId;
-    if (!order.sessionId && Date.now() - order._creationTime > 23 * 3600000)
-      throw new ConvexError("Contact support to review this order.");
+    const returnUrl =
+      (appOrigin() ?? "http://localhost:3000") + "/app/books/" + bookId;
     const create = async () => {
       const price = await findPrice(stripe, plan);
       if (!price) throw new ConvexError("Sandbox price missing.");
@@ -89,5 +91,18 @@ export const open = action({
     }
     if (!session.url) throw new ConvexError("Checkout unavailable.");
     return session.url;
+  },
+});
+// Stripe reports the expiry to the webhook, which closes the order.
+export const expire = internalAction({
+  args: { sessionId: v.string() },
+  handler: async (_ctx, { sessionId }) => {
+    const stripe = await connect(
+      process.env.STRIPE_SECRET_KEY,
+      process.env.CONVEX_SITE_URL,
+    );
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.status === "open")
+      await stripe.checkout.sessions.expire(sessionId);
   },
 });

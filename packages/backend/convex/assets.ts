@@ -5,10 +5,12 @@ import {
   action,
   internalAction,
   internalMutation,
+  internalQuery,
   type MutationCtx,
   mutation,
 } from "./_generated/server";
 import { deletionBlock, owned } from "./access";
+import { closeCheckout } from "./billing";
 import { workflow } from "./jobs";
 import { bookScope } from "./schema";
 import { prefix, storage, validateKey } from "./storage";
@@ -102,6 +104,7 @@ export const checkCharacter = internalMutation({
 });
 async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
   if (book.status === "deleting") return;
+  await closeCheckout(ctx, book);
   if (book.activeWorkflowId) {
     if (book.status !== "failed")
       await workflow.cancel(ctx, book.activeWorkflowId);
@@ -132,47 +135,68 @@ export const remove = mutation({
     });
   },
 });
-const deletion = {
-  workspaceId: bookScope.workspaceId,
-  bookId: v.optional(v.id("books")),
-};
-export const freeze = internalMutation({
-  args: deletion,
+export const deleting = internalQuery({
+  args: bookScope,
   handler: async (ctx, a) => {
-    const target = a.bookId ? await ctx.db.get("books", a.bookId) : null;
-    // A scheduled retry must never initiate deletion of a live book.
-    if (a.bookId)
-      return target && owned(target, a.workspaceId).status === "deleting"
-        ? [a.bookId]
-        : [];
-    const list = await ctx.db
-      .query("books")
-      .withIndex("by_workspaceId_updatedAt", (q) =>
-        q.eq("workspaceId", a.workspaceId),
-      )
-      .take(25);
-    for (const book of list) await freezeBook(ctx, book);
-    return list.map((b) => b._id);
+    const book = await ctx.db.get("books", a.bookId);
+    return !!book && owned(book, a.workspaceId).status === "deleting";
   },
 });
+// Convex runs an action at most once. The resume job restarts a failed purge.
 export const purge = internalAction({
-  args: deletion,
-  handler: async (ctx, a): Promise<void> => {
-    try {
-      const ids = await ctx.runMutation(internal.assets.freeze, a);
-      for (const bookId of ids) {
-        const scope = { workspaceId: a.workspaceId, bookId };
-        await storage(scope).clear();
-        while (!(await ctx.runMutation(internal.assets.drop, scope))) {}
-      }
-      if (!a.bookId) {
-        if (ids.length === 25)
-          await ctx.scheduler.runAfter(0, internal.assets.purge, a);
-        else await storage(a).clear();
-      }
-    } catch {
-      await ctx.scheduler.runAfter(60000, internal.assets.purge, a);
+  args: bookScope,
+  handler: async (ctx, scope): Promise<void> => {
+    // A repeated run must never delete the files of a live book.
+    if (!(await ctx.runQuery(internal.assets.deleting, scope))) return;
+    await storage(scope).clear();
+    while (!(await ctx.runMutation(internal.assets.drop, scope))) {}
+  },
+});
+export const resume = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const books = await ctx.db
+      .query("books")
+      .withIndex("by_status", (q) => q.eq("status", "deleting"))
+      .take(100);
+    for (const { workspaceId, _id: bookId } of books)
+      await ctx.scheduler.runAfter(0, internal.assets.purge, {
+        workspaceId,
+        bookId,
+      });
+  },
+});
+// Scheduled mutations run exactly once, so every book of a closed workspace is reached.
+export const closeWorkspace = internalMutation({
+  args: {
+    workspaceId: bookScope.workspaceId,
+    cursor: v.union(v.null(), v.string()),
+  },
+  handler: async (ctx, { workspaceId, cursor }) => {
+    if (await ctx.db.get("workspaceAccounts", workspaceId))
+      throw Error("Workspace still open");
+    const books = await ctx.db
+      .query("books")
+      .withIndex("by_workspaceId_updatedAt", (q) =>
+        q.eq("workspaceId", workspaceId),
+      )
+      .paginate({ numItems: 25, cursor });
+    for (const book of books.page) {
+      await freezeBook(ctx, book);
+      await ctx.scheduler.runAfter(0, internal.assets.purge, {
+        workspaceId,
+        bookId: book._id,
+      });
     }
+    if (books.isDone)
+      await ctx.scheduler.runAfter(11 * 60_000, internal.assets.sweep, {
+        workspaceId,
+      });
+    else
+      await ctx.scheduler.runAfter(0, internal.assets.closeWorkspace, {
+        workspaceId,
+        cursor: books.continueCursor,
+      });
   },
 });
 export const drop = internalMutation({
@@ -205,7 +229,11 @@ export const drop = internalMutation({
   },
 });
 export const sweep = internalAction({
-  args: { ...bookScope, attempt: v.optional(v.number()) },
+  args: {
+    workspaceId: bookScope.workspaceId,
+    bookId: v.optional(bookScope.bookId),
+    attempt: v.optional(v.number()),
+  },
   handler: async (ctx, { attempt = 0, ...scope }): Promise<void> => {
     try {
       await storage(scope).clear();

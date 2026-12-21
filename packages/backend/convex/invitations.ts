@@ -10,6 +10,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
+import { appOrigin } from "./access";
 import {
   actor,
   currentWorkspace,
@@ -222,22 +223,11 @@ function mailConfig() {
   const {
     PLUNK_API_KEY: key,
     PLUNK_FROM_EMAIL: from,
-    APP_ORIGIN: origin,
     PLUNK_TEST_MODE: test,
   } = process.env;
+  const origin = appOrigin();
   if (!key || !from || !origin || test !== "false") return null;
-  let url: URL;
-  try {
-    url = new URL(origin);
-  } catch {
-    return null;
-  }
-  if (
-    url.protocol !== "https:" &&
-    !(url.hostname === "localhost" && url.protocol === "http:")
-  )
-    return null;
-  return { key, from, origin: url.origin };
+  return { key, from, origin };
 }
 export const emailEnabled = query({
   args: {},

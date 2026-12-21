@@ -19,6 +19,7 @@ import {
   vi,
 } from "vitest";
 import { api, components, internal } from "./convex/_generated/api";
+import type { Id } from "./convex/_generated/dataModel";
 import { workflow as bookWorkflow } from "./convex/jobs";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
@@ -65,10 +66,21 @@ const calls = vi.hoisted(() => ({
   illustrate: vi.fn(),
   design: vi.fn(),
   inspect: vi.fn(),
+  clear: vi.fn(),
 }));
 vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
   ...calls,
+}));
+const stripeApi = vi.hoisted(() => ({
+  create: vi.fn(),
+  retrieve: vi.fn(),
+  expire: vi.fn(),
+}));
+vi.mock("./stripeSandbox", async (original) => ({
+  ...(await original<typeof import("./stripeSandbox")>()),
+  connect: async () => ({ checkout: { sessions: stripeApi } }),
+  findPrice: async () => "price_test",
 }));
 vi.mock("./convex/storage", async (original) => ({
   ...(await original<typeof import("./convex/storage")>()),
@@ -76,6 +88,7 @@ vi.mock("./convex/storage", async (original) => ({
     put: async (k: string, bytes: Uint8Array) => images.set(k, bytes),
     read: async (k: string) => images.get(k),
     clear: async () => {
+      await calls.clear();
       for (const key of images.keys())
         if (key.startsWith(prefix(scope))) images.delete(key);
     },
@@ -916,6 +929,159 @@ describe("Book studio", () => {
       status: "awaiting_character_approval",
       redraws: 9,
     });
+  });
+  function checkout() {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_offline");
+    const people = group();
+    const { owner, t } = people;
+    const plan = "studio" as const;
+    stripeApi.create.mockImplementation(async (input) => ({
+      id: "cs_" + input.client_reference_id,
+      livemode: false,
+      metadata: input.metadata,
+      amount_total: 1499,
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/test",
+    }));
+    const open = (bookId: Id<"books">, cancel = false) =>
+      owner.action(api.checkout.open, { bookId, plan, cancel });
+    const orders = () => t.run((ctx) => ctx.db.query("orders").collect());
+    const pay = async (paid = true) => {
+      const order = (await orders()).at(-1);
+      if (!order?.sessionId) throw Error("Missing session");
+      await t.mutation(internal.billing.settle, {
+        orderId: order._id,
+        sessionId: order.sessionId,
+        orgId: order.workspaceId,
+        bookId: order.bookId,
+        plan,
+        cents: order.cents,
+        currency: "eur",
+        paid,
+      });
+    };
+    return { ...people, open, orders, pay };
+  }
+  test("an interrupted checkout can be canceled or restarted at any time", async () => {
+    vi.stubEnv("APP_ORIGIN", "https://example.com/ignored");
+    const { owner, open, orders } = checkout();
+    const bookId = await owner.mutation(api.books.create, brief);
+    stripeApi.create.mockRejectedValueOnce(Error("Stripe is down"));
+    await expect(open(bookId)).rejects.toThrow("Stripe is down");
+    expect((await owner.query(api.books.get, { bookId }))?.pendingPlan).toBe(
+      "studio",
+    );
+    expect(await open(bookId, true)).toBeNull();
+    expect(await open(bookId, true)).toBeNull();
+    expect((await orders()).map((o) => o.status)).toEqual(["expired"]);
+    expect(stripeApi.create).toHaveBeenCalledTimes(1);
+
+    stripeApi.create.mockRejectedValueOnce(Error("Stripe is down"));
+    await expect(open(bookId)).rejects.toThrow("Stripe is down");
+    vi.setSystemTime(Date.now() + 24 * 3_600_000);
+    expect(await open(bookId)).toContain("checkout.stripe.com");
+    expect((await orders()).map((o) => o.status)).toEqual([
+      "expired",
+      "expired",
+      "pending",
+    ]);
+    expect(stripeApi.create.mock.lastCall?.[0]).toMatchObject({
+      cancel_url: "https://example.com/app/books/" + bookId,
+    });
+    vi.stubEnv("APP_ORIGIN", undefined);
+  });
+  test("a workspace stays open during checkout and closes after it is canceled", async () => {
+    const { owner, open, pay } = checkout();
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "Family",
+    });
+    await owner.mutation(api.workspaces.select, { workspaceId });
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    await open(bookId);
+    const close = () =>
+      owner.mutation(api.workspaces.remove, {
+        workspaceId,
+        confirmation: "Family",
+      });
+    await expect(close()).rejects.toThrow("open checkout");
+    await pay(false);
+    await close();
+  });
+  test("deleting an account stops its checkout and flags a late payment for refund", async () => {
+    const { t, owner, open, orders, pay, flush } = checkout();
+    const paid = await owner.mutation(api.books.create, brief);
+    await open(paid);
+    stripeApi.retrieve.mockResolvedValue({ status: "open" });
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_ana" });
+    // The payment can arrive before the books are frozen.
+    await pay();
+    await flush();
+    expect((await orders()).map((o) => o.status)).toEqual(["refund_due"]);
+    expect(calls.narrate).not.toHaveBeenCalled();
+    expect(await t.run((ctx) => ctx.db.get("books", paid))).toBeNull();
+
+    const next = checkout();
+    const bookId = await next.owner.mutation(api.books.create, brief);
+    await next.open(bookId);
+    await next.t.mutation(internal.workspaces.deleteAccount, {
+      userId: "user_ana",
+    });
+    await next.flush();
+    const [order] = await next.orders();
+    expect(stripeApi.expire).toHaveBeenCalledWith(order?.sessionId);
+    await next.pay(false);
+    expect((await next.orders()).map((o) => o.status)).toEqual(["expired"]);
+  });
+  test("an interrupted deletion resumes and leaves live books alone", async () => {
+    const { t, user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, brief);
+    const kept = await user.mutation(api.books.create, brief);
+    await flush();
+    const stored = images.size;
+    calls.clear.mockRejectedValueOnce(Error("R2 is down"));
+    await user.mutation(api.assets.remove, { bookId });
+    await flush();
+    const book = await t.run((ctx) => ctx.db.get("books", bookId));
+    if (!book) throw Error("Expected the interrupted deletion");
+    expect(book.status).toBe("deleting");
+    await t.action(internal.assets.purge, {
+      workspaceId: book.workspaceId,
+      bookId: kept,
+    });
+    expect(images.size).toBe(stored);
+    await t.mutation(internal.assets.resume, {});
+    await flush();
+    expect(await t.run((ctx) => ctx.db.get("books", bookId))).toBeNull();
+    expect(await user.query(api.books.get, { bookId: kept })).toBeTruthy();
+    expect(images.size).toBe(stored / 2);
+  });
+  test("closing an account removes every book of a large library", async () => {
+    const { t, user, flush } = setup();
+    const workspaceId = await user.mutation(api.workspaces.ensure, {});
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++)
+        await ctx.db.insert("books", {
+          ...brief,
+          workspaceId,
+          createdBy: "user_1",
+          updatedBy: "user_1",
+          title: "Book " + i,
+          status: "draft",
+          createdAt: 0,
+          updatedAt: i % 7,
+          sheetVersion: 0,
+          totalCostMicros: 0,
+          revision: 0,
+        });
+    });
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_1" });
+    await flush();
+    expect(await t.run((ctx) => ctx.db.query("books").collect())).toEqual([]);
   });
   test("email delivery is opt-in and reports failure without losing the manual link", async () => {
     const { owner, member } = group();

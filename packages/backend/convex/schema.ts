@@ -135,9 +135,13 @@ export default defineSchema({
       v.literal("pending"),
       v.literal("paid"),
       v.literal("expired"),
+      // Paid after the book or workspace was deleted. Needs a manual refund.
+      v.literal("refund_due"),
     ),
     sessionId: v.optional(s),
-  }).index("by_book", ["bookId"]),
+  })
+    .index("by_book", ["bookId"])
+    .index("by_workspaceId_status", ["workspaceId", "status"]),
   workspaceAccounts: defineTable({
     teamPublicId: s,
     kind: v.union(
@@ -212,7 +216,9 @@ export default defineSchema({
     redraws: v.optional(n),
     pendingRedraw: v.optional(b),
     pendingOrder: v.optional(v.id("orders")),
-  }).index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"]),
+  })
+    .index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"])
+    .index("by_status", ["status"]),
   characters: defineTable({
     ...authored,
     ...character,

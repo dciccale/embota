@@ -144,8 +144,9 @@ export const deleteAccount = internalMutation({
       const state = await teams.getTeamState(ctx, account.teamPublicId);
       if (state) await teams.deleteTeam(ctx, userId, account.teamPublicId);
       await ctx.db.delete("workspaceAccounts", account._id);
-      await ctx.scheduler.runAfter(0, internal.assets.purge, {
+      await ctx.scheduler.runAfter(0, internal.assets.closeWorkspace, {
         workspaceId: account._id,
+        cursor: null,
       });
     }
     const settings = await ctx.db
@@ -397,8 +398,9 @@ async function close(
 ) {
   await teams.deleteTeam(ctx, userId, account.teamPublicId);
   await ctx.db.delete("workspaceAccounts", account._id);
-  await ctx.scheduler.runAfter(0, internal.assets.purge, {
+  await ctx.scheduler.runAfter(0, internal.assets.closeWorkspace, {
     workspaceId: account._id,
+    cursor: null,
   });
 }
 export const remove = mutation({
@@ -408,6 +410,16 @@ export const remove = mutation({
     const account = await ctx.db.get("workspaceAccounts", workspaceId);
     if (!account || name !== confirmation)
       throw new ConvexError("Enter the workspace name to confirm.");
+    const order = await ctx.db
+      .query("orders")
+      .withIndex("by_workspaceId_status", (q) =>
+        q.eq("workspaceId", workspaceId).eq("status", "pending"),
+      )
+      .first();
+    if (order)
+      throw new ConvexError(
+        "Finish or cancel the open checkout in this workspace before closing it.",
+      );
     await close(ctx, actorId, account);
   },
 });
