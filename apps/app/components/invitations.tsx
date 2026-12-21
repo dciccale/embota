@@ -11,6 +11,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { Copy, Mail, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/components/language";
+import { useConfirmation } from "./confirmation";
 import { useTask } from "./studio";
 
 type Invite = FunctionReturnType<typeof api.invitations.invite>;
@@ -23,6 +24,7 @@ export function Invitations({
   owner: boolean;
 }) {
   const { t, lang } = useLanguage();
+  const ask = useConfirmation();
   const enabled = useQuery(api.invitations.emailEnabled, {});
   const send = useAction(api.invitations.invite);
   const revoke = useMutation(api.invitations.revoke);
@@ -187,13 +189,16 @@ export function Invitations({
             <button
               type="button"
               disabled={task.busy}
-              onClick={() => {
+              onClick={async () => {
                 if (
-                  confirm(
-                    t(
-                      "Replace the previous invitation? The old link will stop working.",
-                    ),
-                  )
+                  await ask({
+                    title: t("Replace invitation?"),
+                    description:
+                      lang === "es"
+                        ? `El enlace anterior para ${item.email} dejará de funcionar.`
+                        : `The previous link for ${item.email} will stop working.`,
+                    accept: t("Replace invitation"),
+                  })
                 )
                   issue({ inviteId: item.inviteId });
               }}
@@ -204,8 +209,18 @@ export function Invitations({
               type="button"
               className="danger"
               disabled={task.busy}
-              onClick={() => {
-                if (confirm(t("Revoke the invitation for ") + item.email + "?"))
+              onClick={async () => {
+                if (
+                  await ask({
+                    title: t("Revoke invitation?"),
+                    description:
+                      lang === "es"
+                        ? `${item.email} ya no podrá unirse con este enlace.`
+                        : `${item.email} will no longer be able to join using this link.`,
+                    accept: t("Revoke invitation"),
+                    tone: "danger",
+                  })
+                )
                   task.run(async () => {
                     await revoke({ workspaceId, inviteId: item.inviteId });
                     if (created?.email === item.email) setCreated(null);

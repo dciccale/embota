@@ -363,10 +363,7 @@ dialog {
   max-width: 420px;
 }
 .purchase-dialog {
-  margin: auto;
-  height: auto;
   max-height: 88dvh;
-  width: min(540px, 92vw);
   color: var(--ink);
 }
 .purchase-dialog h2 {
@@ -881,6 +878,64 @@ button:hover:enabled,
   }
 }
 
+.confirmation {
+  width: min(460px, 92vw);
+  overflow-wrap: anywhere;
+  box-shadow: 0 24px 70px #162b3c33;
+}
+.confirmation::backdrop {
+  background: #10273185;
+  backdrop-filter: blur(4px);
+}
+.confirmation-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  color: var(--green);
+  background: #e4f0e9;
+}
+.confirmation-icon[data-danger="true"] {
+  color: #aa351e;
+  background: #ffe9df;
+}
+.confirmation h2 {
+  margin: 18px 0 10px;
+  font-size: 30px;
+}
+.confirmation :where(p) {
+  margin: 10px 0 0;
+}
+.confirmation .row {
+  margin-top: 26px;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.confirmation .destructive {
+  border-color: transparent;
+  background: #b63721;
+  color: white;
+}
+.confirmation .destructive:hover {
+  background: #922b19;
+}
+@media (max-width: 480px) {
+  .confirmation .row button {
+    width: 100%;
+  }
+}
+
+.studio-profile {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+}
+.studio-profile:empty {
+  border-radius: 50%;
+  background: #e7e5d9;
+}
 @media (max-width: 500px) {
   header > .row {
     gap: 4px;

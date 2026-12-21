@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
 import { Board, Fields, type Scene, scenes } from "./board";
+import { useConfirmation } from "./confirmation";
 import {
   Art,
   type Story,
@@ -134,7 +135,8 @@ function Proof({
 }
 
 export function Spreads(story: Story) {
-  const { t, readerLabels } = useLanguage();
+  const { t, readerLabels, lang } = useLanguage();
+  const ask = useConfirmation();
   const { book, pages, latest } = story;
   const ready = book.status === "ready",
     drafts = book.status === "reviewing_drafts",
@@ -199,19 +201,22 @@ export function Spreads(story: Story) {
       });
     });
   }
-  function redraw(kind: "cover" | "regenerate" | "edit") {
+  async function redraw(kind: "cover" | "regenerate" | "edit") {
     if (!page) return;
     const message =
       kind === "cover"
         ? t("Replace the cover?")
         : t("Redraw page ") + page?.pageNumber + "?";
     if (
-      !confirm(
-        message +
-          (book.edition
-            ? t(" This uses one redraw. You have ") + book.redraws + t(" left.")
-            : ""),
-      )
+      !(await ask({
+        title: message,
+        description: book.edition
+          ? lang === "es"
+            ? `Se usará un redibujo. ${book.redraws === 1 ? "Te queda uno" : `Te quedan ${book.redraws}`}.`
+            : `This uses one redraw. You have ${book.redraws} left.`
+          : t("This starts a new illustration and can incur generation costs."),
+        accept: kind === "cover" ? t("Replace cover") : t("Redraw page"),
+      }))
     )
       return;
     task.run(async () => {

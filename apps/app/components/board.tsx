@@ -28,6 +28,7 @@ import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/components/language";
 import { LayoutIcon } from "./composition";
+import { useConfirmation } from "./confirmation";
 import { Art, type Story, useTask, useUnsavedChanges } from "./studio";
 export type Scene = Page & { id: Story["pages"][number]["_id"] };
 export function scenes(story: Story): Scene[] {
@@ -50,15 +51,21 @@ export function Fields<T extends Page>({
   layout?: boolean;
 }) {
   const { t, lang, label } = useLanguage();
-  function setLayout(next: Page["layout"]) {
+  const ask = useConfirmation();
+  async function setLayout(next: Page["layout"]) {
     const removed = scene.vignettes.slice(counts[next]);
     if (
       removed.some((v) => v.bubbleText || v.imageryPrompt) &&
-      !window.confirm(
-        lang === "es"
-          ? `Se ${removed.length === 1 ? "eliminará la última viñeta" : `eliminarán las últimas ${removed.length} viñetas`} y su texto. ¿Cambiar la distribución?`
-          : `This layout removes ${removed.length === 1 ? "the last panel and its text" : `the last ${removed.length} panels and their text`}. Change layout?`,
-      )
+      !(await ask({
+        title: t("Change the page layout?"),
+        description:
+          lang === "es"
+            ? `Se ${removed.length === 1 ? "eliminará la última viñeta" : `eliminarán las últimas ${removed.length} viñetas`}, con el texto y las notas de ilustración.`
+            : `This will remove ${removed.length === 1 ? "the last panel" : `the last ${removed.length} panels`}, including the text and illustration notes.`,
+        cancel: t("Keep layout"),
+        accept: t("Change layout"),
+        tone: "danger",
+      }))
     )
       return;
     const vignettes = Array.from(
@@ -269,7 +276,7 @@ function Sortable({
           disabled={disabled || !index}
           aria-label={
             lang === "es"
-              ? `Adelantar la página ${index + 1}`
+              ? `Adelantar página ${index + 1}`
               : `Move page ${index + 1} earlier`
           }
           onClick={() => move(index, index - 1)}
@@ -282,7 +289,7 @@ function Sortable({
           disabled={disabled || last}
           aria-label={
             lang === "es"
-              ? `Retrasar la página ${index + 1}`
+              ? `Retrasar página ${index + 1}`
               : `Move page ${index + 1} later`
           }
           onClick={() => move(index, index + 1)}

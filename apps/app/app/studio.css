@@ -261,12 +261,11 @@ fieldset {
   border-bottom: inherit;
 }
 dialog {
-  margin: 0 0 0 auto;
-  height: 100dvh;
-  max-height: 100dvh;
-  width: min(580px, 100vw);
-  max-width: 100%;
-  border-radius: 20px 0 0 20px;
+  margin: auto;
+  height: fit-content;
+  max-height: 90dvh;
+  width: min(540px, 92vw);
+  overflow: auto;
   color: inherit;
 }
 dialog::backdrop {
@@ -380,14 +379,19 @@ body:has(dialog[open]) {
 .workspace-option {
   display: grid;
   grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1.4;
   text-align: left;
   min-width: 0;
   width: 100%;
-  border-color: transparent;
+  border: 1px solid transparent;
   border-radius: 14px;
   padding: 12px;
 }
-.workspace-option[aria-pressed="true"],
+.workspace-option[aria-current="true"],
 .invite-result {
   background: #e8f2e7;
 }

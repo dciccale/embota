@@ -12,17 +12,24 @@ import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { websiteHome } from "@/auth-navigation";
 import { LanguageSwitcher, useLanguage } from "@/components/language";
+import { ClerkReady } from "./clerk-ready";
+import { ConfirmationProvider, useConfirmation } from "./confirmation";
+import { OpeningBook } from "./opening-book";
 export type Story = NonNullable<FunctionReturnType<typeof api.books.get>>;
 export function useUnsavedChanges(dirty: boolean) {
   const { t } = useLanguage();
+  const ask = useConfirmation();
   useEffect(() => {
     if (!dirty) return;
+    let leaving = false;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = true;
     };
-    const leave = (e: MouseEvent) => {
+    const leave = async (e: MouseEvent) => {
       if (
+        leaving ||
+        e.defaultPrevented ||
         e.metaKey ||
         e.ctrlKey ||
         e.shiftKey ||
@@ -31,14 +38,27 @@ export function useUnsavedChanges(dirty: boolean) {
       )
         return;
       const link = e.target.closest<HTMLAnchorElement>("a[href]");
+      // Full page navigation already triggers the browser's beforeunload warning.
       if (
-        link &&
-        !link.hasAttribute("target") &&
-        !link.hasAttribute("download") &&
-        !link.relList.contains("external") &&
-        !confirm(t("Leave this book and discard unsaved changes?"))
+        !link ||
+        link.hasAttribute("target") ||
+        link.hasAttribute("download") ||
+        link.relList.contains("external")
       )
-        e.preventDefault();
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      const discard = await ask({
+        title: t("Leave this book?"),
+        description: t("You’ll lose any changes that haven’t been saved."),
+        cancel: t("Keep editing"),
+        accept: t("Discard and leave"),
+        tone: "danger",
+      });
+      if (!discard || !link.isConnected) return;
+      leaving = true;
+      link.click();
+      leaving = false;
     };
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", leave, true);
@@ -46,7 +66,7 @@ export function useUnsavedChanges(dirty: boolean) {
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", leave, true);
     };
-  }, [dirty, t]);
+  }, [dirty, ask, t]);
 }
 
 function StudioAccount() {
@@ -67,8 +87,17 @@ function StudioAccount() {
   );
 }
 
-export function Studio({ children }: { children: ReactNode }) {
+export function Studio({
+  children,
+  fallback,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
   const { t } = useLanguage();
+  const loading = fallback ?? (
+    <OpeningBook>{t("Opening the Studio…")}</OpeningBook>
+  );
   const auth = useConvexAuth();
   const active = useQuery(
     api.workspaces.current,
@@ -91,33 +120,39 @@ export function Studio({ children }: { children: ReactNode }) {
           <Link className="library-link" href="/">
             <BookOpen size={18} /> {t("Library")}
           </Link>
-          {active && (
-            <Link
-              className="workspace-link"
-              href="/workspaces"
-              title={t("Switch or manage workspaces")}
-            >
-              <Users size={16} />
-              <span>
-                {active.personal ? t("Personal library") : active.name}
-              </span>
-            </Link>
-          )}
+          <Link
+            className="workspace-link"
+            href="/workspaces"
+            title={t("Switch or manage workspaces")}
+          >
+            <Users size={16} />
+            <span>
+              {active?.personal
+                ? t("Personal library")
+                : (active?.name ?? t("Workspaces"))}
+            </span>
+          </Link>
           <LanguageSwitcher />
-          <StudioAccount />
+          <div className="studio-profile">
+            <StudioAccount />
+          </div>
         </div>
       </header>
       <main>
-        {auth.isLoading || (auth.isAuthenticated && !active) ? (
-          <p>{t("Opening your library…")}</p>
-        ) : auth.isAuthenticated ? (
-          <div key={active?.workspaceId}>{children}</div>
-        ) : (
-          <p>
-            {t("Sign in to open your library.")}{" "}
-            <a href="/app/sign-in">{t("Sign in ↗")}</a>
-          </p>
-        )}
+        <ClerkReady fallback={loading}>
+          {auth.isLoading || (auth.isAuthenticated && !active) ? (
+            loading
+          ) : auth.isAuthenticated ? (
+            <ConfirmationProvider key={active?.workspaceId}>
+              <div>{children}</div>
+            </ConfirmationProvider>
+          ) : (
+            <p>
+              {t("Sign in to open your library.")}{" "}
+              <a href="/app/sign-in">{t("Sign in ↗")}</a>
+            </p>
+          )}
+        </ClerkReady>
       </main>
     </>
   );
