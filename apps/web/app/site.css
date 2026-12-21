@@ -83,6 +83,19 @@ button,
 .button.secondary:hover {
   background: #fff3dd;
 }
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+}
+.lucide-arrow-left,
+.lucide-arrow-right,
+.lucide-arrow-up-right {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  stroke-width: 3.25;
+}
 nav,
 .actions,
 .ctas,

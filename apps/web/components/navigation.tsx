@@ -1,9 +1,25 @@
 import { LanguageMenu } from "@embota/ui/components/language-menu";
+import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { copy, type Locale } from "./copy";
 import { SiteAccount } from "./site-account";
+
+export function ArrowLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: string;
+}) {
+  return (
+    <a className="arrow-link" href={href}>
+      {children}
+      <ArrowUpRight aria-hidden />
+    </a>
+  );
+}
 
 export function Brand({ lang }: { lang: Locale }) {
   return (

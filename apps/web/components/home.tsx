@@ -2,14 +2,14 @@ import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
 import { Cast, Shelf } from "./examples";
-import { Account, Brand, Language } from "./navigation";
+import { Account, ArrowLink, Brand, Language } from "./navigation";
 import { stories } from "./stories";
 
 function Create({ lang }: { lang: Locale }) {
   return (
     <a className="button primary" href="/app">
       <span>{copy[lang].create}</span>
-      <ArrowRight size={19} />
+      <ArrowRight aria-hidden />
     </a>
   );
 }
@@ -114,7 +114,7 @@ export function Home({ lang }: { lang: Locale }) {
       <footer>
         <Brand lang={lang} />
         <nav>{links}</nav>
-        <a href="/app">{t.myBooks} ↗</a>
+        <ArrowLink href="/app">{t.myBooks}</ArrowLink>
       </footer>
     </>
   );

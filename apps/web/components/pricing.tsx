@@ -2,7 +2,7 @@ import { type Offer, offers, price } from "@embota/backend/catalog";
 import { ArrowRight, Check } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
-import { Account, Brand, Language } from "./navigation";
+import { Account, ArrowLink, Brand, Language } from "./navigation";
 import "./pricing.css";
 
 export function Pricing({ lang }: { lang: Locale }) {
@@ -124,11 +124,11 @@ export function Pricing({ lang }: { lang: Locale }) {
         <div className="price-action">
           <a className="button primary" href="/app/books/new">
             {es ? "Empezar mi cuento" : "Start my story"}
-            <ArrowRight size={18} />
+            <ArrowRight aria-hidden />
           </a>
-          <a href={t.story}>
-            {es ? "Leer un cuento de ejemplo" : "Read a sample book"} ↗
-          </a>
+          <ArrowLink href={t.story}>
+            {es ? "Leer un cuento de ejemplo" : "Read a sample book"}
+          </ArrowLink>
         </div>
         <section className="purchase-notes">
           <h2>{es ? "¿Qué me llevo?" : "What do I get to keep?"}</h2>
@@ -163,7 +163,9 @@ export function Pricing({ lang }: { lang: Locale }) {
       </main>
       <footer>
         <Brand lang={lang} />
-        <a href={t.home}>{es ? "Volver al inicio" : "Back home"} ↗</a>
+        <ArrowLink href={t.home}>
+          {es ? "Volver al inicio" : "Back home"}
+        </ArrowLink>
       </footer>
     </>
   );

@@ -118,7 +118,7 @@ export function Shelf({ lang, story }: { lang: Locale; story: DandyStory }) {
                 {dandy && (
                   <>
                     <Link className="button dark" href={t.story}>
-                      {t.read} <ArrowRight size={18} />
+                      {t.read} <ArrowRight aria-hidden />
                     </Link>
                     <a
                       className="text-link"
