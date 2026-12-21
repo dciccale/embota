@@ -21,8 +21,8 @@ This starts the public site, studio and Convex development sync together. Open t
 
 1. In Clerk, enable email and Google sign-in. Create a JWT template named `convex` with audience `convex` and the [workspace identity claims](packages/backend/convex/README.md#identity-and-invitations). Use the Clerk issuer URL for the same environment as the app keys.
 2. Select your Convex deployment in `packages/backend/.env.local`. Configure its environment variables below. Use `bun run dev:backend` to run only Convex sync.
-3. In `apps/app/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL`. Set `NEXT_PUBLIC_MARKETING_URL` for sign-out if needed. The sign-in and sign-up routes are `/app/sign-in` and `/app/sign-up`. Both return to `/app`.
-4. In `apps/web/.env.local`, set `APP_ORIGIN` to the studio origin without the path. The default is `http://localhost:3001`.
+3. In `apps/app/.env.local`, set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CONVEX_URL`. Set `NEXT_PUBLIC_MARKETING_URL` to the website origin for the account menu and sign-out if needed. The sign-in and sign-up routes are `/app/sign-in` and `/app/sign-up`. Both return to `/app`.
+4. In `apps/web/.env.local`, set `APP_ORIGIN` to the studio origin without the path. The default is `http://localhost:3001`. Use the same `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `NEXT_PUBLIC_CONVEX_URL` as the studio so the website can show the signed-in account and active library.
 5. Create private R2 buckets named `embota-dev` and `embota-prd`. Issue separate object read and write credentials for each bucket. Allow browser GET and HEAD requests from the respective site origins. See [the development CORS rules](packages/backend/cors.dev.json). Never put object credentials in a browser environment.
 6. In Clerk, subscribe to `user.deleted` at the deployment's Convex HTTP site URL plus `/clerk`. Save the endpoint signing secret in Convex. Check the environment before deploying production code.
 

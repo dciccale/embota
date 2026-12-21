@@ -2,8 +2,7 @@ import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
 import { Cast, Shelf } from "./examples";
-import { MobileMenu } from "./menu";
-import { Brand, Language } from "./navigation";
+import { Account, Brand, Language } from "./navigation";
 import { stories } from "./stories";
 
 function Create({ lang }: { lang: Locale }) {
@@ -33,16 +32,7 @@ export function Home({ lang }: { lang: Locale }) {
         <nav className="desktop-nav">{links}</nav>
         <div className="actions">
           <Language lang={lang} />
-          <a className="sign-in" href="/app/sign-in">
-            {t.signIn}
-          </a>
-          <a className="button dark" href="/app/sign-up">
-            {t.signUp}
-          </a>
-          <MobileMenu label={t.menu}>
-            {links}
-            <a href="/app/sign-in">{t.signIn}</a>
-          </MobileMenu>
+          <Account lang={lang}>{links}</Account>
         </div>
       </header>
       <main className="home">

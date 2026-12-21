@@ -194,11 +194,14 @@ button.language-trigger {
   border: none;
   color: var(--ink);
 }
+button.account-trigger:hover:enabled,
+button.account-trigger[data-state="open"],
 button.language-trigger:hover:enabled,
 button.language-trigger[data-state="open"] {
   background: #19374b0d;
   transform: none;
 }
+.account-menu,
 .language-menu {
   z-index: 100;
   min-width: 154px;
@@ -208,6 +211,7 @@ button.language-trigger[data-state="open"] {
   border-radius: 16px;
   box-shadow: 0 8px 30px #19374b1a;
 }
+.account-menu [role="menuitem"],
 .language-menu [role="menuitem"] {
   display: flex;
   align-items: center;
@@ -221,7 +225,51 @@ button.language-trigger[data-state="open"] {
 .language-menu [aria-current] {
   color: var(--green);
 }
+.account-menu [data-highlighted],
 .language-menu [data-highlighted] {
   outline: none;
   background: #eaf3ef;
+}
+
+button.account-trigger {
+  padding: 4px;
+  background: transparent;
+  border: none;
+}
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  color: var(--green);
+  background: #e7efe4;
+}
+.account-menu {
+  width: min(260px, calc(100vw - 20px));
+}
+.account-identity {
+  display: grid;
+  padding: 10px 12px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--rule);
+}
+.account-menu [role="menuitem"] {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.account-menu span {
+  min-width: 0;
+}
+.account-menu strong,
+.account-menu small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.account-menu small {
+  font-size: 13px;
+  font-weight: 600;
 }

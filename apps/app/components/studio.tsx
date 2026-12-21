@@ -1,7 +1,8 @@
 "use client";
-import { UserButton } from "@clerk/nextjs";
+import { useClerk, useUser } from "@clerk/nextjs";
 import { api } from "@embota/backend/api";
 import type { Doc } from "@embota/backend/dataModel";
+import { AccountMenu } from "@embota/ui/components/account-menu";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -9,6 +10,7 @@ import { BookOpen, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { websiteHome } from "@/auth-navigation";
 import { LanguageSwitcher, useLanguage } from "@/components/language";
 export type Story = NonNullable<FunctionReturnType<typeof api.books.get>>;
 export function useUnsavedChanges(dirty: boolean) {
@@ -28,11 +30,12 @@ export function useUnsavedChanges(dirty: boolean) {
         !(e.target instanceof Element)
       )
         return;
-      const link = e.target.closest("a[href]");
+      const link = e.target.closest<HTMLAnchorElement>("a[href]");
       if (
         link &&
         !link.hasAttribute("target") &&
         !link.hasAttribute("download") &&
+        !link.relList.contains("external") &&
         !confirm(t("Leave this book and discard unsaved changes?"))
       )
         e.preventDefault();
@@ -44,6 +47,24 @@ export function useUnsavedChanges(dirty: boolean) {
       document.removeEventListener("click", leave, true);
     };
   }, [dirty, t]);
+}
+
+function StudioAccount() {
+  const { lang } = useLanguage();
+  const { user } = useUser();
+  const { openUserProfile, signOut } = useClerk();
+  if (!user) return null;
+  const website = websiteHome(lang);
+  return (
+    <AccountMenu
+      from="studio"
+      website={website}
+      lang={lang}
+      user={user}
+      onProfile={() => openUserProfile()}
+      onSignOut={() => void signOut({ redirectUrl: website })}
+    />
+  );
 }
 
 export function Studio({ children }: { children: ReactNode }) {
@@ -83,7 +104,7 @@ export function Studio({ children }: { children: ReactNode }) {
             </Link>
           )}
           <LanguageSwitcher />
-          <UserButton />
+          <StudioAccount />
         </div>
       </header>
       <main>

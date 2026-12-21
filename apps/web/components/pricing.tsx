@@ -2,7 +2,7 @@ import { type Offer, offers, price } from "@embota/backend/catalog";
 import { ArrowRight, Check } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
-import { Brand, Language } from "./navigation";
+import { Account, Brand, Language } from "./navigation";
 import "./pricing.css";
 
 export function Pricing({ lang }: { lang: Locale }) {
@@ -76,9 +76,7 @@ export function Pricing({ lang }: { lang: Locale }) {
         <Brand lang={lang} />
         <div className="actions">
           <Language lang={lang} page="pricing" />
-          <a className="button dark" href="/app">
-            {t.myBooks}
-          </a>
+          <Account lang={lang} />
         </div>
       </header>
       <main className="prices wrap">

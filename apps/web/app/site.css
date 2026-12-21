@@ -665,6 +665,7 @@ footer .brand {
   .actions {
     gap: 12px;
   }
+  .actions:has(.account-trigger) .button,
   .sign-in {
     display: none;
   }

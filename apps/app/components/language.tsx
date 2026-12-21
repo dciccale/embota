@@ -6,6 +6,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { LanguageMenu } from "@embota/ui/components/language-menu";
 import type { Language } from "@embota/ui/lib/language";
 import { createContext, type ReactNode, useContext, useState } from "react";
+import { websiteHome } from "@/auth-navigation";
 import { translate } from "./messages";
 
 const translations = { en: translate("en"), es: translate("es") };
@@ -33,7 +34,7 @@ export function LanguageProvider({
           signUpUrl="/app/sign-up"
           signInFallbackRedirectUrl="/app"
           signUpFallbackRedirectUrl="/app"
-          afterSignOutUrl={process.env.NEXT_PUBLIC_MARKETING_URL || "/"}
+          afterSignOutUrl={websiteHome(lang)}
         >
           {children}
         </ClerkProvider>
