@@ -253,6 +253,14 @@
   opacity: 0.63;
   z-index: -1;
 }
+.sketch-setting[data-outdoors="true"] {
+  background: radial-gradient(
+    circle at 79% 28%,
+    #f6df9e80 14px,
+    currentColor 14.5px 15.5px,
+    transparent 16px
+  );
+}
 .sketch-line {
   background: white;
   font: 510 clamp(14px, 1.2vw, 18px) / 1.35 var(--serif);
@@ -280,6 +288,12 @@
   border-bottom: 1px solid #a69e8c;
   transform: skew(-22deg) rotate(45deg);
 }
+.speech-line[data-position="left"]::after {
+  left: 20%;
+}
+.speech-line[data-position="right"]::after {
+  left: 75%;
+}
 .frame-index {
   position: absolute;
   left: 5px;
@@ -294,8 +308,8 @@
   margin-top: auto;
   display: flex;
   align-items: end;
-  gap: 5%;
-  padding: 0 5%;
+  gap: 3%;
+  padding: 0 2%;
   min-height: 84px;
   flex: 1;
 }
@@ -309,6 +323,12 @@
   max-width: 100%;
   width: 112px;
   align-self: stretch;
+}
+.sketch-person:has(svg[data-kind="monsterTruck"]) {
+  width: 184px;
+}
+.sketch-person:has(svg[data-kind="truck"]) {
+  width: 202px;
 }
 .sketch-person svg {
   min-height: 52px;
@@ -328,6 +348,10 @@
   background: #fffdf5d9;
   border-radius: 6px;
   padding: 1px 5px;
+}
+.sketch-person:where([data-speaking="true"]) > span {
+  background: #d3ebe0;
+  color: #115c52;
 }
 @media (max-width: 1100px) {
   .team-member {
@@ -383,7 +407,12 @@
     font-size: 14px;
     padding: 10px;
   }
+  .sketch-actors {
+    gap: 2px;
+    padding: 0 0 16px;
+  }
   .sketch-person span {
+    padding-inline: 1px;
     font-size: 10px;
   }
 }

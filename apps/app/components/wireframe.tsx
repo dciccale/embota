@@ -1,4 +1,5 @@
 import { geometry, type Page, ratios } from "@embota/story-engine";
+import { Bird, sketchKind, Truck } from "./cast-sketch";
 import { useLanguage } from "./language";
 
 type Panel = Page["vignettes"][number];
@@ -11,7 +12,7 @@ type Character = {
 type Cast = Character[];
 export function hasScarf(character: Character) {
   return /scarf|bufanda|pañuelo/i.test(
-    character.description + " " + (character.artNote ?? ""),
+    `${character.description} ${character.artNote ?? ""}`,
   );
 }
 const tones: Record<string, string> = {
@@ -46,16 +47,20 @@ export function scarfColor(character: Character) {
 }
 function Setting({ notes }: { notes: string }) {
   const inside =
-    /inside|room|kitchen|bakery|cocina|interior|habitación|panadería/i.test(
+    /inside|room|kitchen|bakery|cocina|interior|habitación|panadería|dormitorio|baño/i.test(
       notes,
     );
-  const water = /lake|sea\b|water|river|ocean|mar\b|río|lago|agua/i.test(notes);
+  const water = /\b(lake|sea|water|river|ocean|mar|río|lago|agua)\b/i.test(
+    notes,
+  );
+  const forest = /\b(forest|woods|pines?|bosque|pinos?)\b/i.test(notes);
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 320 180"
       preserveAspectRatio="none"
       className="sketch-setting"
+      data-outdoors={!inside}
       fill="none"
       stroke="currentColor"
       strokeWidth="1.3"
@@ -76,9 +81,13 @@ function Setting({ notes }: { notes: string }) {
           />
           <path d="M-5 156 Q91 104 212 142 T343 136 M-5 158 Q95 106 209 143" />
           <path d="M185 78 q10 -12 22 -6 q12 -23 31 -6 q16 -3 23 10Z M30 94 q12 -10 18 -5 q9 -14 22 -3 q13 -2 17 7Z" />
-          <circle cx="264" cy="58" r="16" />
-          <path d="M250 59 q0 -19 20 -15 M132 83 q9 -1 13 4 q1 -6 11 -7" />
-          {water ? (
+          <path d="M132 83 q9 -1 13 4 q1 -6 11 -7" />
+          {forest ? (
+            <path
+              d="M25 146V98 M25 60L5 92H15L1 114H49L35 92H45Z M292 138V98 M292 67L276 94H284L271 113H314L301 94H309Z"
+              fill="#d5ddc8"
+            />
+          ) : water ? (
             <path d="M0 148 H320 M2 158 h42 m32 4 h48 m51 6 h72 M70 174h62 M249 154h70 M5 166h19" />
           ) : (
             <path d="M26 148 l4 -50 m-2 22 l-10 -11 m12 0 l12 -11 M28 124 C-10 121 8 83 21 79 Q36 49 48 85 Q65 111 33 120 M293 137 V93 m0 6 l-11 -7 M292 109 C252 96 294 59 300 69 Q332 107 293 109 M49 159l-5 -6 m5 6 l5 -9 M262 164l5 -9 m-5 9 l-3 -7" />
@@ -93,22 +102,60 @@ export function Figure({
   character,
   active = false,
   notes = "",
+  facing = "right",
 }: {
   character: Character;
   active?: boolean;
   notes?: string;
+  facing?: "left" | "right";
 }) {
-  const asleep = /sleep|snooz|asleep|duerme|dormid/i.test(notes);
-  const animal =
-    /dragon|dragón|fox|rabbit|cat\b|wolf|dog|oso|zorro|gato|perro|conejo|bunny|bear\b/i.test(
-      character.description,
-    );
+  const asleep = /sleep|snooz|asleep|duerme|dormid|ojos cerrados/i.test(notes);
+  const kind = sketchKind(character.description, character.name);
+  const animal = kind === "animal";
   const hat = /\bhat\b|sombrero|gorro/i.test(character.description);
   const moving = /running|runs|walk|follow|corre|sigue|camina/i.test(notes);
-  const surprise = /shak|gasp|surpris|tembl|sobresalt/i.test(notes);
+  const surprise = /shak|gasp|surpris|tembl|sobresalt|sorprend/i.test(notes);
+  if (kind === "truck" || kind === "monsterTruck" || kind === "bird") {
+    const props = {
+      description: character.description,
+      notes,
+      asleep,
+      surprise,
+    };
+    const flip = kind === "bird" ? facing === "right" : facing === "left";
+    return (
+      <svg
+        viewBox="0 0 120 100"
+        preserveAspectRatio="xMidYMax meet"
+        aria-hidden="true"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        fill="none"
+        data-kind={kind}
+      >
+        {active && (
+          <path
+            d="M7 27l-5 -3 M10 22l-5 -7 M15 20l-1 -8"
+            stroke="#147769"
+            strokeWidth="3"
+          />
+        )}
+        <g transform={flip ? "translate(120 0) scale(-1 1)" : undefined}>
+          {kind === "bird" ? (
+            <Bird {...props} />
+          ) : (
+            <Truck {...props} monster={kind === "monsterTruck"} />
+          )}
+        </g>
+      </svg>
+    );
+  }
   return (
     <svg
       viewBox="0 0 80 110"
+      preserveAspectRatio="xMidYMax meet"
       aria-hidden="true"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -228,11 +275,16 @@ function CastMarks({ panel, cast }: { panel: Panel; cast: Cast }) {
       }}
     >
       {people.map((i, n) => (
-        <span className="sketch-person" key={cast[i]?.slug ?? n}>
+        <span
+          className="sketch-person"
+          data-speaking={cast[i]?.slug === panel.speaker}
+          key={cast[i]?.slug ?? n}
+        >
           {cast[i] && (
             <Figure
               character={cast[i]}
               notes={panel.imageryPrompt}
+              facing={n === 0 ? "right" : "left"}
               active={cast[i]?.slug === panel.speaker}
             />
           )}
@@ -272,6 +324,7 @@ export function Wireframe({
             <Setting notes={panel.imageryPrompt} />
             {panel.bubbleText && (
               <span
+                data-position={panel.bubblePosition}
                 className={
                   panel.speaker ? "sketch-line speech-line" : "sketch-line"
                 }
