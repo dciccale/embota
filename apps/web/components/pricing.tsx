@@ -21,7 +21,7 @@ export function Pricing({ lang }: { lang: Locale }) {
         ? [
             "Escribe, edita y ordena las páginas gratis",
             "Una ficha de personajes y hasta dos páginas ilustradas",
-            "Una prueba por cuenta verificada, sin tarjeta",
+            "Una muestra por cuenta verificada, sin tarjeta",
           ]
         : [
             "Write, edit and reorder pages for free",
@@ -39,9 +39,9 @@ export function Pricing({ lang }: { lang: Locale }) {
       items: es
         ? [
             "Portada y hasta 20 páginas ilustradas",
-            "Aprueba el reparto y el guion gráfico",
+            "Aprueba los personajes y el guion gráfico",
             offers.storybook.redraws +
-              " dibujos que puedes pedir que se rehagan",
+              " redibujos para las ilustraciones que quieras cambiar",
           ]
         : [
             "A cover and up to 20 illustrated pages",
@@ -61,7 +61,7 @@ export function Pricing({ lang }: { lang: Locale }) {
         ? [
             "Todo lo que incluye Storybook",
             "Un borrador ilustrado del libro completo",
-            "Hasta " + offers.studio.redraws + " dibujos para rehacer en total",
+            offers.studio.redraws + " redibujos en total",
           ]
         : [
             "Everything in Storybook",
@@ -134,7 +134,7 @@ export function Pricing({ lang }: { lang: Locale }) {
           <h2>{es ? "¿Qué me llevo?" : "What do I get to keep?"}</h2>
           <p>
             {es
-              ? "Con Storybook y Studio recibes un PDF para leer y otro para imprimir, sin marcas de agua. Ambos incluyen los mismos estilos, personajes coherentes y la misma calidad de imagen. La impresión y el envío no están incluidos."
+              ? "Con Storybook y Studio recibes un PDF para leer y otro para imprimir, sin marcas de agua. Ambas ediciones incluyen los mismos estilos, personajes coherentes y la misma calidad de imagen. La impresión y el envío no están incluidos."
               : "Storybook and Studio both include a reading PDF and a print-ready PDF, free of watermarks. You get the same styles, consistent characters and the same final image quality with either edition. Printing and shipping are separate."}
           </p>
           <h2>
@@ -144,7 +144,7 @@ export function Pricing({ lang }: { lang: Locale }) {
           </h2>
           <p>
             {es
-              ? "Rehacer una página, la portada o la ficha de personajes cuenta como un dibujo. Editar el texto y las correcciones automáticas son gratis. Si agotas los dibujos incluidos, puedes pedir diez más para ese cuento por "
+              ? "Cada redibujo sustituye una página, la portada o la ficha de personajes. Los cambios de texto y las correcciones automáticas son gratis. Si agotas los redibujos incluidos, puedes comprar diez más para ese cuento por "
               : "One redraw replaces a page, the cover or a character sheet. Text edits and automatic corrections are free. If you run out, ten more redraws for that book cost "}
             {amount("redraws")}.
           </p>
@@ -155,7 +155,7 @@ export function Pricing({ lang }: { lang: Locale }) {
           </h2>
           <p>
             {es
-              ? "Sí. Al revisar el guion gráfico, antes de crear las ilustraciones finales, paga solo la diferencia de "
+              ? "Sí. Al revisar el guion gráfico, antes de crear las ilustraciones finales, puedes pagar solo la diferencia de "
               : "Yes. When you review the storyboard, before final illustrations begin, you can upgrade for the difference of "}
             {amount("upgrade")}.
           </p>

@@ -159,14 +159,14 @@ const spanish = {
   "Checking your invitation…": "Comprobando tu invitación…",
   "This link is no longer available. Ask the person who invited you for a new one.":
     "Este enlace ya no está disponible. Pide otro a la persona que te invitó.",
-  Join: "Unirme a",
+  Join: "Únete a",
   "You’ll join as": "Te unirás como",
   "an admin": "administrador",
   "a member": "miembro",
   ". You can edit shared books. Your personal library stays private.":
     ". Podrás editar libros compartidos. Tu biblioteca personal seguirá siendo privada.",
   "Use the address that received this invitation. You can switch accounts from your profile above.":
-    "Usa la dirección que recibió esta invitación. Puedes cambiar de cuenta en tu perfil arriba.",
+    "Usa la dirección que recibió esta invitación. Puedes cambiar de cuenta desde tu perfil, arriba.",
   "Join workspace": "Unirme al espacio de trabajo",
   "Workspace invitation": "Invitación a un espacio de trabajo",
   "Open the complete invitation link you received.":
@@ -187,7 +187,7 @@ const spanish = {
   "and all its artwork, page versions and PDFs will be permanently removed from this library.":
     "y todas sus ilustraciones, versiones de página y archivos PDF se eliminarán definitivamente de esta biblioteca.",
   "Deleting this book won’t restore the free preview.":
-    "Eliminar este libro no recuperará la muestra gratuita.",
+    "Aunque elimines este libro, no recuperarás la muestra gratuita.",
   "This can’t be undone.": "Esta acción no se puede deshacer.",
   "Keep book": "Conservar libro",
   "Delete book": "Eliminar libro",
@@ -205,7 +205,7 @@ const spanish = {
     "Libro de práctica · Fragmento de tres páginas",
   "Dandy’s first slice": "La primera porción de Dandy",
   "Try editing a panel or changing Dandy’s scarf. Changes stay here until you leave. Your free preview stays available.":
-    "Prueba a editar una viñeta o cambiar la bufanda de Dandy. Los cambios se mantienen hasta que salgas. Tu muestra gratuita seguirá disponible.",
+    "Prueba a editar una viñeta o cambiar el pañuelo de Dandy. Los cambios se mantienen hasta que salgas. Tu muestra gratuita seguirá disponible.",
   "Reset sample": "Restablecer ejemplo",
   "Start my book →": "Empezar mi libro →",
   Workspaces: "Espacios de trabajo",
@@ -356,13 +356,13 @@ const spanish = {
   "Meet your cast": "Conoce a tus personajes",
   "Your design changes": "Tus cambios de diseño",
   "Keep the outfit but make the scarf blue":
-    "Conserva la ropa, pero cambia la bufanda a azul",
+    "Conserva la ropa, pero que la bufanda sea azul",
   "Optional reference · PNG or JPEG under 900 KB":
     "Referencia opcional · PNG o JPEG de menos de 900 KB",
   "Choose a smaller photo.": "Elige una foto más pequeña.",
   "Reference saved": "Referencia guardada",
   "Redraw the sheet after changing a description, design note or photo.":
-    "Vuelve a dibujar la ficha después de cambiar una descripción, nota de diseño o foto.",
+    "Vuelve a dibujar la ficha después de cambiar una descripción, una nota de diseño o una foto.",
   "Redraw character sheet": "Redibujar ficha de personajes",
   "· 1 redraw": "· 1 redibujo",
   "Approve & review storyboard": "Aprobar y revisar el guion gráfico",
@@ -403,7 +403,7 @@ const spanish = {
   "Checkout in progress": "Pago en curso",
   "Let the team plan your page": "Deja que el equipo planifique tu página",
   "Resume checkout or cancel it to edit this draft again.":
-    "Reanuda o cancela el pago para volver a editar este borrador.",
+    "Reanuda el pago o cancélalo para volver a editar este borrador.",
   "Page notes are optional. Review and edit the story, characters and layouts before requesting sample illustrations.":
     "Las notas por página son opcionales. Revisa y edita el cuento, los personajes y la distribución antes de pedir ilustraciones de muestra.",
   "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.":
@@ -442,7 +442,7 @@ const spanish = {
   "Use this for a finished story. The team will keep your wording and divide it into panels. Switching modes keeps the text below.":
     "Elige esta opción si ya has escrito el cuento. El equipo conservará tu texto y lo dividirá en viñetas. Al cambiar de modo se mantiene el texto de abajo.",
   "The storyteller will expand your idea into narration and dialogue for your reader’s age. Already written the story? Choose “Use my manuscript” to keep your wording.":
-    "El narrador desarrollará tu idea con narración y diálogos para la edad del lector. Si ya escribiste el cuento, elige «Usar mi manuscrito» para conservar tu texto.",
+    "El narrador desarrollará tu idea con narración y diálogos para la edad del lector. Si ya has escrito el cuento, elige «Usar mi manuscrito» para conservar tu texto.",
   "What happens in your story?": "¿Qué ocurre en tu historia?",
   "Add an idea or manuscript to save.":
     "Añade una idea o un manuscrito para guardar.",
@@ -479,7 +479,7 @@ const spanish = {
   "Checking that the dialogue, pictures and page turns tell the same story.":
     "Comprobamos que los diálogos, las imágenes y los cambios de página cuenten la misma historia.",
   "Bringing the title and characters together for the first impression.":
-    "Combinamos el título y los personajes para la primera impresión.",
+    "Unimos el título y los personajes para causar una buena primera impresión.",
   "Comparing the cover with the character designs.":
     "Comparamos la portada con los diseños de personajes.",
   "Updating the artwork using the character sheet.":
@@ -532,7 +532,7 @@ const spanish = {
   Role: "Rol",
   "Send invite": "Enviar invitación",
   "Create invite link": "Crear enlace de invitación",
-  "Share links myself": "Compartir los enlaces personalmente",
+  "Share links myself": "Compartir los enlaces por mi cuenta",
   "Email queued for ": "Correo en cola para ",
   "Email delivery failed. Share this link with ":
     "No se pudo enviar el correo. Comparte este enlace con ",
@@ -633,7 +633,7 @@ const spanish = {
   "Replace the cover?": "¿Sustituir la portada?",
   "Redraw page ": "¿Redibujar la página ",
   "This starts a new illustration and can incur generation costs.":
-    "Se creará una ilustración nueva y puede generar costes.",
+    "Se creará una ilustración nueva, lo que puede generar costes.",
   "Replace cover": "Sustituir portada",
   "Redraw page": "Redibujar página",
   "Drag a handle or use the arrows. Each picture moves with its text.":
@@ -721,10 +721,10 @@ const spanish = {
   "Direct the cast": "Dirige a los personajes",
   "Rough guide · Final details come with the character sheet.":
     "Boceto orientativo · Los detalles finales aparecerán en la ficha de personajes.",
-  "Scarf color": "Color de la bufanda",
+  "Scarf color": "Color del pañuelo o bufanda",
   "Your changes for": "Tus cambios para",
   "Make the scarf deep blue with white dots. Keep the gold horns.":
-    "Haz la bufanda azul oscuro con puntos blancos. Conserva los cuernos dorados.",
+    "Haz el pañuelo azul oscuro con lunares blancos. Conserva los cuernos dorados.",
   "Describe how": "Describe cómo debe verse",
   "should look throughout the book. These notes override the original design. For a change in just one panel, use Illustrator.":
     "en todo el libro. Estas notas tienen prioridad sobre el diseño original. Para cambiar una sola viñeta, elige «Ilustrador».",
@@ -735,7 +735,7 @@ const spanish = {
   "Silent page · Check that the picture tells the story.":
     "Página sin texto · Comprueba que la imagen cuente la historia.",
   "has a long line. Try a shorter phrase or a larger panel.":
-    "tiene una frase larga. Prueba con una frase más corta o una viñeta más grande.",
+    "· Hay una frase larga. Prueba con una más corta o con una viñeta más grande.",
   panel: "viñeta",
   panels: "viñetas",
   "Each bar shows how much you’ll read on that page. Select a page to revise its wording.":
@@ -779,7 +779,7 @@ const spanish = {
   square: "cuadrado",
   draft: "borrador",
   final: "final",
-  "Studio upgrade": "Ampliar a Studio",
+  "Studio upgrade": "Pasar a Studio",
   "10 redraws": "10 redibujos",
   Storybook: "Storybook",
   Studio: "Studio",

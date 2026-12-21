@@ -93,7 +93,7 @@ const en = {
   answers: [
     [
       "Can I use a story I’ve already written?",
-      "Yes. Paste your manuscript and choose “Keep my narration” to preserve your words. You can review the shorter captions and dialogue before the illustrations are drawn.",
+      "Yes. Paste your manuscript and choose “Use my manuscript” to preserve your words. You can review the shorter captions and dialogue before the illustrations are drawn.",
     ],
     [
       "Who can I make a book for?",
@@ -207,7 +207,7 @@ const es: typeof en = {
   answers: [
     [
       "¿Puedo usar un cuento que ya he escrito?",
-      "Sí. Pega tu texto y selecciona «Keep my narration» para conservar tus palabras. Puedes revisar los diálogos y los textos breves de las viñetas antes de que se dibujen las ilustraciones.",
+      "Sí. Pega tu texto y selecciona «Usar mi manuscrito» para conservar tus palabras. Puedes revisar los diálogos y los textos breves de las viñetas antes de que se dibujen las ilustraciones.",
     ],
     [
       "¿Para qué edades puedo crear un libro?",
@@ -219,7 +219,7 @@ const es: typeof en = {
     ],
     [
       "¿Cómo imprimo mi cuento?",
-      "Elige el PDF para impresión. Incluye la portada y deja espacio de sobra en los bordes para recortar las páginas. Para leer en una tableta o en el ordenador, elige el PDF digital.",
+      "Elige el PDF para imprimir. Incluye la portada y deja espacio de sobra en los bordes para recortar las páginas. Para leer en una tableta o en el ordenador, elige el PDF digital.",
     ],
   ],
   closing: "¿Qué pasa en tu cuento?",
