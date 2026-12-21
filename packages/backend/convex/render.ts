@@ -103,10 +103,17 @@ export const generate = internalAction({
       const refs = characters.flatMap((c) =>
         c.referencePhotoKey ? [c.referencePhotoKey] : [],
       );
-      if (task.round === 1 && book.edition && characters[0]?.sheetImageKey)
+      const sampleRedraw = task.round === 0 && book.sampleRedrawn;
+      if (
+        (task.round === 1 || sampleRedraw) &&
+        book.edition &&
+        characters[0]?.sheetImageKey
+      )
         refs.push(characters[0].sheetImageKey);
       const { key, usage } = await image(
-        "characters/sheet-v" + task.round,
+        sampleRedraw
+          ? `characters/sheet-sample-redraw-${book.sheetVersion + 1}`
+          : "characters/sheet-v" + task.round,
         (book.sheetNeedsUpdate
           ? "Use the previous sheet as a reference. Apply each author's visual change and preserve all other details. "
           : "") +

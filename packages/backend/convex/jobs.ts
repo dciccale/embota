@@ -314,7 +314,13 @@ export const transition = internalMutation({
       updatedAt: Date.now(),
     });
     if (a.status === "generating_drafts" || a.status === "generating_finals") {
-      for (const p of book.edition === "preview" ? pages.slice(0, 2) : pages)
+      const targets =
+        book.edition !== "preview"
+          ? pages
+          : book.sampleRedrawn
+            ? pages.filter((p) => p.activeVersionId)
+            : pages.slice(0, 2);
+      for (const p of targets)
         if (!a.pageId || p._id === a.pageId)
           await ctx.db.patch("pages", p._id, { status: "generating" });
     }
@@ -412,6 +418,7 @@ export const createBookWorkflow = workflow
       keepNarration: v.boolean(),
       preview: v.optional(v.boolean()),
       planFirst: v.optional(v.boolean()),
+      checkSample: v.optional(v.boolean()),
       reviewStoryboard: v.boolean(),
       finishing,
     },
@@ -437,16 +444,42 @@ export const createBookWorkflow = workflow
       }
       if (sample) {
         const ids = await change("generating_drafts");
-        await Promise.all(
-          ids.slice(0, 2).map((pageId) => page({ pageId, tier: "draft" })),
-        );
+        // Keep the original page IDs even if the author reorders the book.
+        const sampleIds = ids.slice(0, 2);
+        async function drawSample(pass: string) {
+          await Promise.all(
+            sampleIds.map(async (pageId) => {
+              await invoke(
+                { kind: "page", pageId, tier: "draft" },
+                `${pass}-${pageId}`,
+              );
+              await invoke({ kind: "qa", pageId }, `${pass}-check-${pageId}`);
+            }),
+          );
+        }
+        if (a.checkSample) await drawSample("sample");
+        else
+          await Promise.all(
+            sampleIds.map((pageId) => page({ pageId, tier: "draft" })),
+          );
         await change("preview_ready");
-        if (a.planFirst)
-          reuseSheet = await step.awaitEvent({
-            name: "purchase",
-            validator: v.boolean(),
-          });
-        else await step.awaitEvent({ name: "purchase" });
+        // Keep the same event name and step order for already illustrated previews.
+        let decision = await step.awaitEvent({ name: "purchase" });
+        let round = 0;
+        while (decision === "redraw" || decision === "redrawWithSheet") {
+          // Replay the original redraw with its saved operation IDs.
+          round++;
+          const pass = round === 1 ? "redraw" : `redraw-${round}`;
+          if (decision === "redrawWithSheet")
+            await invoke({ kind: "sheet", round: 0 }, `${pass}-sheet`);
+          await change("generating_drafts");
+          await drawSample(pass);
+          await change("preview_ready");
+          decision = await step.awaitEvent({ name: "purchase" });
+        }
+        if ((a.planFirst || round > 0) && typeof decision !== "boolean")
+          throw Error("Invalid purchase decision");
+        reuseSheet = (!!a.planFirst || round > 0) && decision === true;
       }
     }
     for (let round = 1; ; round++) {

@@ -1,6 +1,6 @@
 "use client";
 import type { Bible, Page, ratios } from "@embota/story-engine";
-import { ChevronLeft, ChevronRight, PencilLine } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, PencilLine } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import { useLanguage } from "@/components/language";
@@ -10,7 +10,7 @@ import { Preview } from "./spreads";
 import { Art } from "./studio";
 import { Figure, hasScarf, scarfColor, Wireframe } from "./wireframe";
 
-const team = [
+export const team = [
   ["fox", "Storyteller", "Story & dialogue"],
   ["owl", "Editor", "Pacing & read-through"],
   ["rabbit", "Designer", "Cast & palette"],
@@ -72,12 +72,49 @@ type Props = {
   original?: string;
   narration?: string;
   sheet?: string;
-  images?: (string | undefined)[];
-  illustrated?: boolean[];
+  sampleRedrawn?: boolean;
+  samples?: ({ url?: string; issues: string[] } | null)[];
   locked?: boolean;
   updatePage: (i: number, page: Page) => void;
   updateNote: (slug: string, note: string) => void;
 };
+function SampleNotice({ issues }: { issues: string[] }) {
+  const { t } = useLanguage();
+  const lettering = issues.some((issue) => issue.startsWith("lettering:"));
+  const identity = issues.some((issue) => issue.startsWith("identity:"));
+  return (
+    <div className="sample-notice" role="note">
+      <Info size={18} aria-hidden="true" />
+      <div>
+        <strong>{t("Preview only.")}</strong>{" "}
+        {t(
+          "We redraw and check each final page, but some mistakes may remain.",
+        )}
+        {lettering && (
+          <p>
+            {t(
+              "We spotted extra text in this picture. Editing the captions won’t remove it.",
+            )}
+          </p>
+        )}
+        {identity && (
+          <p>
+            {t(
+              "Check the characters on this page against the Designer’s reference sheet.",
+            )}
+          </p>
+        )}
+        {!lettering && !identity && issues.length > 0 && (
+          <p>
+            {t(
+              "We spotted a possible mismatch between this picture and the scene notes.",
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 function Source({ title, text }: { title: string; text?: string }) {
   return text ? (
     <details className="source-copy">
@@ -98,8 +135,8 @@ export function TeamDesk({
   original,
   narration,
   sheet,
-  images,
-  illustrated,
+  sampleRedrawn,
+  samples,
   locked,
   updatePage,
   updateNote,
@@ -115,8 +152,9 @@ export function TeamDesk({
   if (!page || !character) return null;
   const frame = Math.min(panel, page.vignettes.length - 1);
   const active = page.vignettes[frame];
-  const photo = images?.[at];
-  const isSample = !!illustrated?.[at];
+  const sample = samples?.[at];
+  const photo = sample?.url;
+  const isSample = !!sample;
   const name = (slug: string | null) =>
     cast.find((c) => c.slug === slug)?.name ?? t("Narrator");
   const script = pages.map((p) =>
@@ -214,9 +252,13 @@ export function TeamDesk({
               <>
                 <Art url={sheet} alt={t("Sample character sheet")} />
                 <small>
-                  {t(
-                    "Sample artwork stays as drawn. New notes apply to the next character sheet.",
-                  )}
+                  {sampleRedrawn
+                    ? t(
+                        "The free redraw is complete. Further changes apply to the paid book.",
+                      )
+                    : t(
+                        "Save your character notes, then use Redraw sample above to update this sheet and the sample pages.",
+                      )}
                 </small>
               </>
             )}
@@ -292,8 +334,9 @@ export function TeamDesk({
               />
             </label>
             <small>
+              {t("Describe how")} {character.name}{" "}
               {t(
-                "Your changes override conflicting design details. They apply across the book when the next character sheet is drawn.",
+                "should look throughout the book. These notes override the original design. For a change in just one panel, use Illustrator.",
               )}
             </small>
             <div className="cast-tabs">
@@ -378,7 +421,7 @@ export function TeamDesk({
           <aside className="card stack">
             <h3>
               {totalWords} {t(totalWords === 1 ? "word" : "words")} ·{" "}
-              {panelCount} {t("panels")}
+              {panelCount} {t(panelCount === 1 ? "panel" : "panels")}
             </h3>
             <p>
               {t(
@@ -424,9 +467,12 @@ export function TeamDesk({
             <div className="stage">
               {pager}
               {photo && !sketch ? (
-                <div className="proof marked" data-preview={t("Preview")}>
-                  <Preview scene={page} url={photo} />
-                </div>
+                <>
+                  <div className="proof marked" data-preview={t("Preview")}>
+                    <Preview scene={page} url={photo} />
+                  </div>
+                  <SampleNotice issues={sample.issues} />
+                </>
               ) : (
                 <Wireframe
                   page={page}
@@ -443,9 +489,13 @@ export function TeamDesk({
               )}
               <small className="hint">
                 {photo && !sketch
-                  ? t(
-                      "Sample artwork · Text updates here. Picture changes come with the final art.",
-                    )
+                  ? sampleRedrawn
+                    ? t(
+                        "Text updates immediately. Further picture changes apply to the paid book.",
+                      )
+                    : t(
+                        "Text updates immediately. To update the pictures, save your changes and choose Redraw sample above.",
+                      )
                   : t(
                       "Select a panel to edit it. The guides show placement and speakers. Final art will differ.",
                     )}

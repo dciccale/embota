@@ -58,6 +58,7 @@ async function start(
       reviewStoryboard: true,
       preview,
       planFirst: preview,
+      checkSample: preview,
       finishing: { autoRepair: true, skipDrafts: true },
     },
     { context, onComplete: internal.jobs.finish, startAsync: true },
@@ -96,13 +97,39 @@ export const preview = mutation({
     await start(ctx, { workspaceId, actorId, bookId }, book, true);
   },
 });
+export const grantTestSampleRedraws = internalMutation({
+  args: { bookId: v.id("books") },
+  handler: async (ctx, { bookId }) => {
+    if (process.env.CONVEX_SITE_URL !== developmentSite)
+      throw Error("Test redraws are development only.");
+    const book = await ctx.db.get("books", bookId);
+    if (
+      book?.edition !== "preview" ||
+      book.status !== "preview_ready" ||
+      !book.activeWorkflowId ||
+      !book.sampleRedrawn ||
+      book.pendingOrder
+    )
+      throw Error("Expected a completed sample redraw.");
+    await ctx.db.patch("books", bookId, { testSampleRedraws: 3 });
+  },
+});
 export const illustrateSample = mutation({
-  args: { bookId: v.id("books"), revision: v.number() },
-  handler: async (ctx, { bookId, revision }) => {
+  args: {
+    bookId: v.id("books"),
+    revision: v.number(),
+    redraw: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { bookId, revision, redraw }) => {
     const { workspaceId, actorId } = await requireWorkspace(ctx);
     const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    const testRedraws =
+      process.env.CONVEX_SITE_URL === developmentSite
+        ? (book.testSampleRedraws ?? 0)
+        : 0;
     if (
-      book.status !== "plan_ready" ||
+      book.status !== (redraw ? "preview_ready" : "plan_ready") ||
+      (redraw && book.sampleRedrawn && testRedraws < 1) ||
       book.edition !== "preview" ||
       book.pendingOrder ||
       book.revision !== revision ||
@@ -114,13 +141,25 @@ export const illustrateSample = mutation({
         "Reopen the book to check the latest sample status.",
       );
     await ctx.db.patch("books", bookId, {
-      status: "generating_bible",
+      status:
+        redraw && !book.sheetNeedsUpdate
+          ? "generating_drafts"
+          : "generating_bible",
+      ...(redraw ? { sampleRedrawn: true } : {}),
+      ...(redraw && book.sampleRedrawn
+        ? { testSampleRedraws: testRedraws - 1 }
+        : {}),
       updatedAt: Date.now(),
     });
     await workflow.sendEvent(ctx, {
       workflowId: book.activeWorkflowId,
-      name: "sample",
-      value: true,
+      // Existing samples are already suspended at the purchase decision.
+      name: redraw ? "purchase" : "sample",
+      value: redraw
+        ? book.sheetNeedsUpdate
+          ? "redrawWithSheet"
+          : "redraw"
+        : true,
     });
   },
 });

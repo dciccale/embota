@@ -168,6 +168,8 @@ export default defineSchema({
     narration: v.optional(s),
     firstDraft: v.optional(s),
     sheetNeedsUpdate: v.optional(b),
+    sampleRedrawn: v.optional(b),
+    testSampleRedraws: v.optional(n),
     styleSheet: v.optional(styleSheet),
     coverSpec: v.optional(coverSpec),
     sheetVersion: n,

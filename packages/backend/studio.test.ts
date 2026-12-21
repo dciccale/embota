@@ -19,6 +19,7 @@ import {
   vi,
 } from "vitest";
 import { api, components, internal } from "./convex/_generated/api";
+import { workflow as bookWorkflow } from "./convex/jobs";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
 
@@ -60,6 +61,7 @@ const pages = [1, 2].map((pageNumber) => ({
 }));
 const calls = vi.hoisted(() => ({
   narrate: vi.fn(),
+  storyboard: vi.fn(),
   illustrate: vi.fn(),
   design: vi.fn(),
   inspect: vi.fn(),
@@ -67,10 +69,6 @@ const calls = vi.hoisted(() => ({
 vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
   ...calls,
-  storyboard: async () => ({
-    value: structuredClone(pages),
-    usage: estimate(models.text, 10, 20),
-  }),
 }));
 vi.mock("./convex/storage", async (original) => ({
   ...(await original<typeof import("./convex/storage")>()),
@@ -110,6 +108,10 @@ describe("Book studio", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", undefined);
     vi.clearAllMocks();
     images.clear();
+    calls.storyboard.mockImplementation(async () => ({
+      value: structuredClone(pages),
+      usage: estimate(models.text, 10, 20),
+    }));
     calls.inspect.mockResolvedValue({
       value: [],
       usage: estimate(models.text, 20, 20),
@@ -325,6 +327,267 @@ describe("Book studio", () => {
         ],
       }),
     ).rejects.toThrow("Regenerate");
+  });
+  test("a sample checks identities, redraws the same pages once after reordering and stays gated", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, flush } = group();
+    calls.storyboard.mockResolvedValueOnce({
+      value: [...pages, { ...pages[0], pageNumber: 3 }],
+      usage: estimate(models.text, 10, 20),
+    });
+    const issue = "identity: The vehicle became human. Keep the vehicle body.";
+    calls.inspect.mockResolvedValueOnce({
+      value: [issue],
+      usage: estimate(models.text, 10, 20),
+    });
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      targetPageCount: 3,
+    });
+    const get = () => owner.query(api.books.get, { bookId });
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    await owner.mutation(api.billing.illustrateSample, { bookId, revision: 0 });
+    await flush();
+    const first = await get();
+    if (!first) throw Error("Missing sample");
+    expect(calls.inspect).toHaveBeenCalledTimes(2);
+    expect(first.pages.flatMap((p) => p.version?.qaIssues ?? [])).toEqual([
+      issue,
+    ]);
+    const revision = await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: first.book.revision,
+      pages: first.pages
+        .slice()
+        .reverse()
+        .map(({ _id, layout, vignettes }, i) => ({
+          id: _id,
+          layout,
+          pageNumber: i + 1,
+          vignettes: vignettes.map((v) => ({
+            ...v,
+            imageryPrompt: "Under a tree",
+          })),
+        })),
+    });
+    const redraw = () =>
+      owner.mutation(api.billing.illustrateSample, {
+        bookId,
+        revision,
+        redraw: true,
+      });
+    await expect(
+      owner.mutation(api.billing.illustrateSample, {
+        bookId,
+        revision: first.book.revision,
+        redraw: true,
+      }),
+    ).rejects.toThrow();
+    await redraw();
+    await expect(redraw()).rejects.toThrow();
+    await flush();
+    const updated = await get();
+    if (!updated) throw Error("Missing new sample");
+    expect(updated.book).toMatchObject({
+      status: "preview_ready",
+      edition: "preview",
+      sheetVersion: 1,
+      sampleRedrawn: true,
+    });
+    expect(updated.pages.map((p) => p.versionCount)).toEqual([0, 2, 2]);
+    expect(calls.illustrate).toHaveBeenCalledTimes(5);
+    expect(calls.inspect).toHaveBeenCalledTimes(4);
+    expect(
+      updated.pages.some((p) => p.version?.promptUsed.includes(issue)),
+    ).toBe(true);
+    expect(
+      updated.pages
+        .slice(1)
+        .every(
+          (p) =>
+            p.version?.qaPassed &&
+            p.version.promptUsed.includes("Under a tree"),
+        ),
+    ).toBe(true);
+    await expect(
+      owner.mutation(api.billing.illustrateSample, {
+        bookId,
+        revision: updated.book.revision,
+        redraw: true,
+      }),
+    ).rejects.toThrow();
+  });
+  test("only development can extend a used sample by three redraws", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, t, flush } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const get = async () => {
+      const story = await owner.query(api.books.get, { bookId });
+      if (!story) throw Error("Missing sample");
+      return story;
+    };
+    const grant = () =>
+      t.mutation(internal.billing.grantTestSampleRedraws, { bookId });
+    const redraw = (revision: number) =>
+      owner.mutation(api.billing.illustrateSample, {
+        bookId,
+        revision,
+        redraw: true,
+      });
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    await owner.mutation(api.billing.illustrateSample, { bookId, revision: 0 });
+    await flush();
+    await expect(grant()).rejects.toThrow("completed sample");
+    await redraw((await get()).book.revision);
+    await flush();
+    vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
+    await expect(grant()).rejects.toThrow("development only");
+    vi.stubEnv(
+      "CONVEX_SITE_URL",
+      "https://acrobatic-possum-399.eu-west-1.convex.site",
+    );
+    await grant();
+    for (const remaining of [3, 2, 1]) {
+      const { book, pages, characters } = await get();
+      expect(book.testSampleRedraws).toBe(remaining);
+      const revision = await owner.mutation(api.books.savePages, {
+        bookId,
+        revision: book.revision,
+        pages: pages.map(({ _id, layout, pageNumber, vignettes }) => ({
+          id: _id,
+          layout,
+          pageNumber,
+          vignettes,
+        })),
+        artNotes: [{ slug: "roque", note: `Draw ${remaining} stars` }],
+      });
+      await redraw(revision);
+      await expect(redraw(revision)).rejects.toThrow();
+      await flush();
+      const updated = await get();
+      expect(updated.book.status).toBe("preview_ready");
+      expect(updated.characters[0]?.sheetImageKey).not.toBe(
+        characters[0]?.sheetImageKey,
+      );
+      expect(updated.pages.map((p) => p.versionCount)).toEqual([
+        6 - remaining,
+        6 - remaining,
+      ]);
+      expect(updated.pages.every((p) => p.version?.qaPassed)).toBe(true);
+    }
+    const { book } = await get();
+    expect(book.testSampleRedraws).toBe(0);
+    expect(book.redraws).toBeUndefined();
+    await expect(redraw(book.revision)).rejects.toThrow();
+  });
+  test("an existing unchecked sample can redraw its sheet and pages and still resume on purchase", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, t, flush } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const get = () => owner.query(api.books.get, { bookId });
+    // Start the workflow with the arguments used before sample checks existed.
+    await t.run(async (ctx) => {
+      const book = await ctx.db.get("books", bookId);
+      if (!book) throw Error("No book");
+      const context = {
+        bookId,
+        workspaceId: book.workspaceId,
+        actorId: book.createdBy,
+      };
+      await ctx.db.insert("trials", { actorId: book.createdBy, bookId });
+      const activeWorkflowId = await bookWorkflow.start(
+        ctx,
+        internal.jobs.createBookWorkflow,
+        {
+          ...context,
+          keepNarration: true,
+          reviewStoryboard: true,
+          preview: true,
+          planFirst: true,
+          finishing: { autoRepair: true, skipDrafts: true },
+        },
+        { context, onComplete: internal.jobs.finish, startAsync: true },
+      );
+      await ctx.db.patch("books", bookId, {
+        activeWorkflowId,
+        edition: "preview",
+        status: "generating_bible",
+      });
+    });
+    await flush();
+    await owner.mutation(api.billing.illustrateSample, { bookId, revision: 0 });
+    await flush();
+    const first = await get();
+    if (!first) throw Error("Missing sample");
+    expect(calls.inspect).not.toHaveBeenCalled();
+    const note = "Keep the monster truck body in every panel.";
+    const revision = await owner.mutation(api.books.savePages, {
+      bookId,
+      revision: first.book.revision,
+      pages: first.pages.map(({ _id, layout, pageNumber, vignettes }) => ({
+        id: _id,
+        layout,
+        pageNumber,
+        vignettes,
+      })),
+      artNotes: [{ slug: "roque", note }],
+    });
+    await owner.mutation(api.billing.illustrateSample, {
+      bookId,
+      revision,
+      redraw: true,
+    });
+    await flush();
+    const updated = await get();
+    if (!updated) throw Error("Missing new sample");
+    const sheet = updated.characters[0]?.sheetImageKey;
+    expect(sheet).not.toBe(first.characters[0]?.sheetImageKey);
+    expect(updated.book).toMatchObject({
+      status: "preview_ready",
+      sheetVersion: 2,
+      sampleRedrawn: true,
+    });
+    expect(updated.book.sheetNeedsUpdate).toBeUndefined();
+    expect(calls.illustrate).toHaveBeenCalledTimes(6);
+    expect(calls.inspect).toHaveBeenCalledTimes(2);
+    expect(
+      calls.illustrate.mock.calls
+        .slice(3)
+        .every(
+          ([args]) =>
+            args.tier === "draft" &&
+            args.prompt.includes(note) &&
+            args.images.length === 1,
+        ),
+    ).toBe(true);
+    for (const p of updated.pages)
+      expect(p.version?.referenceKeys).toEqual([sheet]);
+    const plan = "storybook" as const;
+    const order = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan,
+    });
+    const ids = { orderId: order._id, sessionId: "cs_test_redrawn" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      bookId,
+      plan,
+      paid: true,
+      currency: "eur",
+      cents: 999,
+      orgId: order.workspaceId,
+    });
+    await flush();
+    expect((await get())?.book).toMatchObject({
+      status: "awaiting_character_approval",
+      edition: plan,
+      redraws: 3,
+      sheetVersion: 2,
+    });
+    expect(calls.illustrate).toHaveBeenCalledTimes(6);
   });
   test("a verified preview waits for a matching payment and grants redraws once", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");

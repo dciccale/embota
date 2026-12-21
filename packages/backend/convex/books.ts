@@ -438,7 +438,12 @@ export const run = mutation({
       const failure = steps.page.find((s) => s.runResult?.kind === "failed");
       await ctx.db.patch("books", bookId, {
         updatedBy: actorId,
-        status: "generating_finals",
+        status:
+          book.edition === "preview"
+            ? book.sheetVersion && !book.sheetNeedsUpdate
+              ? "generating_drafts"
+              : "generating_bible"
+            : "generating_finals",
         errorMessage: undefined,
       });
       await workflow.restart(ctx, book.activeWorkflowId, {
