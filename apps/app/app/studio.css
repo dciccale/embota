@@ -311,6 +311,15 @@ body:has(dialog[open]) {
   padding: 8vh 0;
 }
 
+.active-account {
+  width: min(100%, 420px);
+  text-align: center;
+}
+.active-account p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .manuscript {
   margin-bottom: 20px;
 }

@@ -7,10 +7,16 @@ import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ClerkReady } from "@/components/clerk-ready";
 import { LanguageSwitcher, useLanguage } from "@/components/language";
+import { OpeningBook } from "@/components/opening-book";
 import { useTask } from "@/components/studio";
 
 const key = "embota.pendingInvitation";
+function Waiting() {
+  const { t } = useLanguage();
+  return <OpeningBook>{t("Checking your invitation…")}</OpeningBook>;
+}
 function Join({ token }: { token: string }) {
   const { t } = useLanguage();
   const inspect = useMutation(api.invitations.preview);
@@ -33,7 +39,7 @@ function Join({ token }: { token: string }) {
       active = false;
     };
   }, [inspect, token]);
-  if (info === undefined) return <p>{t("Checking your invitation…")}</p>;
+  if (info === undefined) return <Waiting />;
   if (!info)
     return (
       <p role="alert">
@@ -105,7 +111,9 @@ export default function Invitation() {
       <section className="card stack">
         <span className="kicker">{t("Workspace invitation")}</span>
         {token === undefined || isLoading ? (
-          <p>{t("Opening invitation…")}</p>
+          <ClerkReady fallback={<Waiting />}>
+            <Waiting />
+          </ClerkReady>
         ) : !token ? (
           <p>{t("Open the complete invitation link you received.")}</p>
         ) : isAuthenticated ? (

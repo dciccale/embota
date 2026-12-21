@@ -1,20 +1,5 @@
-import { SignIn } from "@clerk/nextjs";
-import { BookOpen } from "lucide-react";
-import { LanguageSwitcher } from "@/components/language";
+import { Account } from "@/components/account";
+
 export default function Page() {
-  return (
-    <main className="account">
-      <a className="brand" href="/">
-        <BookOpen />
-        embota
-      </a>
-      <LanguageSwitcher />
-      <SignIn
-        path="/app/sign-in"
-        routing="path"
-        fallbackRedirectUrl="/app"
-        signUpFallbackRedirectUrl="/app"
-      />
-    </main>
-  );
+  return <Account mode="sign-in" />;
 }

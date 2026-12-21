@@ -1,19 +1,25 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
-
-// The invitation page saves the link fragment before starting Clerk sign-in.
-const isPublicRoute = createRouteMatcher([
-  "/sign-in(.*)",
-  "/sign-up(.*)",
-  "/invitations",
-  "/app/invitations",
-  "/app/sign-in(.*)",
-  "/app/sign-up(.*)",
-]);
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
+import { studioDestination } from "./auth-navigation";
 
 export default clerkMiddleware(async (auth, req) => {
-  if (!isPublicRoute(req)) {
-    await auth.protect();
+  const { pathname, searchParams } = req.nextUrl;
+  // The invitation page saves the link fragment before starting Clerk sign-in.
+  if (/^\/(?:app\/)?invitations\/?$/.test(pathname)) return;
+  if (/^\/(?:app\/)?sign-(in|up)(?:\/|$)/.test(pathname)) {
+    if (req.method === "GET" && (await auth()).userId) {
+      // The marketing site forwards /app to a different internal server.
+      // Use the public origin only to validate the return link.
+      const host = req.headers.get("x-forwarded-host");
+      const protocol = req.headers.get("x-forwarded-proto");
+      const origin =
+        host && protocol ? `${protocol}://${host}` : req.nextUrl.origin;
+      const path = studioDestination(searchParams.get("redirect_url"), origin);
+      return NextResponse.redirect(new URL(path, req.url));
+    }
+    return;
   }
+  await auth.protect();
 });
 
 export const config = {
