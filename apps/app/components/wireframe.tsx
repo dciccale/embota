@@ -1,4 +1,5 @@
 import { geometry, type Page, ratios } from "@embota/story-engine";
+import { useLanguage } from "./language";
 
 type Panel = Page["vignettes"][number];
 type Character = {
@@ -254,6 +255,7 @@ export function Wireframe({
   selected?: number;
   pick?: (i: number) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <div
       className="sketch-page"
@@ -296,7 +298,7 @@ export function Wireframe({
             style={style}
             key={panel.vignetteId}
             aria-pressed={i === selected}
-            aria-label={`Edit panel ${i + 1}. ${panel.bubbleText || panel.imageryPrompt}`}
+            aria-label={`${t("Edit panel")} ${i + 1}. ${panel.bubbleText || panel.imageryPrompt}`}
             onClick={() => pick(i)}
           >
             {content}

@@ -6,6 +6,8 @@ import {
   geometry,
   type Page,
 } from "@embota/story-engine";
+import { useLanguage } from "@/components/language";
+import type { Message } from "./messages";
 
 type Layout = Page["layout"];
 const modes = {
@@ -25,7 +27,7 @@ const modes = {
     sample: ["three-panel", "grid-four"],
     hint: "Tell most scenes in a sequence of panels.",
   },
-} satisfies Record<Brief["composition"], { sample: Layout[]; hint: string }>;
+} satisfies Record<Brief["composition"], { sample: Layout[]; hint: Message }>;
 
 export function LayoutIcon({ layout }: { layout: Layout }) {
   return (
@@ -50,9 +52,10 @@ export function LayoutIcon({ layout }: { layout: Layout }) {
 }
 
 export function CompositionPicker() {
+  const { t, label } = useLanguage();
   return (
     <fieldset className="composition fields">
-      <legend>Page composition</legend>
+      <legend>{t("Page composition")}</legend>
       {compositions.map((mode) => {
         const { sample, hint } = modes[mode];
         return (
@@ -71,8 +74,8 @@ export function CompositionPicker() {
                 />
               ))}
             </span>
-            {compositionLabels[mode]}
-            <small>{hint}</small>
+            {label(compositionLabels[mode])}
+            <small>{t(hint)}</small>
           </label>
         );
       })}

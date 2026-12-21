@@ -2,6 +2,7 @@
 import type { Bible, Page } from "@embota/story-engine";
 import Link from "next/link";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { Studio } from "@/components/studio";
 import { TeamDesk } from "@/components/team-desk";
 
@@ -110,6 +111,7 @@ const sample: Page[] = [
 ];
 
 export default function Sample() {
+  const { t } = useLanguage();
   const [pages, setPages] = useState(sample);
   const [notes, setNotes] = useState<Record<string, string>>({});
   return (
@@ -117,11 +119,14 @@ export default function Sample() {
       <section className="workshop">
         <div className="work-title">
           <div>
-            <span className="kicker">Practice book · Three-page excerpt</span>
-            <h1>Dandy’s first slice</h1>
+            <span className="kicker">
+              {t("Practice book · Three-page excerpt")}
+            </span>
+            <h1>{t("Dandy’s first slice")}</h1>
             <p>
-              Try editing a panel or changing Dandy’s scarf. Changes stay here
-              until you leave. Your free preview stays available.
+              {t(
+                "Try editing a panel or changing Dandy’s scarf. Changes stay here until you leave. Your free preview stays available.",
+              )}
             </p>
           </div>
           <div className="cluster">
@@ -132,10 +137,10 @@ export default function Sample() {
                 setNotes({});
               }}
             >
-              Reset sample
+              {t("Reset sample")}
             </button>
             <Link className="button primary" href="/books/new">
-              Start my book →
+              {t("Start my book →")}
             </Link>
           </div>
         </div>

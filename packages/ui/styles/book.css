@@ -185,3 +185,43 @@ img {
     padding: 10px 15px;
   }
 }
+
+button.language-trigger {
+  padding: 8px 6px;
+  min-height: 40px;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  color: var(--ink);
+}
+button.language-trigger:hover:enabled,
+button.language-trigger[data-state="open"] {
+  background: #19374b0d;
+  transform: none;
+}
+.language-menu {
+  z-index: 100;
+  min-width: 154px;
+  padding: 5px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 8px 30px #19374b1a;
+}
+.language-menu [role="menuitem"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 750;
+}
+.language-menu [aria-current] {
+  color: var(--green);
+}
+.language-menu [data-highlighted] {
+  outline: none;
+  background: #eaf3ef;
+}

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
 import { type Story, useUnsavedChanges } from "./studio";
 import { TeamStrip } from "./team-desk";
@@ -39,12 +40,13 @@ function initial({ book: b }: Story) {
   };
 }
 export function Draft({ story }: { story: Story }) {
+  const { t, label, readerLabels } = useLanguage();
   const { book } = story;
   const options = useQuery(api.billing.options, {});
   const save = useMutation(api.books.saveDraft);
   const [data, set] = useState(() => initial(story));
   const [saved, markSaved] = useState(data);
-  const [failure, fail] = useState("");
+  const [failure, fail] = useState(false);
   const [saving, markSaving] = useState(false);
   const [tab, go] = useState<"write" | "plan" | "read">("write");
   const rev = useRef(book.revision);
@@ -53,9 +55,9 @@ export function Draft({ story }: { story: Story }) {
   const dirty = data !== saved;
   const locked = !!story.pendingPlan;
   const stale = !saving && book.revision !== rev.current;
-  const title = data.title.trim() || "Untitled story";
+  const title = data.title.trim() || t("Untitled story");
   function change(patch: Partial<typeof data>) {
-    fail("");
+    fail(false);
     set((prev) => ({ ...prev, ...patch }));
   }
   function update(patch: Partial<Plan>) {
@@ -79,7 +81,7 @@ export function Draft({ story }: { story: Story }) {
     if (
       n < plan.length &&
       plan.slice(n).some((p) => p.caption || p.scene) &&
-      !confirm("Remove the notes and text on these pages?")
+      !confirm(t("Remove the notes and text on these pages?"))
     )
       return;
     change({
@@ -101,9 +103,7 @@ export function Draft({ story }: { story: Story }) {
         });
         markSaved(data);
       } catch {
-        fail(
-          "Could not save your draft. Check your connection or reopen the book if someone else changed it.",
-        );
+        fail(true);
       } finally {
         markSaving(false);
       }
@@ -137,7 +137,9 @@ export function Draft({ story }: { story: Story }) {
     if (
       plan.some((p) => p.caption) &&
       !confirm(
-        "Replace all opening captions with the current manuscript? Your illustration notes will stay.",
+        t(
+          "Replace all opening captions with the current manuscript? Your illustration notes will stay.",
+        ),
       )
     )
       return;
@@ -148,40 +150,40 @@ export function Draft({ story }: { story: Story }) {
     go("plan");
   }
   function promptFor(i: number) {
-    if (plan.length === 1) return "What moment brings this story to life?";
-    if (!i) return "Where does your story begin?";
-    if (i === plan.length - 1) return "How does the story end?";
-    if (i === Math.floor(plan.length / 2)) return "What changes everything?";
+    if (plan.length === 1) return t("What moment brings this story to life?");
+    if (!i) return t("Where does your story begin?");
+    if (i === plan.length - 1) return t("How does the story end?");
+    if (i === Math.floor(plan.length / 2)) return t("What changes everything?");
     return i < plan.length / 2
-      ? "What does your character want?"
-      : "What does your character do next?";
+      ? t("What does your character want?")
+      : t("What does your character do next?");
   }
   const lines = plan.map((page, i) => page.caption || suggestions[i]);
   const tabs = [
-    ["write", "Story", FilePenLine],
-    ["plan", "Page plan", Layers],
-    ["read", "Preview", BookOpen],
+    ["write", t("Story"), FilePenLine],
+    ["plan", t("Page plan"), Layers],
+    ["read", t("Preview"), BookOpen],
   ] as const;
   return (
     <section className="workshop">
       <div className="work-title">
         <div>
-          <span className="kicker">Free draft</span>
+          <span className="kicker">{t("Free draft")}</span>
           <h1>{title}</h1>
         </div>
         <div role="status" className="save-state">
           {locked ? (
-            "Checkout pending"
+            t("Checkout pending")
           ) : !data.userPrompt.trim() ? (
-            "Add a story to save"
+            t("Add a story to save")
           ) : failure ? (
-            "Unsaved"
+            t("Unsaved")
           ) : dirty ? (
-            "Saving…"
+            t("Saving…")
           ) : (
             <>
               <Check size={16} />
-              Saved to library
+              {t("Saved to library")}
             </>
           )}
         </div>
@@ -204,25 +206,29 @@ export function Draft({ story }: { story: Story }) {
       </div>
       {failure && (
         <p className="error">
-          {failure}{" "}
-          <button type="button" onClick={() => fail("")}>
-            Try again
+          {t(
+            "Could not save your draft. Check your connection or reopen the book if someone else changed it.",
+          )}{" "}
+          <button type="button" onClick={() => fail(false)}>
+            {t("Try again")}
           </button>
         </p>
       )}
       {stale && !failure && (
         <p className="error">
-          This draft changed in another window. Reload to see the latest version
-          before continuing.
+          {t(
+            "This draft changed in another window. Reload to see the latest version before continuing.",
+          )}
         </p>
       )}
-      {locked && <p>Resume or cancel checkout to unlock this draft.</p>}
+      {locked && <p>{t("Resume or cancel checkout to unlock this draft.")}</p>}
       {tab === "read" ? (
         <section className="stage">
           <Reader
+            labels={readerLabels}
             pages={[
               <div className="paper-cover" key="title">
-                <span>Working title</span>
+                <span>{t("Working title")}</span>
                 <h2>{title}</h2>
                 {!data.keepNarration && (
                   <div>
@@ -232,12 +238,14 @@ export function Draft({ story }: { story: Story }) {
                   </div>
                 )}
                 <small>
-                  {plan.length} pages · {data.artStylePreset}
+                  {plan.length} {t("pages ·")} {label(data.artStylePreset)}
                 </small>
               </div>,
               ...plan.map((p, i) => (
                 <div className="paper-page" key={"page-" + String(i + 1)}>
-                  <small>Page {i + 1}</small>
+                  <small>
+                    {t("Page")} {i + 1}
+                  </small>
                   <p>{lines[i] || p.scene || promptFor(i)}</p>
                   {lines[i] && p.scene && <em>{p.scene}</em>}
                   <button
@@ -247,7 +255,7 @@ export function Draft({ story }: { story: Story }) {
                       go("plan");
                     }}
                   >
-                    Edit page {i + 1}
+                    {t("Edit page")} {i + 1}
                   </button>
                 </div>
               )),
@@ -255,8 +263,12 @@ export function Draft({ story }: { story: Story }) {
           />
           <p className="hint">
             {plan.every((p) => !p.caption && !p.scene) && !data.keepNarration
-              ? "Turn the page for writing prompts. Choose Edit page to add your own words, or let the storyteller expand your idea when you ask the team to plan your book."
-              : "Text preview · Unwritten pages show suggestions. Only your captions are fixed when you ask the team to plan your book."}
+              ? t(
+                  "Turn the page for writing prompts. Choose Edit page to add your own words, or let the storyteller expand your idea when you ask the team to plan your book.",
+                )
+              : t(
+                  "Text preview · Unwritten pages show suggestions. Only your captions are fixed when you ask the team to plan your book.",
+                )}
           </p>
         </section>
       ) : (
@@ -265,12 +277,12 @@ export function Draft({ story }: { story: Story }) {
             <>
               <div className="sheet stack">
                 <label>
-                  Book title
+                  {t("Book title")}
                   <input
                     value={data.title}
                     maxLength={140}
                     onChange={(e) => change({ title: e.target.value })}
-                    placeholder="Give your book a title"
+                    placeholder={t("Give your book a title")}
                   />
                 </label>
                 <div className="segmented">
@@ -279,20 +291,20 @@ export function Draft({ story }: { story: Story }) {
                     aria-pressed={!data.keepNarration}
                     onClick={() => change({ keepNarration: false })}
                   >
-                    Start with an idea
+                    {t("Start with an idea")}
                   </button>
                   <button
                     type="button"
                     aria-pressed={data.keepNarration}
                     onClick={() => change({ keepNarration: true })}
                   >
-                    Use my manuscript
+                    {t("Use my manuscript")}
                   </button>
                 </div>
                 <label>
                   {data.keepNarration
-                    ? "Your manuscript"
-                    : "What happens in your story?"}
+                    ? t("Your manuscript")
+                    : t("What happens in your story?")}
                   <textarea
                     className="writing"
                     value={data.userPrompt}
@@ -303,31 +315,36 @@ export function Draft({ story }: { story: Story }) {
                 </label>
                 {!data.userPrompt.trim() && (
                   <span className="error">
-                    Add an idea or manuscript to save.
+                    {t("Add an idea or manuscript to save.")}
                   </span>
                 )}
                 <small>
                   {data.keepNarration
-                    ? "Separate paragraphs with a line break to sketch page turns."
-                    : "We’ll expand this idea into a story when you ask the team to plan your book. You can keep writing for free."}
+                    ? t(
+                        "Separate paragraphs with a line break to sketch page turns.",
+                      )
+                    : t(
+                        "We’ll expand this idea into a story when you ask the team to plan your book. You can keep writing for free.",
+                      )}
                 </small>
                 {data.keepNarration &&
                   data.userPrompt.trim() &&
                   (canSplit ? (
                     <>
                       <button type="button" onClick={splitManuscript}>
-                        Copy manuscript into page captions
+                        {t("Copy manuscript into page captions")}
                       </button>
                       <small>
-                        Each caption is editable. Later changes to the
-                        manuscript won’t replace your captions.
+                        {t(
+                          "Each caption is editable. Later changes to the manuscript won’t replace your captions.",
+                        )}
                       </small>
                     </>
                   ) : (
                     <small>
-                      For editable captions, add more pages or shorten each
-                      section to 180 characters or less. Your full manuscript
-                      stays here.
+                      {t(
+                        "For editable captions, add more pages or shorten each section to 180 characters or less. Your full manuscript stays here.",
+                      )}
                     </small>
                   ))}
                 <button
@@ -335,17 +352,17 @@ export function Draft({ story }: { story: Story }) {
                   className="next-action"
                   onClick={() => go("plan")}
                 >
-                  Plan individual pages →
+                  {t("Plan individual pages →")}
                 </button>
               </div>
               <aside className="card stack">
                 <h3>
-                  <Settings2 size={21} /> Book settings
+                  <Settings2 size={21} /> {t("Book settings")}
                 </h3>
                 <label>
-                  Illustration style
+                  {t("Illustration style")}
                   <select
-                    value={data.artStylePreset}
+                    value={label(data.artStylePreset)}
                     onChange={(e) => change({ artStylePreset: e.target.value })}
                   >
                     {[
@@ -355,12 +372,14 @@ export function Draft({ story }: { story: Story }) {
                       "Colored pencil",
                       "Vintage comic",
                     ].map((v) => (
-                      <option key={v}>{v}</option>
+                      <option key={v} value={v}>
+                        {label(v)}
+                      </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Composition
+                  {t("Composition")}
                   <select
                     value={data.composition}
                     onChange={(e) =>
@@ -371,13 +390,13 @@ export function Draft({ story }: { story: Story }) {
                   >
                     {compositions.map((v) => (
                       <option key={v} value={v}>
-                        {compositionLabels[v]}
+                        {label(compositionLabels[v])}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Page shape
+                  {t("Page shape")}
                   <select
                     value={data.aspectRatio}
                     onChange={(e) =>
@@ -386,14 +405,14 @@ export function Draft({ story }: { story: Story }) {
                       })
                     }
                   >
-                    <option value="landscape">Landscape</option>
-                    <option value="square">Square</option>
-                    <option value="portrait">Portrait</option>
+                    <option value="landscape">{t("Landscape")}</option>
+                    <option value="square">{t("Square")}</option>
+                    <option value="portrait">{t("Portrait")}</option>
                   </select>
                 </label>
                 <div className="fields">
                   <label>
-                    Pages
+                    {t("Pages")}
                     <select
                       value={plan.length}
                       onChange={(e) => resize(Number(e.target.value))}
@@ -404,7 +423,7 @@ export function Draft({ story }: { story: Story }) {
                     </select>
                   </label>
                   <label>
-                    Reader age
+                    {t("Reader age")}
                     <select
                       value={data.ageGroup}
                       onChange={(e) =>
@@ -418,7 +437,7 @@ export function Draft({ story }: { story: Story }) {
                   </label>
                 </div>
                 <label>
-                  Language
+                  {t("Language")}
                   <select
                     value={data.language}
                     onChange={(e) => change({ language: e.target.value })}
@@ -444,12 +463,14 @@ export function Draft({ story }: { story: Story }) {
             <>
               <section className="sheet stack">
                 <div className="row">
-                  <h2>Page {at + 1}</h2>
+                  <h2>
+                    {t("Page")} {at + 1}
+                  </h2>
                   <div className="cluster">
                     <button
                       type="button"
-                      aria-label="Move caption and notes earlier"
-                      title="Move caption and notes earlier"
+                      aria-label={t("Move caption and notes earlier")}
+                      title={t("Move caption and notes earlier")}
                       disabled={at === 0}
                       onClick={() => move(-1)}
                     >
@@ -457,8 +478,8 @@ export function Draft({ story }: { story: Story }) {
                     </button>
                     <button
                       type="button"
-                      aria-label="Move caption and notes later"
-                      title="Move caption and notes later"
+                      aria-label={t("Move caption and notes later")}
+                      title={t("Move caption and notes later")}
                       disabled={at === plan.length - 1}
                       onClick={() => move(1)}
                     >
@@ -467,7 +488,7 @@ export function Draft({ story }: { story: Story }) {
                   </div>
                 </div>
                 <label>
-                  Opening caption
+                  {t("Opening caption")}
                   <textarea
                     rows={3}
                     value={plan[at]?.caption ?? ""}
@@ -477,18 +498,22 @@ export function Draft({ story }: { story: Story }) {
                   />
                 </label>
                 <label>
-                  What should the illustration show?
+                  {t("What should the illustration show?")}
                   <textarea
                     rows={5}
                     value={plan[at]?.scene ?? ""}
                     maxLength={1000}
-                    placeholder="Where is your character? What are they doing?"
+                    placeholder={t(
+                      "Where is your character? What are they doing?",
+                    )}
                     onChange={(e) => update({ scene: e.target.value })}
                   />
                 </label>
                 <p>
-                  {plan[at]?.caption.length ?? 0}/180 characters · We keep your
-                  opening caption. Leave it blank for the storyteller.
+                  {plan[at]?.caption.length ?? 0}
+                  {t(
+                    "/180 characters · We keep your opening caption. Leave it blank for the storyteller.",
+                  )}
                 </p>
                 <div className="row">
                   <button
@@ -496,7 +521,7 @@ export function Draft({ story }: { story: Story }) {
                     disabled={!at}
                     onClick={() => pick(at - 1)}
                   >
-                    Previous
+                    {t("Previous")}
                   </button>
                   <button
                     type="button"
@@ -504,16 +529,19 @@ export function Draft({ story }: { story: Story }) {
                       at === plan.length - 1 ? go("read") : pick(at + 1)
                     }
                   >
-                    {at === plan.length - 1 ? "Preview book" : "Next page"} →
+                    {at === plan.length - 1
+                      ? t("Preview book")
+                      : t("Next page")}{" "}
+                    →
                   </button>
                 </div>
               </section>
               <aside className="card stack">
-                <h3>Page plan</h3>
+                <h3>{t("Page plan")}</h3>
                 {canSplit &&
                   plan.some((p, i) => !p.caption && suggestions[i]) && (
                     <button type="button" onClick={splitManuscript}>
-                      Copy manuscript into captions
+                      {t("Copy manuscript into captions")}
                     </button>
                   )}
                 <div className="plan-list">
@@ -539,7 +567,7 @@ export function Draft({ story }: { story: Story }) {
                     pick(plan.length);
                   }}
                 >
-                  + Add page
+                  {t("+ Add page")}
                 </button>
               </aside>
             </>
@@ -547,14 +575,14 @@ export function Draft({ story }: { story: Story }) {
         </fieldset>
       )}
       <div className="row">
-        <h3>Your creative team</h3>
+        <h3>{t("Your creative team")}</h3>
         <Link
           className="edit-link"
           href="/sample"
           target="_blank"
           rel="noreferrer"
         >
-          Try the Dandy editor ↗
+          {t("Try the Dandy editor ↗")}
         </Link>
       </div>
       <TeamStrip />
@@ -562,9 +590,13 @@ export function Draft({ story }: { story: Story }) {
         <Sparkles size={20} />
         <p>
           {options?.used
-            ? "Your illustrated trial has been used. Keep writing, rearranging and previewing this draft for free."
-            : "One free preview per verified account. Review each page with the team, edit the dialogue and direct your characters. Then ask for up to two illustrated pages before you pay."}{" "}
-          Final books start at €9.99, paid once.
+            ? t(
+                "Your illustrated trial has been used. Keep writing, rearranging and previewing this draft for free.",
+              )
+            : t(
+                "One free preview per verified account. Review each page with the team, edit the dialogue and direct your characters. Then ask for up to two illustrated pages before you pay.",
+              )}{" "}
+          {t("Final books start at €9.99, paid once.")}
         </p>
       </div>
     </section>

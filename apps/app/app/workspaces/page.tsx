@@ -14,10 +14,12 @@ import {
 import Link from "next/link";
 import { useState } from "react";
 import { Invitations } from "@/components/invitations";
+import { useLanguage } from "@/components/language";
 import { Studio, useTask } from "@/components/studio";
 
 type Workspace = NonNullable<FunctionReturnType<typeof api.workspaces.current>>;
 function Libraries({ active }: { active: Workspace }) {
+  const { t } = useLanguage();
   const { results, status, loadMore } = usePaginatedQuery(
     api.workspaces.list,
     {},
@@ -28,8 +30,8 @@ function Libraries({ active }: { active: Workspace }) {
   const task = useTask();
   return (
     <aside className="card stack library-picker">
-      <h2>Workspaces</h2>
-      <nav aria-label="Switch workspace">
+      <h2>{t("Workspaces")}</h2>
+      <nav aria-label={t("Switch workspace")}>
         {results.map((item) => (
           <button
             type="button"
@@ -43,10 +45,10 @@ function Libraries({ active }: { active: Workspace }) {
           >
             {item.personal ? <LockKeyhole size={18} /> : <Users size={18} />}
             <span>
-              {item.name}
+              {item.personal ? t("Personal library") : item.name}
               <small>
-                {item.personal ? "Private" : item.role}
-                {item.isDefault ? " · Default" : ""}
+                {item.personal ? t("Private") : t(item.role)}
+                {item.isDefault ? t(" · Default") : ""}
               </small>
             </span>
             {active.workspaceId === item.workspaceId ? (
@@ -58,7 +60,7 @@ function Libraries({ active }: { active: Workspace }) {
         ))}
         {status === "CanLoadMore" && (
           <button type="button" onClick={() => loadMore(20)}>
-            Show more
+            {t("Show more")}
           </button>
         )}
       </nav>
@@ -75,16 +77,16 @@ function Libraries({ active }: { active: Workspace }) {
         }}
       >
         <label>
-          New shared workspace
+          {t("New shared workspace")}
           <input
             name="name"
             required
             maxLength={64}
-            placeholder="The García family"
+            placeholder={t("The García family")}
           />
         </label>
         <button disabled={task.busy} className="primary" type="submit">
-          <Plus size={16} /> Create workspace
+          <Plus size={16} /> {t("Create workspace")}
         </button>
       </form>
       {task.notice}
@@ -92,6 +94,7 @@ function Libraries({ active }: { active: Workspace }) {
   );
 }
 function Members({ active }: { active: Workspace }) {
+  const { t } = useLanguage();
   const { workspaceId, role } = active;
   const { results, status, loadMore } = usePaginatedQuery(
     api.workspaces.members,
@@ -104,12 +107,11 @@ function Members({ active }: { active: Workspace }) {
   const task = useTask();
   return (
     <section className="card stack">
-      <h2>People</h2>
+      <h2>{t("People")}</h2>
       <p className="quiet">
-        Members can create, edit and export all books in this workspace. They
-        can delete their own books. Admins can also rename the workspace, manage
-        members and delete any book. Only the owner can assign roles, transfer
-        ownership or delete the workspace.
+        {t(
+          "Members can create, edit and export all books in this workspace. They can delete their own books. Admins can also rename the workspace, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the workspace.",
+        )}
       </p>
       {results.map((person) => {
         const target = { workspaceId, targetUserId: person.userId };
@@ -125,7 +127,7 @@ function Members({ active }: { active: Workspace }) {
               <div>
                 <strong>
                   {person.name}
-                  {person.self ? " (you)" : ""}
+                  {person.self ? t(" (you)") : ""}
                 </strong>
                 {person.email && <small>{person.email}</small>}
               </div>
@@ -133,7 +135,7 @@ function Members({ active }: { active: Workspace }) {
             <div className="row compact">
               {owner ? (
                 <select
-                  aria-label={"Role for " + person.name}
+                  aria-label={t("Role for ") + person.name}
                   value={person.role}
                   disabled={task.busy}
                   onChange={(event) => {
@@ -142,11 +144,11 @@ function Members({ active }: { active: Workspace }) {
                     task.run(() => change({ ...target, role }));
                   }}
                 >
-                  <option value="member">Member</option>
-                  <option value="admin">Admin</option>
+                  <option value="member">{t("Member")}</option>
+                  <option value="admin">{t("Admin")}</option>
                 </select>
               ) : (
-                <span className="badge">{person.role}</span>
+                <span className="badge">{t(person.role)}</span>
               )}
               {owner && (
                 <button
@@ -155,15 +157,17 @@ function Members({ active }: { active: Workspace }) {
                   onClick={() => {
                     if (
                       confirm(
-                        "Make " +
+                        t("Make ") +
                           person.name +
-                          " the owner? You will become an admin and lose control of ownership.",
+                          t(
+                            " the owner? You will become an admin and lose control of ownership.",
+                          ),
                       )
                     )
                       task.run(() => transfer(target));
                   }}
                 >
-                  <Crown size={15} /> Transfer
+                  <Crown size={15} /> {t("Transfer")}
                 </button>
               )}
               {canRemove && (
@@ -174,15 +178,17 @@ function Members({ active }: { active: Workspace }) {
                   onClick={() => {
                     if (
                       confirm(
-                        "Remove " +
+                        t("Remove ") +
                           person.name +
-                          " from this workspace? Their books will stay here.",
+                          t(
+                            " from this workspace? Their books will stay here.",
+                          ),
                       )
                     )
                       task.run(() => remove(target));
                   }}
                 >
-                  Remove
+                  {t("Remove")}
                 </button>
               )}
             </div>
@@ -191,7 +197,7 @@ function Members({ active }: { active: Workspace }) {
       })}
       {status === "CanLoadMore" && (
         <button type="button" onClick={() => loadMore(20)}>
-          More people
+          {t("More people")}
         </button>
       )}
       {task.notice}
@@ -199,6 +205,7 @@ function Members({ active }: { active: Workspace }) {
   );
 }
 function Settings({ active }: { active: Workspace }) {
+  const { t } = useLanguage();
   const { workspaceId, role, name, personal } = active;
   const rename = useMutation(api.workspaces.rename);
   const setDefault = useMutation(api.workspaces.setDefault);
@@ -210,18 +217,22 @@ function Settings({ active }: { active: Workspace }) {
     <div className="stack workspace-detail">
       <section className="card stack workspace-intro">
         <span className="kicker">
-          {personal ? "Only you" : role}
-          {active.isDefault ? " · Default workspace" : ""}
+          {personal ? t("Only you") : t(role)}
+          {active.isDefault ? t(" · Default workspace") : ""}
         </span>
-        <h1>{name}</h1>
+        <h1>{personal ? t("Personal library") : name}</h1>
         <p>
           {personal
-            ? "Only you can open these books. Create a shared workspace to write with others. Your private books stay here."
-            : "Everyone here can see the books, character references and photos in this library. Your personal library stays private."}
+            ? t(
+                "Only you can open these books. Create a shared workspace to write with others. Your private books stay here.",
+              )
+            : t(
+                "Everyone here can see the books, character references and photos in this library. Your personal library stays private.",
+              )}
         </p>
         <div className="row compact">
           <Link className="button primary" href="/">
-            <Library size={16} /> Open books
+            <Library size={16} /> {t("Open books")}
           </Link>
           {!active.isDefault && (
             <button
@@ -229,13 +240,13 @@ function Settings({ active }: { active: Workspace }) {
               disabled={task.busy}
               onClick={() => task.run(() => setDefault({ workspaceId }))}
             >
-              Make default
+              {t("Make default")}
             </button>
           )}
         </div>
         {!personal && role !== "member" && (
           <details>
-            <summary>Rename workspace</summary>
+            <summary>{t("Rename workspace")}</summary>
             <form
               className="inline-form"
               onSubmit={(event) => {
@@ -249,7 +260,7 @@ function Settings({ active }: { active: Workspace }) {
               }}
             >
               <label>
-                Workspace name
+                {t("Workspace name")}
                 <input
                   key={name}
                   name="name"
@@ -259,7 +270,7 @@ function Settings({ active }: { active: Workspace }) {
                 />
               </label>
               <button type="submit" disabled={task.busy}>
-                Save name
+                {t("Save name")}
               </button>
             </form>
           </details>
@@ -276,13 +287,16 @@ function Settings({ active }: { active: Workspace }) {
       {!personal &&
         (role === "owner" ? (
           <details className="card stack">
-            <summary className="danger">Delete workspace</summary>
+            <summary className="danger">{t("Delete workspace")}</summary>
             <p>
-              This permanently removes all books, artwork and exports for
-              everyone. Transfer ownership first if you only want to leave.
+              {t(
+                "This permanently removes all books, artwork and exports for everyone. Transfer ownership first if you only want to leave.",
+              )}
             </p>
             <label>
-              Type “{name}” to confirm
+              {t("Type “")}
+              {name}
+              {t("” to confirm")}
               <input
                 autoComplete="off"
                 value={confirmation}
@@ -297,7 +311,7 @@ function Settings({ active }: { active: Workspace }) {
                 task.run(() => remove({ workspaceId, confirmation }))
               }
             >
-              Delete workspace and books
+              {t("Delete workspace and books")}
             </button>
           </details>
         ) : (
@@ -308,15 +322,15 @@ function Settings({ active }: { active: Workspace }) {
             onClick={() => {
               if (
                 confirm(
-                  "Leave " +
+                  t("Leave ") +
                     name +
-                    "? You will lose access. The books will stay here.",
+                    t("? You will lose access. The books will stay here."),
                 )
               )
                 task.run(() => leave({ workspaceId }));
             }}
           >
-            Leave workspace
+            {t("Leave workspace")}
           </button>
         ))}
       {task.notice}
@@ -324,8 +338,9 @@ function Settings({ active }: { active: Workspace }) {
   );
 }
 function Directory() {
+  const { t } = useLanguage();
   const active = useQuery(api.workspaces.current, {});
-  if (!active) return <p>Opening workspaces…</p>;
+  if (!active) return <p>{t("Opening workspaces…")}</p>;
   return (
     <div className="workspace-layout">
       <Libraries active={active} />

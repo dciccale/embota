@@ -26,6 +26,7 @@ import {
 import { useMutation } from "convex/react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { LayoutIcon } from "./composition";
 import { Art, type Story, useTask, useUnsavedChanges } from "./studio";
 export type Scene = Page & { id: Story["pages"][number]["_id"] };
@@ -48,12 +49,15 @@ export function Fields<T extends Page>({
   panelIndex?: number;
   layout?: boolean;
 }) {
+  const { t, lang, label } = useLanguage();
   function setLayout(next: Page["layout"]) {
     const removed = scene.vignettes.slice(counts[next]);
     if (
       removed.some((v) => v.bubbleText || v.imageryPrompt) &&
       !window.confirm(
-        `This layout removes ${removed.length === 1 ? "the last panel and its text" : `the last ${removed.length} panels and their text`}. Change layout?`,
+        lang === "es"
+          ? `Se ${removed.length === 1 ? "eliminará la última viñeta" : `eliminarán las últimas ${removed.length} viñetas`} y su texto. ¿Cambiar la distribución?`
+          : `This layout removes ${removed.length === 1 ? "the last panel and its text" : `the last ${removed.length} panels and their text`}. Change layout?`,
       )
     )
       return;
@@ -76,7 +80,7 @@ export function Fields<T extends Page>({
     <>
       {layout && (
         <label>
-          Layout
+          {t("Layout")}
           <span className="layout-picker">
             <LayoutIcon layout={scene.layout} />
             <select
@@ -87,7 +91,7 @@ export function Fields<T extends Page>({
             >
               {layouts.map((l) => (
                 <option key={l} value={l}>
-                  {layoutDescriptions[l]}
+                  {label(layoutDescriptions[l])}
                 </option>
               ))}
             </select>
@@ -107,10 +111,12 @@ export function Fields<T extends Page>({
         return (
           <fieldset key={panel.vignetteId}>
             {scene.vignettes.length > 1 && panelIndex === undefined && (
-              <legend>Panel {i + 1}</legend>
+              <legend>
+                {t("Panel")} {i + 1}
+              </legend>
             )}
             <label>
-              Dialogue or caption
+              {t("Dialogue or caption")}
               <textarea
                 value={panel.bubbleText}
                 maxLength={180}
@@ -119,7 +125,7 @@ export function Fields<T extends Page>({
             </label>
             <div className="fields">
               <label>
-                Speaker
+                {t("Speaker")}
                 <select
                   value={panel.speaker ?? ""}
                   onChange={(e) => {
@@ -134,7 +140,7 @@ export function Fields<T extends Page>({
                     });
                   }}
                 >
-                  <option value="">Narrator</option>
+                  <option value="">{t("Narrator")}</option>
                   {characters.map((c) => (
                     <option key={c.slug} value={c.slug}>
                       {c.name}
@@ -143,7 +149,7 @@ export function Fields<T extends Page>({
                 </select>
               </label>
               <label>
-                Position
+                {t("Position")}
                 <select
                   value={panel.bubblePosition ?? "center"}
                   onChange={(e) =>
@@ -157,14 +163,14 @@ export function Fields<T extends Page>({
                     })
                   }
                 >
-                  <option>left</option>
-                  <option>center</option>
-                  <option>right</option>
+                  <option value="left">{t("left")}</option>
+                  <option value="center">{t("center")}</option>
+                  <option value="right">{t("right")}</option>
                 </select>
               </label>
             </div>
             <label>
-              Illustration notes
+              {t("Illustration notes")}
               <textarea
                 rows={3}
                 value={panel.imageryPrompt}
@@ -174,7 +180,7 @@ export function Fields<T extends Page>({
               />
             </label>
             <details>
-              <summary>Characters in this panel</summary>
+              <summary>{t("Characters in this panel")}</summary>
               {characters.map((c) => (
                 <label key={c.slug}>
                   <input
@@ -216,6 +222,7 @@ function Sortable({
   move: (from: number, to: number) => void;
   disabled: boolean;
 }) {
+  const { t, lang } = useLanguage();
   const {
     attributes,
     listeners,
@@ -244,13 +251,15 @@ function Sortable({
         disabled={disabled}
         {...attributes}
         {...listeners}
-        aria-label={`Move page ${index + 1}`}
+        aria-label={`${t("Move page")} ${index + 1}`}
       >
         <GripVertical size={18} />
       </button>
       {url ? <Art url={url} alt="" /> : <LayoutIcon layout={scene.layout} />}
       <div>
-        <strong>Page {index + 1}</strong>
+        <strong>
+          {t("Page")} {index + 1}
+        </strong>
         <p>{caption || scene.vignettes[0]?.imageryPrompt}</p>
       </div>
       <div className="move-controls">
@@ -258,7 +267,11 @@ function Sortable({
           type="button"
           className="icon-btn"
           disabled={disabled || !index}
-          aria-label={`Move page ${index + 1} earlier`}
+          aria-label={
+            lang === "es"
+              ? `Adelantar la página ${index + 1}`
+              : `Move page ${index + 1} earlier`
+          }
           onClick={() => move(index, index - 1)}
         >
           <ArrowUp size={16} />
@@ -267,7 +280,11 @@ function Sortable({
           type="button"
           className="icon-btn"
           disabled={disabled || last}
-          aria-label={`Move page ${index + 1} later`}
+          aria-label={
+            lang === "es"
+              ? `Retrasar la página ${index + 1}`
+              : `Move page ${index + 1} later`
+          }
           onClick={() => move(index, index + 1)}
         >
           <ArrowDown size={16} />
@@ -286,6 +303,7 @@ export function Board({
   urls: Record<string, string>;
   close: () => void;
 }) {
+  const { t } = useLanguage();
   const [revision] = useState(story.book.revision);
   const [items, set] = useState(() => scenes(story));
   const save = useMutation(api.books.savePages);
@@ -348,12 +366,12 @@ export function Board({
         {notice}
         {stale && !busy && (
           <p className="error">
-            This book changed. Return to the editor and try again.
+            {t("This book changed. Return to the editor and try again.")}
           </p>
         )}
         <div className="row">
           <button type="button" disabled={busy} onClick={close}>
-            {dirty ? "Discard changes" : "Back to editor"}
+            {dirty ? t("Discard changes") : t("Back to editor")}
           </button>
           <button
             type="button"
@@ -361,7 +379,7 @@ export function Board({
             disabled={!dirty || busy || stale}
             onClick={submit}
           >
-            Save page order
+            {t("Save page order")}
           </button>
         </div>
       </div>

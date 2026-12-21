@@ -1,8 +1,10 @@
 "use client";
 import { api } from "@embota/backend/api";
 import { useAction, useMutation } from "convex/react";
+import { useLanguage } from "@/components/language";
 import { Art, type Story, useAssets, useTask } from "./studio";
 export function Characters({ book, characters }: Story) {
+  const { t } = useLanguage();
   const act = useMutation(api.books.characters),
     reference = useAction(api.assets.reference);
   const sheet = characters.find((c) => c.sheetImageKey)?.sheetImageKey;
@@ -11,12 +13,12 @@ export function Characters({ book, characters }: Story) {
   return (
     <div className="columns">
       <div>
-        <Art url={sheet && urls[sheet]} alt="Character reference sheet" />
+        <Art url={sheet && urls[sheet]} alt={t("Character reference sheet")} />
         <h3>{book.styleSheet?.artStyle}</h3>
         <p>{book.styleSheet?.world}</p>
         <p>{book.styleSheet?.palette.join(" · ")}</p>
         <details>
-          <summary>Read narration</summary>
+          <summary>{t("Read narration")}</summary>
           <p className="prose">{book.narration}</p>
         </details>
       </div>
@@ -41,7 +43,7 @@ export function Characters({ book, characters }: Story) {
           );
         }}
       >
-        <h2>Meet your cast</h2>
+        <h2>{t("Meet your cast")}</h2>
         {characters.map((c) => (
           <div key={c._id}>
             <label>
@@ -55,17 +57,17 @@ export function Characters({ book, characters }: Story) {
               />
             </label>
             <label>
-              Your design changes
+              {t("Your design changes")}
               <textarea
                 name={`note:${c.slug}`}
                 rows={2}
                 maxLength={500}
                 defaultValue={c.artNote ?? ""}
-                placeholder="Keep the outfit but make the scarf blue"
+                placeholder={t("Keep the outfit but make the scarf blue")}
               />
             </label>
             <label>
-              Optional reference · PNG or JPEG under 900 KB
+              {t("Optional reference · PNG or JPEG under 900 KB")}
               <input
                 type="file"
                 accept="image/png,image/jpeg"
@@ -75,7 +77,7 @@ export function Characters({ book, characters }: Story) {
                   if (file)
                     run(async () => {
                       if (file.size > 900000)
-                        throw Error("Choose a smaller photo.");
+                        throw Error(t("Choose a smaller photo."));
                       await reference({
                         bookId: book._id,
                         characterId: c._id,
@@ -85,15 +87,17 @@ export function Characters({ book, characters }: Story) {
                 }}
               />
             </label>
-            {c.referencePhotoKey && <small>Reference saved</small>}
+            {c.referencePhotoKey && <small>{t("Reference saved")}</small>}
           </div>
         ))}
         <small>
-          Redraw the sheet after changing a description, design note or photo.
+          {t(
+            "Redraw the sheet after changing a description, design note or photo.",
+          )}
         </small>
         {notice}
         <button type="submit" disabled={busy || book.redraws === 0}>
-          Redraw character sheet {book.edition ? "· 1 redraw" : ""}
+          {t("Redraw character sheet")} {book.edition ? t("· 1 redraw") : ""}
         </button>
         <button
           type="submit"
@@ -101,7 +105,7 @@ export function Characters({ book, characters }: Story) {
           className="primary"
           disabled={busy}
         >
-          Approve &amp; review storyboard
+          {t("Approve & review storyboard")}
         </button>
       </form>
     </div>

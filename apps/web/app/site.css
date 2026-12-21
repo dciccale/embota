@@ -117,19 +117,6 @@ header {
   width: 1.36em;
   transition: transform 0.22s;
 }
-.language {
-  gap: 8px;
-  font-size: 13px;
-}
-.language a {
-  color: #586976;
-  padding-block: 10px;
-}
-.language > :last-child {
-  background:
-    linear-gradient(#c8c3b9, #c8c3b9) left center / 1px 14px no-repeat;
-  padding-left: 8px;
-}
 .actions .button {
   font-size: 15px;
   padding: 13px 22px;
@@ -512,13 +499,21 @@ footer {
 footer .brand {
   font-size: 30px;
 }
+@media (max-width: 1240px) {
+  .masthead,
+  .desktop-nav,
+  .actions {
+    gap: 14px;
+  }
+  :where(header) .brand {
+    font-size: 32px;
+  }
+}
 @media (max-width: 1150px) {
   :root {
     --width: 91vw;
   }
-  .desktop-nav,
-  footer nav,
-  .actions {
+  footer nav {
     gap: 16px;
   }
   .brand {
@@ -670,11 +665,6 @@ footer .brand {
   .actions {
     gap: 12px;
   }
-  .language {
-    font-size: 12px;
-    gap: 6px;
-  }
-  .language svg,
   .sign-in {
     display: none;
   }

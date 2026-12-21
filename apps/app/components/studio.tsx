@@ -9,8 +9,10 @@ import { BookOpen, Users } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
+import { LanguageSwitcher, useLanguage } from "@/components/language";
 export type Story = NonNullable<FunctionReturnType<typeof api.books.get>>;
 export function useUnsavedChanges(dirty: boolean) {
+  const { t } = useLanguage();
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -31,7 +33,7 @@ export function useUnsavedChanges(dirty: boolean) {
         link &&
         !link.hasAttribute("target") &&
         !link.hasAttribute("download") &&
-        !confirm("Leave this book and discard unsaved changes?")
+        !confirm(t("Leave this book and discard unsaved changes?"))
       )
         e.preventDefault();
     };
@@ -41,10 +43,11 @@ export function useUnsavedChanges(dirty: boolean) {
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", leave, true);
     };
-  }, [dirty]);
+  }, [dirty, t]);
 }
-export const label = (s: string) => s.replaceAll("_", " ");
+
 export function Studio({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const auth = useConvexAuth();
   const active = useQuery(
     api.workspaces.current,
@@ -65,29 +68,33 @@ export function Studio({ children }: { children: ReactNode }) {
         </Link>
         <div className="row">
           <Link className="library-link" href="/">
-            <BookOpen size={18} /> Library
+            <BookOpen size={18} /> {t("Library")}
           </Link>
           {active && (
             <Link
               className="workspace-link"
               href="/workspaces"
-              title="Switch or manage workspaces"
+              title={t("Switch or manage workspaces")}
             >
               <Users size={16} />
-              <span>{active.name}</span>
+              <span>
+                {active.personal ? t("Personal library") : active.name}
+              </span>
             </Link>
           )}
+          <LanguageSwitcher />
           <UserButton />
         </div>
       </header>
       <main>
         {auth.isLoading || (auth.isAuthenticated && !active) ? (
-          <p>Opening your library…</p>
+          <p>{t("Opening your library…")}</p>
         ) : auth.isAuthenticated ? (
           <div key={active?.workspaceId}>{children}</div>
         ) : (
           <p>
-            Sign in to open your library. <a href="/app/sign-in">Sign in ↗</a>
+            {t("Sign in to open your library.")}{" "}
+            <a href="/app/sign-in">{t("Sign in ↗")}</a>
           </p>
         )}
       </main>
@@ -95,6 +102,7 @@ export function Studio({ children }: { children: ReactNode }) {
   );
 }
 export function useTask() {
+  const { t } = useLanguage();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const run = async (task: () => Promise<unknown>) => {
@@ -109,7 +117,7 @@ export function useTask() {
           ? e.data
           : e instanceof Error
             ? e.message
-            : "Please try again.",
+            : t("Please try again."),
       );
     } finally {
       setBusy(false);
@@ -123,7 +131,7 @@ export function useTask() {
         {error}
       </p>
     ) : busy ? (
-      <p role="status">Saving…</p>
+      <p role="status">{t("Saving…")}</p>
     ) : null,
   };
 }

@@ -1,5 +1,7 @@
-import { ClerkProvider } from "@clerk/nextjs";
+import { languageCookie, readLanguage } from "@embota/ui/lib/language";
+import { cookies } from "next/headers";
 import { ConvexClientProvider } from "@/components/ConvexClientProvider";
+import { LanguageProvider } from "@/components/language";
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/nunito";
 import "@embota/ui/book.css";
@@ -10,20 +12,19 @@ export const metadata = {
   title: "Embota · Book Studio",
   description: "Your picture books and illustrations",
 };
-export default function Layout({ children }: { children: React.ReactNode }) {
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const lang = readLanguage((await cookies()).get(languageCookie)?.value);
   return (
-    <ClerkProvider
-      signInUrl="/app/sign-in"
-      signUpUrl="/app/sign-up"
-      signInFallbackRedirectUrl="/app"
-      signUpFallbackRedirectUrl="/app"
-      afterSignOutUrl={process.env.NEXT_PUBLIC_MARKETING_URL || "/"}
-    >
-      <html lang="en">
-        <body>
+    <html lang={lang}>
+      <body>
+        <LanguageProvider initial={lang}>
           <ConvexClientProvider>{children}</ConvexClientProvider>
-        </body>
-      </html>
-    </ClerkProvider>
+        </LanguageProvider>
+      </body>
+    </html>
   );
 }

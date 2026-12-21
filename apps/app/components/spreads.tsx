@@ -14,6 +14,7 @@ import {
   Palette,
 } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
 import { Board, Fields, type Scene, scenes } from "./board";
 import {
@@ -26,9 +27,10 @@ import {
 import { Wireframe } from "./wireframe";
 
 export function Preview({ scene, url }: { scene: Page; url?: string }) {
+  const { t } = useLanguage();
   return (
     <span className="art">
-      <Art url={url} alt={"Page " + scene.pageNumber} />
+      <Art url={url} alt={t("Page ") + scene.pageNumber} />
       {url &&
         scene.vignettes.map((v, i) => {
           const box = geometry(scene.layout, i);
@@ -66,6 +68,7 @@ function Versions({
   story: Story;
   page: Story["pages"][number];
 }) {
+  const { t } = useLanguage();
   const { results, status, loadMore } = usePaginatedQuery(
     api.books.history,
     { pageId: page._id },
@@ -80,9 +83,9 @@ function Versions({
   return (
     <details className="versions">
       <summary>
-        <History size={16} /> Version history
+        <History size={16} /> {t("Version history")}
       </summary>
-      <p>Restore an earlier illustration for free.</p>
+      <p>{t("Restore an earlier illustration for free.")}</p>
       {results.map((v) => (
         <button
           type="button"
@@ -92,14 +95,14 @@ function Versions({
             task.run(() => select({ bookId: story.book._id, versionId: v._id }))
           }
         >
-          <Art url={urls[v.imageKey]} alt={"Version " + v.versionNumber} />v
-          {v.versionNumber} · {v.tier}{" "}
-          {v._id === page.activeVersionId ? "· Current" : "· Restore"}
+          <Art url={urls[v.imageKey]} alt={t("Version ") + v.versionNumber} />v
+          {v.versionNumber} · {t(v.tier)}{" "}
+          {v._id === page.activeVersionId ? t("· Current") : t("· Restore")}
         </button>
       ))}
       {status === "CanLoadMore" && (
         <button type="button" onClick={() => loadMore(6)}>
-          Older versions
+          {t("Older versions")}
         </button>
       )}
       {task.notice}
@@ -131,6 +134,7 @@ function Proof({
 }
 
 export function Spreads(story: Story) {
+  const { t, readerLabels } = useLanguage();
   const { book, pages, latest } = story;
   const ready = book.status === "ready",
     drafts = book.status === "reviewing_drafts",
@@ -175,9 +179,9 @@ export function Spreads(story: Story) {
     mark(true);
   }
   const tabs = [
-    ["edit", "Edit pages", FilePenLine],
-    ["read", "Preview", BookOpen],
-    ["arrange", "Reorder", Layers],
+    ["edit", t("Edit pages"), FilePenLine],
+    ["read", t("Preview"), BookOpen],
+    ["arrange", t("Reorder"), Layers],
     ["export", "PDFs", Download],
   ] as const;
   function navigate(i: number) {
@@ -199,13 +203,13 @@ export function Spreads(story: Story) {
     if (!page) return;
     const message =
       kind === "cover"
-        ? "Replace the cover?"
-        : "Redraw page " + page?.pageNumber + "?";
+        ? t("Replace the cover?")
+        : t("Redraw page ") + page?.pageNumber + "?";
     if (
       !confirm(
         message +
           (book.edition
-            ? " This uses one redraw. You have " + book.redraws + " left."
+            ? t(" This uses one redraw. You have ") + book.redraws + t(" left.")
             : ""),
       )
     )
@@ -227,10 +231,12 @@ export function Spreads(story: Story) {
     return (
       <div className="order-view">
         <div className="row">
-          <h2>Arrange your story</h2>
+          <h2>{t("Arrange your story")}</h2>
         </div>
         <p>
-          Drag a handle or use the arrows. Each picture moves with its text.
+          {t(
+            "Drag a handle or use the arrows. Each picture moves with its text.",
+          )}
         </p>
         <Board
           urls={urls}
@@ -271,10 +277,10 @@ export function Spreads(story: Story) {
               disabled={locked || stale}
               onClick={() => task.run(saveAll)}
             >
-              Save changes
+              {t("Save changes")}
             </button>
           )}
-          {saved && !edits && <small role="status">Saved ✓</small>}
+          {saved && !edits && <small role="status">{t("Saved ✓")}</small>}
           <Billing story={story} disabled={!!edits || task.busy} />
           {board && book.edition !== "storybook" && (
             <button
@@ -282,7 +288,7 @@ export function Spreads(story: Story) {
               disabled={locked}
               onClick={() => render(true)}
             >
-              Review illustrated drafts first
+              {t("Review illustrated drafts first")}
             </button>
           )}
           {(board || drafts) && (
@@ -292,12 +298,17 @@ export function Spreads(story: Story) {
               disabled={locked || stale}
               onClick={() => render(false)}
             >
-              Approve &amp; create final art
+              {t("Approve & create final art")}
             </button>
           )}
           {ready && link && !edits && (
             <a className="button primary" href={link} download>
-              <Download size={17} /> Download {latest?.format} PDF
+              <Download size={17} />{" "}
+              {t(
+                latest?.format === "digital"
+                  ? "Download digital PDF"
+                  : "Download print PDF",
+              )}
             </a>
           )}
         </div>
@@ -306,11 +317,13 @@ export function Spreads(story: Story) {
         <div className="row unsaved">
           <p>
             {stale
-              ? "This book changed elsewhere. Reload before editing again."
-              : "Unsaved changes · Preview shows your edits. Save before exporting, reordering or buying."}
+              ? t("This book changed elsewhere. Reload before editing again.")
+              : t(
+                  "Unsaved changes · Preview shows your edits. Save before exporting, reordering or buying.",
+                )}
           </p>
           <button type="button" onClick={() => setEdits(null)}>
-            Discard changes
+            {t("Discard changes")}
           </button>
         </div>
       )}
@@ -318,16 +331,19 @@ export function Spreads(story: Story) {
       {mode === "read" ? (
         <section className="stage">
           <Reader
+            labels={readerLabels}
             spread
             pages={[
               <div className="leaf cover" key="cover">
                 {!book.coverKey && <h2>{book.title}</h2>}
                 <Art
                   url={art && urls[art]}
-                  alt={book.coverKey ? "Cover" : "Character sheet"}
+                  alt={book.coverKey ? t("Cover") : t("Character sheet")}
                 />
                 {!book.coverKey && (
-                  <small>Character sheet · The final cover comes later</small>
+                  <small>
+                    {t("Character sheet · The final cover comes later")}
+                  </small>
                 )}
               </div>,
               ...items.map((s, i) => {
@@ -346,7 +362,7 @@ export function Spreads(story: Story) {
                         show("edit");
                       }}
                     >
-                      Edit page {i + 1}
+                      {t("Edit page")} {i + 1}
                     </button>
                   </div>
                 );
@@ -358,34 +374,43 @@ export function Spreads(story: Story) {
         <div className="desk export-desk">
           <div className="stage">
             <div className="proof">
-              <Art url={art && urls[art]} alt="Your book cover" />
+              <Art url={art && urls[art]} alt={t("Your book cover")} />
             </div>
           </div>
           <aside className="card stack">
-            <h2>Take your book home</h2>
+            <h2>{t("Take your book home")}</h2>
             <p>
-              Download again at any time. Export after each edit to include your
-              latest changes.
+              {t(
+                "Download again at any time. Export after each edit to include your latest changes.",
+              )}
             </p>
             {(!hasFinal || edits) && (
               <p className="error">
                 {edits
-                  ? "Save your edits first."
-                  : "Choose a final illustration on every page before exporting."}
+                  ? t("Save your edits first.")
+                  : t(
+                      "Choose a final illustration on every page before exporting.",
+                    )}
               </p>
             )}
             {(["digital", "print"] as const).map((format) => (
               <div key={format} className="export-option">
-                <h3>{format === "digital" ? "Digital PDF" : "Print PDF"}</h3>
+                <h3>
+                  {format === "digital" ? t("Digital PDF") : t("Print PDF")}
+                </h3>
                 <p>
                   {format === "digital"
-                    ? "For reading on screen and sharing."
-                    : "With extra space for trimming at the printer."}
+                    ? t("For reading on screen and sharing.")
+                    : t("With extra space for trimming at the printer.")}
                 </p>
                 {link && latest?.format === format && !edits ? (
                   <a className="button primary" href={link} download>
                     <Download size={16} />
-                    Download {format} PDF
+                    {t(
+                      format === "digital"
+                        ? "Download digital PDF"
+                        : "Download print PDF",
+                    )}
                   </a>
                 ) : (
                   <button
@@ -397,7 +422,11 @@ export function Spreads(story: Story) {
                       )
                     }
                   >
-                    Export {format} PDF
+                    {t(
+                      format === "digital"
+                        ? "Export digital PDF"
+                        : "Export print PDF",
+                    )}
                   </button>
                 )}
               </div>
@@ -413,19 +442,19 @@ export function Spreads(story: Story) {
                   type="button"
                   className="icon-btn"
                   disabled={!at}
-                  aria-label="Previous page"
+                  aria-label={t("Previous page")}
                   onClick={() => navigate(at - 1)}
                 >
                   <ChevronLeft />
                 </button>
                 <strong>
-                  Page {at + 1} of {pages.length}
+                  {t("Page")} {at + 1} {t("of")} {pages.length}
                 </strong>
                 <button
                   type="button"
                   className="icon-btn"
                   disabled={at === pages.length - 1}
-                  aria-label="Next page"
+                  aria-label={t("Next page")}
                   onClick={() => navigate(at + 1)}
                 >
                   <ChevronRight />
@@ -438,8 +467,8 @@ export function Spreads(story: Story) {
               />
               <p className="hint">
                 {page.version
-                  ? "Edit the text to see it on the page."
-                  : "Plan the words and the illustration side by side."}
+                  ? t("Edit the text to see it on the page.")
+                  : t("Plan the words and the illustration side by side.")}
               </p>
             </div>
             <div className="filmstrip">
@@ -449,7 +478,7 @@ export function Spreads(story: Story) {
                   <button
                     key={s.id}
                     type="button"
-                    aria-label={"Edit page " + (i + 1)}
+                    aria-label={t("Edit page ") + (i + 1)}
                     aria-pressed={at === i}
                     onClick={() => navigate(i)}
                   >
@@ -467,12 +496,14 @@ export function Spreads(story: Story) {
               <details className="card cover-panel">
                 <summary>
                   {book.coverKey
-                    ? "Cover & art direction"
-                    : "Character reference sheet"}
+                    ? t("Cover & art direction")
+                    : t("Character reference sheet")}
                 </summary>
                 <Art
                   url={urls[art]}
-                  alt={book.coverKey ? "Cover" : "Character reference sheet"}
+                  alt={
+                    book.coverKey ? t("Cover") : t("Character reference sheet")
+                  }
                 />
                 {book.coverIssues?.map((issue) => (
                   <p className="error" key={issue}>
@@ -485,7 +516,7 @@ export function Spreads(story: Story) {
                     disabled={locked || !canRedraw}
                     onClick={() => redraw("cover")}
                   >
-                    Redraw cover · 1 redraw
+                    {t("Redraw cover · 1 redraw")}
                   </button>
                 )}
               </details>
@@ -493,8 +524,10 @@ export function Spreads(story: Story) {
           </div>
           <aside className="card stack page-inspector">
             <div>
-              <span className="kicker">Page {at + 1}</span>
-              <h3>Edit this page</h3>
+              <span className="kicker">
+                {t("Page")} {at + 1}
+              </span>
+              <h3>{t("Edit this page")}</h3>
             </div>
             {page.version?.qaIssues.map((issue) => (
               <p className="error" key={issue}>
@@ -516,10 +549,10 @@ export function Spreads(story: Story) {
               />
             </fieldset>
             <small>
-              Text changes are free.{" "}
+              {t("Text changes are free.")}{" "}
               {ready
-                ? "Change the scene and redraw to update the illustration."
-                : "Scene notes guide the final illustration."}
+                ? t("Change the scene and redraw to update the illustration.")
+                : t("Scene notes guide the final illustration.")}
             </small>
             <button
               type="button"
@@ -527,25 +560,26 @@ export function Spreads(story: Story) {
               disabled={!edits || locked || stale}
               onClick={() => task.run(saveAll)}
             >
-              {edits ? "Save changes" : "All changes saved"}
+              {edits ? t("Save changes") : t("All changes saved")}
             </button>
             {ready && (
               <>
                 <details className="art-controls">
                   <summary>
-                    <Palette size={17} /> Change illustration
+                    <Palette size={17} /> {t("Change illustration")}
                   </summary>
                   <div className="stack">
                     <p>
-                      Each new picture uses one redraw. You can restore a
-                      previous version for free.
+                      {t(
+                        "Each new picture uses one redraw. You can restore a previous version for free.",
+                      )}
                     </p>
                     <label>
-                      What should change?
+                      {t("What should change?")}
                       <input
                         value={instruction}
                         onChange={(e) => describe(e.target.value)}
-                        placeholder="Give Pip a blue scarf"
+                        placeholder={t("Give Pip a blue scarf")}
                         maxLength={1000}
                       />
                     </label>
@@ -554,14 +588,14 @@ export function Spreads(story: Story) {
                       disabled={locked || !canRedraw || !instruction.trim()}
                       onClick={() => redraw("edit")}
                     >
-                      Apply change · 1 redraw
+                      {t("Apply change · 1 redraw")}
                     </button>
                     <button
                       type="button"
                       disabled={locked || !canRedraw}
                       onClick={() => redraw("regenerate")}
                     >
-                      Redraw from scene · 1 redraw
+                      {t("Redraw from scene · 1 redraw")}
                     </button>
                   </div>
                 </details>

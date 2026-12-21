@@ -1,4 +1,4 @@
-import { Globe2 } from "lucide-react";
+import { LanguageMenu } from "@embota/ui/components/language-menu";
 import Image from "next/image";
 import Link from "next/link";
 import { copy, type Locale } from "./copy";
@@ -20,25 +20,9 @@ export function Language({
   page?: "home" | "story" | "pricing";
 }) {
   return (
-    <nav className="language" aria-label={copy[lang].language}>
-      <Globe2 size={17} aria-hidden />
-      {(["en", "es"] as const).map((locale) =>
-        locale === lang ? (
-          <span key={locale} aria-current="true">
-            {locale.toUpperCase()}
-          </span>
-        ) : (
-          <a
-            key={locale}
-            href={copy[locale][page]}
-            hrefLang={locale}
-            lang={locale}
-            aria-label={locale === "es" ? "Español" : "English"}
-          >
-            {locale.toUpperCase()}
-          </a>
-        ),
-      )}
-    </nav>
+    <LanguageMenu
+      lang={lang}
+      links={{ en: copy.en[page], es: copy.es[page] }}
+    />
   );
 }

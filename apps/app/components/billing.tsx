@@ -4,6 +4,7 @@ import { type Offer, offers, price } from "@embota/backend/catalog";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";
+import { useLanguage } from "@/components/language";
 import { type Story, useTask } from "./studio";
 
 export function Billing({
@@ -13,6 +14,7 @@ export function Billing({
   story: Story;
   disabled?: boolean;
 }) {
+  const { t, lang, label } = useLanguage();
   const options = useQuery(api.billing.options, {});
   const start = useMutation(api.billing.preview),
     open = useAction(api.checkout.open);
@@ -45,21 +47,25 @@ export function Billing({
         ? ["redraws"]
         : ["storybook", "studio"];
   const title = pendingPlan
-    ? "Finish checkout"
+    ? t("Finish checkout")
     : upgrade
-      ? "Review the whole book first"
+      ? t("Review the whole book first")
       : extras
-        ? "More redraws"
-        : "Choose your edition";
+        ? t("More redraws")
+        : t("Choose your edition");
   const description = {
-    storybook:
+    storybook: t(
       "A cover, all illustrated pages and both PDFs. Includes three redraws.",
-    studio:
+    ),
+    studio: t(
       "Everything in Storybook, plus a full illustrated draft to approve and ten redraws in total.",
-    upgrade:
+    ),
+    upgrade: t(
       "Review a full illustrated draft before final rendering. Get seven extra redraws on this book.",
-    redraws:
+    ),
+    redraws: t(
       "Ten more illustration changes for this book. Text edits stay free.",
+    ),
   };
   function checkout(plan: Offer, cancel = false) {
     run(async () => {
@@ -81,7 +87,7 @@ export function Billing({
           }}
         >
           <Sparkles size={17} />
-          {planned ? "Illustrate my sample" : "Plan my book for free"}
+          {planned ? t("Illustrate my sample") : t("Plan my book for free")}
         </button>
       )}
       {options.owner ? (
@@ -94,14 +100,14 @@ export function Billing({
             modal.current?.showModal();
           }}
         >
-          {upgrade ? "Upgrade to Studio" : title}
+          {upgrade ? t("Upgrade to Studio") : title}
           <ArrowRight size={16} />
         </button>
       ) : (
-        <small>Only the workspace owner can purchase.</small>
+        <small>{t("Only the workspace owner can purchase.")}</small>
       )}
       {trial && !options.verified && (
-        <small>Verify your email for an illustrated preview.</small>
+        <small>{t("Verify your email for an illustrated preview.")}</small>
       )}
       {!dialog && notice}
       <dialog
@@ -110,37 +116,41 @@ export function Billing({
         aria-labelledby="preview-title"
         onClose={() => setDialog(null)}
       >
-        <span className="kicker">One free preview · No card needed</span>
+        <span className="kicker">{t("One free preview · No card needed")}</span>
         <h2 id="preview-title">
           {planned
-            ? "Happy with your story and cast?"
-            : "Meet your creative team"}
+            ? t("Happy with your story and cast?")
+            : t("Meet your creative team")}
         </h2>
         {planned ? (
           <>
             <p>
-              We’ll draw your character sheet and{" "}
-              {book.targetPageCount === 1 ? "one page" : "the first two pages"}{" "}
-              in {book.artStylePreset} using your saved design notes. This is
-              the illustration step of your free preview.
+              {t("We’ll draw your character sheet and")}{" "}
+              {book.targetPageCount === 1
+                ? t("one page")
+                : t("the first two pages")}{" "}
+              {t("in")} {label(book.artStylePreset)}{" "}
+              {t(
+                "using your saved design notes. This is the illustration step of your free preview.",
+              )}
             </p>
             <p>
-              The illustrated layouts will be fixed. You can still edit dialogue
-              and leave notes for the final artwork. This sample can only be
-              drawn once.
+              {t(
+                "The illustrated layouts will be fixed. You can still edit dialogue and leave notes for the final artwork. This sample can only be drawn once.",
+              )}
             </p>
           </>
         ) : (
           <>
             <p>
-              The team will plan each page from your saved story. Review the
-              writing, cast and rough panels before you request any pictures.
+              {t(
+                "The team will plan each page from your saved story. Review the writing, cast and rough panels before you request any pictures.",
+              )}
             </p>
             <p>
-              This uses your account’s one free preview on this book. The brief,
-              title, page count and style will be fixed. You can edit the
-              script, panels and character notes, then request up to two
-              illustrated pages for free.
+              {t(
+                "This uses your account’s one free preview on this book. The brief, title, page count and style will be fixed. You can edit the script, panels and character notes, then request up to two illustrated pages for free.",
+              )}
             </p>
           </>
         )}
@@ -150,7 +160,7 @@ export function Billing({
             disabled={busy}
             onClick={() => previewDialog.current?.close()}
           >
-            Keep editing
+            {t("Keep editing")}
           </button>
           <button
             type="button"
@@ -165,7 +175,7 @@ export function Billing({
               })
             }
           >
-            {planned ? "Draw my sample" : "Prepare my storyboard"}
+            {planned ? t("Draw my sample") : t("Prepare my storyboard")}
           </button>
         </div>
         {dialog === "preview" && notice}
@@ -177,12 +187,12 @@ export function Billing({
         onClose={() => setDialog(null)}
       >
         <div className="row">
-          <span className="kicker">One book · One payment</span>
+          <span className="kicker">{t("One book · One payment")}</span>
           <button
             className="icon-btn"
             type="button"
             disabled={busy}
-            aria-label="Close editions"
+            aria-label={t("Close editions")}
             onClick={() => modal.current?.close()}
           >
             <X size={18} />
@@ -192,12 +202,17 @@ export function Billing({
         {available && (
           <p>
             {edition === "unpaid"
-              ? "After payment we’ll use your saved story, title and book settings to design the characters."
+              ? t(
+                  "After payment we’ll use your saved story, title and book settings to design the characters.",
+                )
               : planned || book.sheetNeedsUpdate
-                ? "We’ll keep your page edits and draw the cast using your latest design notes."
-                : "We’ll keep your character sheet and page edits."}{" "}
-            You’ll review the characters and storyboard before we make the final
-            illustrations.
+                ? t(
+                    "We’ll keep your page edits and draw the cast using your latest design notes.",
+                  )
+                : t("We’ll keep your character sheet and page edits.")}{" "}
+            {t(
+              "You’ll review the characters and storyboard before we make the final illustrations.",
+            )}
           </p>
         )}
         {plans.map((plan) => (
@@ -209,16 +224,17 @@ export function Billing({
             onClick={() => checkout(plan)}
           >
             <span>
-              <strong>{offers[plan].name}</strong>
+              <strong>{t(offers[plan].name)}</strong>
               <small>{description[plan]}</small>
             </span>
-            <b>{price(plan)}</b>
+            <b>{price(plan, lang)}</b>
             <ArrowRight size={18} />
           </button>
         ))}
         <p>
-          Text edits and PDF downloads are free. A redraw changes one image. No
-          subscription.
+          {t(
+            "Text edits and PDF downloads are free. A redraw changes one image. No subscription.",
+          )}
         </p>
         {pendingPlan && (
           <button
@@ -226,14 +242,18 @@ export function Billing({
             disabled={busy}
             onClick={() => checkout(pendingPlan, true)}
           >
-            Cancel checkout &amp; keep editing
+            {t("Cancel checkout & keep editing")}
           </button>
         )}
         {dialog === "editions" && notice}
         <small>
-          Stripe sandbox · Test payments only.{" "}
-          <a href="/pricing" target="_blank" rel="noreferrer">
-            Compare editions ↗
+          {t("Stripe sandbox · Test payments only.")}{" "}
+          <a
+            href={lang === "es" ? "/es/precios" : "/pricing"}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("Compare editions ↗")}
           </a>
         </small>
       </dialog>

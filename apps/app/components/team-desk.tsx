@@ -3,6 +3,7 @@ import type { Bible, Page, ratios } from "@embota/story-engine";
 import { ChevronLeft, ChevronRight, PencilLine } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { Fields } from "./board";
 import { LayoutIcon } from "./composition";
 import { Preview } from "./spreads";
@@ -23,8 +24,9 @@ export function TeamStrip({
   role?: Role;
   choose?: (role: Role) => void;
 }) {
+  const { t } = useLanguage();
   return (
-    <section className="creative-team" aria-label="Your creative team">
+    <section className="creative-team" aria-label={t("Your creative team")}>
       {team.map(([animal, name, work]) => {
         const content = (
           <>
@@ -36,8 +38,8 @@ export function TeamStrip({
               alt=""
             />
             <span>
-              <strong>{name}</strong>
-              <small>{work}</small>
+              <strong>{t(name)}</strong>
+              <small>{t(work)}</small>
             </span>
           </>
         );
@@ -102,6 +104,7 @@ export function TeamDesk({
   updatePage,
   updateNote,
 }: Props) {
+  const { t } = useLanguage();
   const [role, choose] = useState<Role>("bear");
   const [at, setAt] = useState(0);
   const [panel, setPanel] = useState(0);
@@ -115,7 +118,7 @@ export function TeamDesk({
   const photo = images?.[at];
   const isSample = !!illustrated?.[at];
   const name = (slug: string | null) =>
-    cast.find((c) => c.slug === slug)?.name ?? "Narrator";
+    cast.find((c) => c.slug === slug)?.name ?? t("Narrator");
   const script = pages.map((p) =>
     p.vignettes
       .map((v) => v.bubbleText)
@@ -145,19 +148,19 @@ export function TeamDesk({
         type="button"
         className="icon-btn"
         disabled={!at}
-        aria-label="Previous page"
+        aria-label={t("Previous page")}
         onClick={() => open(at - 1, role)}
       >
         <ChevronLeft size={18} />
       </button>
       <strong>
-        Page {at + 1} of {pages.length}
+        {t("Page")} {at + 1} {t("of")} {pages.length}
       </strong>
       <button
         type="button"
         className="icon-btn"
         disabled={at === pages.length - 1}
-        aria-label="Next page"
+        aria-label={t("Next page")}
         onClick={() => open(at + 1, role)}
       >
         <ChevronRight size={18} />
@@ -171,7 +174,7 @@ export function TeamDesk({
           type="button"
           aria-pressed={i === at}
           key={p.pageNumber}
-          aria-label={`View page ${i + 1}`}
+          aria-label={`${t("View page")} ${i + 1}`}
           onClick={() => open(i, role)}
         >
           <LayoutIcon layout={p.layout} />
@@ -186,7 +189,7 @@ export function TeamDesk({
       {role === "rabbit" ? (
         <div className="desk">
           <section className="stack card">
-            <span className="kicker">Visual direction</span>
+            <span className="kicker">{t("Visual direction")}</span>
             <h2>{palette.artStyle}</h2>
             <div className="ink-colors">
               {Array.from(new Set(palette.hexPalette))
@@ -203,19 +206,23 @@ export function TeamDesk({
             <p>
               {palette.mood} · {palette.world}
             </p>
-            <Source title="Rendering notes" text={palette.renderingNotes} />
+            <Source
+              title={t("Rendering notes")}
+              text={palette.renderingNotes}
+            />
             {sheet && (
               <>
-                <Art url={sheet} alt="Sample character sheet" />
+                <Art url={sheet} alt={t("Sample character sheet")} />
                 <small>
-                  Sample artwork stays as drawn. New notes apply to the next
-                  character sheet.
+                  {t(
+                    "Sample artwork stays as drawn. New notes apply to the next character sheet.",
+                  )}
                 </small>
               </>
             )}
           </section>
           <section className="stack card">
-            <h3>Direct the cast</h3>
+            <h3>{t("Direct the cast")}</h3>
             <div className="cast-tabs">
               {cast.map((c, i) => (
                 <button
@@ -231,7 +238,7 @@ export function TeamDesk({
             </div>
             <div>
               <span className="kicker">
-                {character.name} · {character.role}
+                {character.name} · {t(character.role)}
               </span>
               <p>{character.description}</p>
             </div>
@@ -239,11 +246,13 @@ export function TeamDesk({
               <Figure character={character} />
               <div className="stack">
                 <small>
-                  Rough guide · Final details come with the character sheet.
+                  {t(
+                    "Rough guide · Final details come with the character sheet.",
+                  )}
                 </small>
                 {hasScarf(character) && (
                   <label>
-                    Scarf color
+                    {t("Scarf color")}
                     <input
                       type="color"
                       value={scarfColor(character)}
@@ -270,19 +279,22 @@ export function TeamDesk({
               </div>
             </div>
             <label>
-              Your changes for {character.name}
+              {t("Your changes for")} {character.name}
               <textarea
                 rows={4}
                 maxLength={500}
                 disabled={locked}
                 value={character.artNote ?? ""}
-                placeholder="Make the scarf deep blue with white dots. Keep the gold horns."
+                placeholder={t(
+                  "Make the scarf deep blue with white dots. Keep the gold horns.",
+                )}
                 onChange={(e) => updateNote(character.slug, e.target.value)}
               />
             </label>
             <small>
-              Your changes override conflicting design details. They apply
-              across the book when the next character sheet is drawn.
+              {t(
+                "Your changes override conflicting design details. They apply across the book when the next character sheet is drawn.",
+              )}
             </small>
             <div className="cast-tabs">
               {pages.map(
@@ -303,7 +315,7 @@ export function TeamDesk({
                         )
                       }
                     >
-                      Page {i + 1} ↗
+                      {t("Page")} {i + 1} ↗
                     </button>
                   ),
               )}
@@ -313,8 +325,8 @@ export function TeamDesk({
       ) : role === "owl" ? (
         <div className="desk">
           <section className="card stack reading-copy">
-            <span className="kicker">Read the book aloud</span>
-            <h2>Page turns</h2>
+            <span className="kicker">{t("Read the book aloud")}</span>
+            <h2>{t("Page turns")}</h2>
             {pages.map((p, i) => {
               const length = words(script[i] ?? "");
               const crowded = p.vignettes.findIndex(
@@ -325,13 +337,14 @@ export function TeamDesk({
                 <div className="reading-beat" key={p.pageNumber}>
                   <div className="row">
                     <strong>
-                      Page {i + 1} · {length} {length === 1 ? "word" : "words"}
+                      {t("Page")} {i + 1} · {length}{" "}
+                      {length === 1 ? t("word") : t("words")}
                     </strong>
                     <button
                       type="button"
                       onClick={() => open(i, "fox", Math.max(0, crowded))}
                     >
-                      Edit page {i + 1} ↗
+                      {t("Edit page")} {i + 1} ↗
                     </button>
                   </div>
                   {p.vignettes.map(
@@ -345,13 +358,17 @@ export function TeamDesk({
                   )}
                   {!length && (
                     <small>
-                      Silent page · Check that the picture tells the story.
+                      {t(
+                        "Silent page · Check that the picture tells the story.",
+                      )}
                     </small>
                   )}
                   {crowded >= 0 && (
                     <small>
-                      Panel {crowded + 1} has a long line. Try a shorter phrase
-                      or a larger panel.
+                      {t("Panel")} {crowded + 1}{" "}
+                      {t(
+                        "has a long line. Try a shorter phrase or a larger panel.",
+                      )}
                     </small>
                   )}
                 </div>
@@ -360,11 +377,13 @@ export function TeamDesk({
           </section>
           <aside className="card stack">
             <h3>
-              {totalWords} words · {panelCount} panels
+              {totalWords} {t(totalWords === 1 ? "word" : "words")} ·{" "}
+              {panelCount} {t("panels")}
             </h3>
             <p>
-              Each bar shows how much you’ll read on that page. Select a page to
-              revise its wording.
+              {t(
+                "Each bar shows how much you’ll read on that page. Select a page to revise its wording.",
+              )}
             </p>
             <div className="rhythm">
               {script.map((s, i) => (
@@ -372,7 +391,7 @@ export function TeamDesk({
                   type="button"
                   key={pages[i]?.pageNumber}
                   onClick={() => open(i, "fox")}
-                  aria-label={`Edit page ${i + 1}, ${words(s)} words`}
+                  aria-label={`${t("Edit page")} ${i + 1}, ${words(s)} ${t(words(s) === 1 ? "word" : "words")}`}
                 >
                   <span>{i + 1}</span>
                   <span
@@ -389,12 +408,13 @@ export function TeamDesk({
               ))}
             </div>
             <Source
-              title={original ? "Edited manuscript" : "Source manuscript"}
+              title={original ? t("Edited manuscript") : t("Source manuscript")}
               text={narration}
             />
             <small>
-              Word counts and line lengths update as you edit. These are reading
-              suggestions. They don’t change your text.
+              {t(
+                "Word counts and line lengths update as you edit. These are reading suggestions. They don’t change your text.",
+              )}
             </small>
           </aside>
         </div>
@@ -404,7 +424,7 @@ export function TeamDesk({
             <div className="stage">
               {pager}
               {photo && !sketch ? (
-                <div className="proof marked">
+                <div className="proof marked" data-preview={t("Preview")}>
                   <Preview scene={page} url={photo} />
                 </div>
               ) : (
@@ -418,13 +438,17 @@ export function TeamDesk({
               )}
               {photo && (
                 <button type="button" onClick={() => showSketch(!sketch)}>
-                  {sketch ? "Show sample artwork" : "Show rough layout"}
+                  {sketch ? t("Show sample artwork") : t("Show rough layout")}
                 </button>
               )}
               <small className="hint">
                 {photo && !sketch
-                  ? "Sample artwork · Text updates here. Picture changes come with the final art."
-                  : "Select a panel to edit it. The guides show placement and speakers. Final art will differ."}
+                  ? t(
+                      "Sample artwork · Text updates here. Picture changes come with the final art.",
+                    )
+                  : t(
+                      "Select a panel to edit it. The guides show placement and speakers. Final art will differ.",
+                    )}
               </small>
             </div>
             {strip}
@@ -432,10 +456,12 @@ export function TeamDesk({
           <aside className="card stack page-inspector">
             <span className="kicker">
               {role === "fox"
-                ? "Storyteller · Printed words"
-                : "Illustrator · Storyboard"}
+                ? t("Storyteller · Printed words")
+                : t("Illustrator · Storyboard")}
             </span>
-            <h3>{role === "fox" ? "Tell the story" : "Direct this page"}</h3>
+            <h3>
+              {role === "fox" ? t("Tell the story") : t("Direct this page")}
+            </h3>
             <div className="cast-tabs">
               {page.vignettes.map((v, i) => (
                 <button
@@ -444,22 +470,23 @@ export function TeamDesk({
                   aria-pressed={frame === i}
                   onClick={() => setPanel(i)}
                 >
-                  Panel {i + 1}
+                  {t("Panel")} {i + 1}
                 </button>
               ))}
             </div>
             {role === "fox" ? (
               <>
                 <small>
-                  Edit the exact words readers will see. Leave a line blank for
-                  a silent panel.
+                  {t(
+                    "Edit the exact words readers will see. Leave a line blank for a silent panel.",
+                  )}
                 </small>
                 {page.vignettes.map((v, i) => (
                   <label
                     className={i === frame ? "focused-line" : ""}
                     key={v.vignetteId}
                   >
-                    Panel {i + 1} · {name(v.speaker)}
+                    {t("Panel")} {i + 1} · {name(v.speaker)}
                     <textarea
                       rows={3}
                       disabled={locked}
@@ -480,12 +507,18 @@ export function TeamDesk({
                   </label>
                 ))}
                 <button type="button" onClick={() => choose("bear")}>
-                  Change speakers &amp; scenes →
+                  {t("Change speakers & scenes →")}
                 </button>
-                <Source title="Your original idea or manuscript" text={brief} />
-                <Source title="Storyteller’s first draft" text={original} />
+                <Source
+                  title={t("Your original idea or manuscript")}
+                  text={brief}
+                />
+                <Source
+                  title={t("Storyteller’s first draft")}
+                  text={original}
+                />
                 {brief !== narration && (
-                  <Source title="Edited manuscript" text={narration} />
+                  <Source title={t("Edited manuscript")} text={narration} />
                 )}
               </>
             ) : (
@@ -497,21 +530,22 @@ export function TeamDesk({
                       disabled={locked || frame === 0}
                       onClick={() => movePanel(page, -1)}
                     >
-                      ← Move earlier
+                      {t("← Move earlier")}
                     </button>
                     <button
                       type="button"
                       disabled={locked || frame === page.vignettes.length - 1}
                       onClick={() => movePanel(page, 1)}
                     >
-                      Move later →
+                      {t("Move later →")}
                     </button>
                   </div>
                 )}
                 {isSample && (
                   <small>
-                    The layout is fixed to fit this illustration. You can still
-                    change its words and scene notes.
+                    {t(
+                      "The layout is fixed to fit this illustration. You can still change its words and scene notes.",
+                    )}
                   </small>
                 )}
                 <fieldset className="page-fields" disabled={locked}>
@@ -531,11 +565,11 @@ export function TeamDesk({
                   />
                 </fieldset>
                 <Source
-                  title="Purpose of this panel"
+                  title={t("Purpose of this panel")}
                   text={active?.narrationGoal}
                 />
                 <button type="button" onClick={() => choose("rabbit")}>
-                  Review character designs →
+                  {t("Review character designs →")}
                 </button>
               </>
             )}

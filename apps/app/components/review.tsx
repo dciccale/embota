@@ -3,6 +3,7 @@ import { api } from "@embota/backend/api";
 import { useMutation } from "convex/react";
 import { Layers } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
 import { Board, scenes } from "./board";
 import { type Story, useAssets, useTask, useUnsavedChanges } from "./studio";
@@ -20,6 +21,7 @@ function snapshot(story: Story) {
 }
 
 export function Review({ story }: { story: Story }) {
+  const { t, lang } = useLanguage();
   const { book, pages, characters } = story;
   const [edits, set] = useState<ReturnType<typeof snapshot> | null>(null);
   const [order, reorder] = useState(false);
@@ -37,14 +39,14 @@ export function Review({ story }: { story: Story }) {
   const empty = data.pages.find((p) =>
     p.vignettes.some((v) => !v.imageryPrompt.trim()),
   );
-  if (!book.styleSheet) return <p>Loading the design…</p>;
+  if (!book.styleSheet) return <p>{t("Loading the design…")}</p>;
   if (order)
     return (
       <div className="order-view">
         <div className="row">
-          <h2>Arrange your story</h2>
+          <h2>{t("Arrange your story")}</h2>
         </div>
-        <p>Move a page with its dialogue and illustrations.</p>
+        <p>{t("Move a page with its dialogue and illustrations.")}</p>
         <Board story={story} urls={urls} close={() => reorder(false)} />
       </div>
     );
@@ -56,22 +58,22 @@ export function Review({ story }: { story: Story }) {
           disabled={locked || !!edits || pages.length < 2}
           onClick={() => reorder(true)}
         >
-          <Layers size={16} /> Reorder pages
+          <Layers size={16} /> {t("Reorder pages")}
         </button>
         <Billing story={story} disabled={busy || !!edits} />
       </div>
       {book.status === "plan_ready" ? (
         <p className="review-intro">
-          Review all four contributions before you order. Try different layouts
-          and edit the words in each panel. Your illustrated sample is still
-          available.
+          {t(
+            "Review all four contributions before you order. Try different layouts and edit the words in each panel. Your illustrated sample is still available.",
+          )}
         </p>
       ) : (
         <p className="review-intro">
-          The pictures are samples. Your words update immediately.{" "}
+          {t("The pictures are samples. Your words update immediately.")}{" "}
           {book.sheetNeedsUpdate
-            ? "We’ll draw your updated cast after checkout."
-            : "We’ll keep your character sheet unless you request changes."}
+            ? t("We’ll draw your updated cast after checkout.")
+            : t("We’ll keep your character sheet unless you request changes.")}
         </p>
       )}
       <TeamDesk
@@ -112,15 +114,19 @@ export function Review({ story }: { story: Story }) {
         <div className="bar row review-save">
           <div role="status">
             {stale
-              ? "This book changed elsewhere. Discard these edits to load the latest version."
+              ? t(
+                  "This book changed elsewhere. Discard these edits to load the latest version.",
+                )
               : empty
-                ? `Add illustration notes to every panel on page ${empty.pageNumber}.`
-                : "Save your edits before continuing."}
+                ? lang === "es"
+                  ? `Añade notas de ilustración a cada viñeta de la página ${empty.pageNumber}.`
+                  : `Add illustration notes to every panel on page ${empty.pageNumber}.`
+                : t("Save your edits before continuing.")}
             {notice}
           </div>
           <div className="cluster">
             <button type="button" disabled={busy} onClick={() => set(null)}>
-              Discard edits
+              {t("Discard edits")}
             </button>
             <button
               type="button"
@@ -133,7 +139,7 @@ export function Review({ story }: { story: Story }) {
                 })
               }
             >
-              Save changes
+              {t("Save changes")}
             </button>
           </div>
         </div>

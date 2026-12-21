@@ -521,7 +521,7 @@ dialog {
 }
 .proof.marked:after {
   position: absolute;
-  content: "Embota · Preview";
+  content: "Embota · " attr(data-preview);
   bottom: 12px;
   right: 12px;
   border-radius: 20px;
@@ -781,16 +781,22 @@ button:hover:enabled,
     margin: 0;
   }
 }
-@media (max-width: 680px) {
-  header {
-    gap: 14px;
-  }
+@media (max-width: 820px) {
   header > .row {
-    gap: 12px;
+    gap: 8px;
   }
   .library-link {
     font-size: 0;
     gap: 0;
+    min-width: 32px;
+    min-height: 36px;
+    justify-content: center;
+  }
+}
+@media (max-width: 680px) {
+  header {
+    height: auto;
+    gap: 14px;
   }
   .brand {
     font-size: 26px;
@@ -872,5 +878,29 @@ button:hover:enabled,
   }
   .empty {
     padding: 30px 18px;
+  }
+}
+
+@media (max-width: 500px) {
+  header > .row {
+    gap: 4px;
+  }
+  .workspace-link {
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    gap: 0;
+  }
+  .workspace-link span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 360px) {
+  header {
+    gap: 4px;
+  }
+  header .brand {
+    font-size: 22px;
   }
 }

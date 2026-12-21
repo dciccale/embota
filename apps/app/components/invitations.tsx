@@ -10,6 +10,7 @@ import {
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { Copy, Mail, UserPlus } from "lucide-react";
 import { useState } from "react";
+import { useLanguage } from "@/components/language";
 import { useTask } from "./studio";
 
 type Invite = FunctionReturnType<typeof api.invitations.invite>;
@@ -21,6 +22,7 @@ export function Invitations({
   workspaceId: Id<"workspaceAccounts">;
   owner: boolean;
 }) {
+  const { t, lang } = useLanguage();
   const enabled = useQuery(api.invitations.emailEnabled, {});
   const send = useAction(api.invitations.invite);
   const revoke = useMutation(api.invitations.revoke);
@@ -48,10 +50,11 @@ export function Invitations({
   }
   return (
     <section className="card stack">
-      <h2>Invite someone</h2>
+      <h2>{t("Invite someone")}</h2>
       <p className="quiet">
-        Only the person who verifies the invited address can join. Share the
-        link privately.
+        {t(
+          "Only the person who verifies the invited address can join. Share the link privately.",
+        )}
       </p>
       <form
         className="inline-form"
@@ -68,7 +71,7 @@ export function Invitations({
         }}
       >
         <label>
-          Email address
+          {t("Email address")}
           <input
             name="email"
             type="email"
@@ -80,10 +83,10 @@ export function Invitations({
         </label>
         {owner && (
           <label>
-            Role
+            {t("Role")}
             <select name="role">
-              <option value="member">Member</option>
-              <option value="admin">Admin</option>
+              <option value="member">{t("Member")}</option>
+              <option value="admin">{t("Admin")}</option>
             </select>
           </label>
         )}
@@ -93,7 +96,7 @@ export function Invitations({
           disabled={task.busy || enabled === undefined}
         >
           <UserPlus size={16} />
-          {sendEmail ? "Send invite" : "Create invite link"}
+          {sendEmail ? t("Send invite") : t("Create invite link")}
         </button>
       </form>
       {enabled && (
@@ -103,7 +106,7 @@ export function Invitations({
             checked={manual}
             onChange={(event) => setManual(event.target.checked)}
           />{" "}
-          Share links myself
+          {t("Share links myself")}
         </label>
       )}
       {task.notice}
@@ -111,18 +114,19 @@ export function Invitations({
         <div className="invite-result stack" role="status">
           <strong>
             {created.delivery === "sent"
-              ? "Email queued for "
+              ? t("Email queued for ")
               : created.delivery === "failed"
-                ? "Email delivery failed. Share this link with "
-                : "Invitation ready for "}
+                ? t("Email delivery failed. Share this link with ")
+                : t("Invitation ready for ")}
             {created.email}
           </strong>
           <small>
-            Expires {new Date(created.expiresAt).toLocaleDateString()}. Copy the
-            link before leaving this page.
+            {t("Expires")}{" "}
+            {new Date(created.expiresAt).toLocaleDateString(lang)}
+            {t(". Copy the link before leaving this page.")}
           </small>
           <input
-            aria-label="Private invitation link"
+            aria-label={t("Private invitation link")}
             readOnly
             value={link}
             onFocus={(e) => e.target.select()}
@@ -138,42 +142,45 @@ export function Invitations({
               }
             >
               <Copy size={16} />
-              {copied ? "Copied" : "Copy link"}
+              {copied ? t("Copied") : t("Copy link")}
             </button>
             <a
               className="button"
               href={
                 "mailto:" +
                 encodeURIComponent(created.email) +
-                "?subject=Join%20my%20Embota%20library&body=" +
+                "?subject=" +
+                encodeURIComponent(t("Join my Embota library")) +
+                "&body=" +
                 encodeURIComponent(
-                  "Join my workspace on Embota with this private link. Sign in with this email address.\n\n" +
-                    link,
+                  t(
+                    "Join my workspace on Embota with this private link. Sign in with this email address.\n\n",
+                  ) + link,
                 )
               }
             >
               <Mail size={16} />
-              Open email draft
+              {t("Open email draft")}
             </a>
             <button type="button" onClick={() => setCreated(null)}>
-              Done
+              {t("Done")}
             </button>
           </div>
         </div>
       )}
-      {results.length > 0 && <h3>Pending invitations</h3>}
+      {results.length > 0 && <h3>{t("Pending invitations")}</h3>}
       {results.map((item) => (
         <div key={item.inviteId} className="row member-line">
           <div>
             <strong>{item.email}</strong>
             <small>
-              {item.role} ·{" "}
+              {t(item.role)} ·{" "}
               {item.deliveryState === "failed"
-                ? "Email failed · "
+                ? t("Email failed · ")
                 : item.deliveryState === "sent"
-                  ? "Email queued · "
+                  ? t("Email queued · ")
                   : ""}
-              Expires {new Date(item.expiresAt).toLocaleDateString()}
+              {t("Expires")} {new Date(item.expiresAt).toLocaleDateString(lang)}
             </small>
           </div>
           <div className="row compact">
@@ -183,34 +190,36 @@ export function Invitations({
               onClick={() => {
                 if (
                   confirm(
-                    "Replace the previous invitation? The old link will stop working.",
+                    t(
+                      "Replace the previous invitation? The old link will stop working.",
+                    ),
                   )
                 )
                   issue({ inviteId: item.inviteId });
               }}
             >
-              {sendEmail ? "Resend" : "Replace link"}
+              {sendEmail ? t("Resend") : t("Replace link")}
             </button>
             <button
               type="button"
               className="danger"
               disabled={task.busy}
               onClick={() => {
-                if (confirm("Revoke the invitation for " + item.email + "?"))
+                if (confirm(t("Revoke the invitation for ") + item.email + "?"))
                   task.run(async () => {
                     await revoke({ workspaceId, inviteId: item.inviteId });
                     if (created?.email === item.email) setCreated(null);
                   });
               }}
             >
-              Revoke
+              {t("Revoke")}
             </button>
           </div>
         </div>
       ))}
       {status === "CanLoadMore" && (
         <button type="button" onClick={() => loadMore(10)}>
-          More invitations
+          {t("More invitations")}
         </button>
       )}
     </section>

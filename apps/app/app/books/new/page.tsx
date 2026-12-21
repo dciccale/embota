@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CompositionPicker } from "@/components/composition";
+import { useLanguage } from "@/components/language";
 import { Studio, useTask } from "@/components/studio";
 export default function Brief() {
   return (
@@ -14,6 +15,7 @@ export default function Brief() {
   );
 }
 function BookForm() {
+  const { t, lang, label } = useLanguage();
   const current = useQuery(api.workspaces.current, {});
   const billing = useQuery(api.billing.options, {});
   const create = useMutation(api.books.create),
@@ -23,19 +25,22 @@ function BookForm() {
   return (
     <section className="new-book">
       <div className="heading">
-        <span className="kicker">New book</span>
-        <h1>What’s your story?</h1>
+        <span className="kicker">{t("New book")}</span>
+        <h1>{t("What’s your story?")}</h1>
         <p>
-          Start with a few words or a whole manuscript. You can edit the story,
-          plan each page and preview it for free.
+          {t(
+            "Start with a few words or a whole manuscript. You can edit the story, plan each page and preview it for free.",
+          )}
         </p>
         <p>
           {current.personal
-            ? "This book will be private."
-            : `Everyone in ${current.name} can view and edit this book, including its reference photos.`}
+            ? t("This book will be private.")
+            : lang === "es"
+              ? `Todos los miembros de ${current.name} pueden ver y editar este libro y sus fotos de referencia.`
+              : `Everyone in ${current.name} can view and edit this book, including its reference photos.`}
         </p>
         <Link className="edit-link" href="/sample">
-          Try editing Dandy’s story →
+          {t("Try editing Dandy’s story →")}
         </Link>
       </div>
       <form
@@ -64,23 +69,24 @@ function BookForm() {
         }}
       >
         <label>
-          Your idea or manuscript
+          {t("Your idea or manuscript")}
           <textarea
             required
             maxLength={24000}
             name="userPrompt"
             rows={6}
-            placeholder="A shy dragon discovers a talent for baking…"
+            placeholder={t("A shy dragon discovers a talent for baking…")}
           />
         </label>
         <label>
-          <input type="checkbox" name="keepNarration" /> Keep my narration
+          <input type="checkbox" name="keepNarration" />{" "}
+          {t("Keep my narration")}
         </label>
         <details className="brief-details">
-          <summary>Book settings and illustration style</summary>
+          <summary>{t("Book settings and illustration style")}</summary>
           <div className="fields">
             <label>
-              Reader age
+              {t("Reader age")}
               <input
                 type="number"
                 name="ageGroup"
@@ -91,7 +97,7 @@ function BookForm() {
               />
             </label>
             <label>
-              Language
+              {t("Language")}
               <select name="language">
                 <option value="en">English</option>
                 <option value="es">Español</option>
@@ -103,7 +109,7 @@ function BookForm() {
               </select>
             </label>
             <label>
-              Interior pages
+              {t("Interior pages")}
               <input
                 type="number"
                 name="targetPageCount"
@@ -114,15 +120,15 @@ function BookForm() {
               />
             </label>
             <label>
-              Page shape
+              {t("Page shape")}
               <select name="aspectRatio">
-                <option value="landscape">Landscape</option>
-                <option value="square">Square</option>
-                <option value="portrait">Portrait · A4</option>
+                <option value="landscape">{t("Landscape")}</option>
+                <option value="square">{t("Square")}</option>
+                <option value="portrait">{t("Portrait · A4")}</option>
               </select>
             </label>
             <label>
-              Illustration style
+              {t("Illustration style")}
               <select name="artStylePreset">
                 {[
                   "Gouache",
@@ -131,7 +137,9 @@ function BookForm() {
                   "Colored pencil",
                   "Vintage comic",
                 ].map((s) => (
-                  <option key={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -140,36 +148,39 @@ function BookForm() {
         </details>
         {billing.enabled ? (
           <p>
-            Your draft is free.{" "}
+            {t("Your draft is free.")}{" "}
             {billing.used
-              ? "You can edit and preview the text as often as you like."
-              : "You can preview up to two illustrated pages once per verified account."}{" "}
-            No payment is taken here.
+              ? t("You can edit and preview the text as often as you like.")
+              : t(
+                  "You can preview up to two illustrated pages once per verified account.",
+                )}{" "}
+            {t("No payment is taken here.")}
           </p>
         ) : (
           <>
             <label>
-              <input type="checkbox" name="review" defaultChecked /> Review the
-              storyboard before rendering
+              <input type="checkbox" name="review" defaultChecked />{" "}
+              {t("Review the storyboard before rendering")}
             </label>
             <small>
-              Leave this unchecked to finish the book automatically after you
-              approve the characters.
+              {t(
+                "Leave this unchecked to finish the book automatically after you approve the characters.",
+              )}
             </small>
             <label>
               <input type="checkbox" name="repair" defaultChecked />{" "}
-              Automatically correct illustration errors
+              {t("Automatically correct illustration errors")}
             </label>
             <small>
-              Generation uses paid AI services. Automatic corrections can add up
-              to two image edits per book, about $0.14 plus review costs. You
-              can inspect any remaining issues in the studio.
+              {t(
+                "Generation uses paid AI services. Automatic corrections can add up to two image edits per book, about $0.14 plus review costs. You can inspect any remaining issues in the studio.",
+              )}
             </small>
           </>
         )}
         {notice}
         <button className="primary" type="submit" disabled={busy}>
-          {billing.enabled ? "Open the editor →" : "Create characters →"}
+          {billing.enabled ? t("Open the editor →") : t("Create characters →")}
         </button>
       </form>
     </section>

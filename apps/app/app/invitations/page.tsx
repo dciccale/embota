@@ -7,10 +7,12 @@ import { BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { LanguageSwitcher, useLanguage } from "@/components/language";
 import { useTask } from "@/components/studio";
 
 const key = "embota.pendingInvitation";
 function Join({ token }: { token: string }) {
+  const { t } = useLanguage();
   const inspect = useMutation(api.invitations.preview);
   const accept = useMutation(api.invitations.accept);
   const [info, setInfo] =
@@ -31,28 +33,33 @@ function Join({ token }: { token: string }) {
       active = false;
     };
   }, [inspect, token]);
-  if (info === undefined) return <p>Checking your invitation…</p>;
+  if (info === undefined) return <p>{t("Checking your invitation…")}</p>;
   if (!info)
     return (
       <p role="alert">
-        This link is no longer available. Ask the person who invited you for a
-        new one.
+        {t(
+          "This link is no longer available. Ask the person who invited you for a new one.",
+        )}
       </p>
     );
   return (
     <>
-      <h1>Join {info.name}</h1>
+      <h1>
+        {t("Join")} {info.name}
+      </h1>
       <p>
-        You’ll join as {info.role === "admin" ? "an admin" : "a member"}. You
-        can edit shared books. Your personal library stays private.
+        {t("You’ll join as")}{" "}
+        {info.role === "admin" ? t("an admin") : t("a member")}
+        {t(". You can edit shared books. Your personal library stays private.")}
       </p>
       <div className="person">
         <UserButton />
         <span>{user?.primaryEmailAddress?.emailAddress}</span>
       </div>
       <small>
-        Use the address that received this invitation. You can switch accounts
-        from your profile above.
+        {t(
+          "Use the address that received this invitation. You can switch accounts from your profile above.",
+        )}
       </small>
       {task.notice}
       <button
@@ -67,12 +74,13 @@ function Join({ token }: { token: string }) {
           })
         }
       >
-        Join workspace
+        {t("Join workspace")}
       </button>
     </>
   );
 }
 export default function Invitation() {
+  const { t } = useLanguage();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const [token, setToken] = useState<string>();
   useEffect(() => {
@@ -87,36 +95,40 @@ export default function Invitation() {
   }, []);
   return (
     <main className="invitation-page stack">
-      <Link href="/" className="brand">
-        <BookOpen />
-        embota
-      </Link>
+      <div className="row">
+        <Link href="/" className="brand">
+          <BookOpen />
+          embota
+        </Link>
+        <LanguageSwitcher />
+      </div>
       <section className="card stack">
-        <span className="kicker">Workspace invitation</span>
+        <span className="kicker">{t("Workspace invitation")}</span>
         {token === undefined || isLoading ? (
-          <p>Opening invitation…</p>
+          <p>{t("Opening invitation…")}</p>
         ) : !token ? (
-          <p>Open the complete invitation link you received.</p>
+          <p>{t("Open the complete invitation link you received.")}</p>
         ) : isAuthenticated ? (
           <Join token={token} />
         ) : (
           <>
-            <h1>Write together</h1>
+            <h1>{t("Write together")}</h1>
             <p>
-              Sign in or create an account with the email address that received
-              the invitation. You’ll review the workspace before joining.
+              {t(
+                "Sign in or create an account with the email address that received the invitation. You’ll review the workspace before joining.",
+              )}
             </p>
             <a
               className="button primary"
               href="/app/sign-in?redirect_url=%2Fapp%2Finvitations"
             >
-              Sign in
+              {t("Sign in")}
             </a>
             <a
               className="button"
               href="/app/sign-up?redirect_url=%2Fapp%2Finvitations"
             >
-              Create an account
+              {t("Create an account")}
             </a>
           </>
         )}
@@ -125,7 +137,7 @@ export default function Invitation() {
           className="quiet"
           onClick={() => sessionStorage.removeItem(key)}
         >
-          Cancel and return to Embota
+          {t("Cancel and return to Embota")}
         </Link>
       </section>
     </main>
