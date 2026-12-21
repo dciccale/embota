@@ -1,6 +1,7 @@
 "use client";
 import { api } from "@embota/backend/api";
 import { type Offer, offers, price } from "@embota/backend/catalog";
+import { compositionLabels } from "@embota/story-engine";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";
@@ -27,6 +28,7 @@ export function Billing({
   const { edition, status, _id: bookId } = book;
   if (!options || !edition) return null;
   const planned = status === "plan_ready";
+  const draft = status === "draft" && !pendingPlan;
   const available =
     edition === "unpaid" || planned || status === "preview_ready";
   const upgrade =
@@ -93,14 +95,18 @@ export function Billing({
       {options.owner ? (
         <button
           type="button"
-          className={trial ? "" : "primary"}
+          className={trial && options.verified ? "edition-link" : "primary"}
           disabled={busy || disabled}
           onClick={() => {
             setDialog("editions");
             modal.current?.showModal();
           }}
         >
-          {upgrade ? t("Upgrade to Studio") : title}
+          {upgrade
+            ? t("Upgrade to Studio")
+            : draft
+              ? t("See paid editions")
+              : title}
           <ArrowRight size={16} />
         </button>
       ) : (
@@ -120,7 +126,7 @@ export function Billing({
         <h2 id="preview-title">
           {planned
             ? t("Happy with your story and cast?")
-            : t("Meet your creative team")}
+            : t("Ready to plan your book?")}
         </h2>
         {planned ? (
           <>
@@ -136,21 +142,51 @@ export function Billing({
             </p>
             <p>
               {t(
-                "The illustrated layouts will be fixed. You can still edit dialogue and leave notes for the final artwork. This sample can only be drawn once.",
+                "The illustrated layouts will be fixed. You can still edit dialogue and leave notes for the artwork. You can redraw these same sample pages once for free.",
               )}
             </p>
           </>
         ) : (
           <>
             <p>
-              {t(
-                "The team will plan each page from your saved story. Review the writing, cast and rough panels before you request any pictures.",
-              )}
+              {book.keepNarration
+                ? t(
+                    "The team will arrange your manuscript across the pages, keeping your wording.",
+                  )
+                : t(
+                    "The team will turn your idea into a story with narration and dialogue.",
+                  )}{" "}
+              {t("You’ll see a rough layout for every page.")}
             </p>
+            <div className="plan-summary">
+              <strong>
+                {book.draftTitle || t("The team will choose a title")}
+              </strong>
+              <span>
+                {book.targetPageCount}{" "}
+                {book.targetPageCount === 1 ? t("page") : t("pages")}{" "}
+                {t("· Age")} {book.ageGroup} ·{" "}
+                {new Intl.DisplayNames([lang], { type: "language" }).of(
+                  book.language,
+                )}
+              </span>
+              <span>
+                {label(book.artStylePreset)} ·{" "}
+                {label(compositionLabels[book.composition ?? "auto"])} ·{" "}
+                {t(book.aspectRatio)}
+              </span>
+            </div>
             <p>
+              <strong>
+                {t("Confirming uses your account’s one free preview.")}
+              </strong>{" "}
               {t(
-                "This uses your account’s one free preview on this book. The brief, title, page count and style will be fixed. You can edit the script, panels and character notes, then request up to two illustrated pages for free.",
-              )}
+                "Your original text, title and book settings will be fixed. You can edit the words, layouts and character notes before asking for",
+              )}{" "}
+              {book.targetPageCount === 1
+                ? t("one illustrated page")
+                : t("the first two illustrated pages")}{" "}
+              {t("for free.")}
             </p>
           </>
         )}
@@ -199,6 +235,18 @@ export function Billing({
           </button>
         </div>
         <h2>{title}</h2>
+        {draft && (
+          <p>
+            {trial &&
+              options.verified &&
+              t(
+                "You can close this window and plan your book for free first. ",
+              )}
+            {t(
+              "Selecting an edition opens Stripe checkout. You pay only when you confirm there.",
+            )}
+          </p>
+        )}
         {available && (
           <p>
             {edition === "unpaid"

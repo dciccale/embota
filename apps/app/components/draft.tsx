@@ -15,12 +15,14 @@ import {
   FilePenLine,
   Layers,
   Settings2,
-  Sparkles,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
+import { useConfirmation } from "./confirmation";
+import { ManuscriptCaptions } from "./manuscript-captions";
 import { type Story, useUnsavedChanges } from "./studio";
 import { TeamStrip } from "./team-desk";
 
@@ -40,7 +42,8 @@ function initial({ book: b }: Story) {
   };
 }
 export function Draft({ story }: { story: Story }) {
-  const { t, label, readerLabels } = useLanguage();
+  const { t, lang, label, readerLabels } = useLanguage();
+  const ask = useConfirmation();
   const { book } = story;
   const options = useQuery(api.billing.options, {});
   const save = useMutation(api.books.saveDraft);
@@ -76,12 +79,21 @@ export function Draft({ story }: { story: Story }) {
     change({ pagePlan: copy });
     pick(next);
   }
-  function resize(n: number) {
+  async function resize(n: number) {
     if (n < 1 || n > 20) return;
     if (
       n < plan.length &&
       plan.slice(n).some((p) => p.caption || p.scene) &&
-      !confirm(t("Remove the notes and text on these pages?"))
+      !(await ask({
+        title: t("Remove pages from your draft?"),
+        description:
+          lang === "es"
+            ? `Al reducir el libro a ${n} ${n === 1 ? "página" : "páginas"}, perderás los textos y las notas de ilustración de las páginas eliminadas.`
+            : `Reducing the book to ${n} ${n === 1 ? t("page") : t("pages")} will discard the captions and illustration notes on the removed pages.`,
+        accept: t("Remove pages"),
+        cancel: t("Keep pages"),
+        tone: "danger",
+      }))
     )
       return;
     change({
@@ -111,44 +123,19 @@ export function Draft({ story }: { story: Story }) {
     return () => clearTimeout(timer);
   }, [data, dirty, failure, locked, saving, book._id, save]);
   useUnsavedChanges(dirty);
-  const paragraphs = data.userPrompt
-    .split(/\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const units =
-    paragraphs.length < plan.length
-      ? paragraphs.flatMap((p) => p.split(/(?<=[.!?。！？])\s+/u))
-      : paragraphs;
-  const count = Math.min(units.length, plan.length);
-  const suggestions = plan.map((_, i) =>
-    !data.keepNarration || i >= count
-      ? ""
-      : units
-          .slice(
-            Math.ceil((i * units.length) / count),
-            Math.ceil(((i + 1) * units.length) / count),
-          )
-          .join(" "),
+  const hasNotes = plan.some((p) => p.caption.trim() || p.scene.trim());
+  const trial = options && !options.used && story.creator && !locked;
+  const captions = data.keepNarration && (
+    <ManuscriptCaptions
+      text={data.userPrompt}
+      plan={plan}
+      apply={(pagePlan) => {
+        change({ pagePlan });
+        pick(0);
+        go("plan");
+      }}
+    />
   );
-  const canSplit =
-    suggestions.some(Boolean) &&
-    suggestions.every((line) => line.length <= 180);
-  function splitManuscript() {
-    if (
-      plan.some((p) => p.caption) &&
-      !confirm(
-        t(
-          "Replace all opening captions with the current manuscript? Your illustration notes will stay.",
-        ),
-      )
-    )
-      return;
-    change({
-      pagePlan: plan.map((p, i) => ({ ...p, caption: suggestions[i] ?? "" })),
-    });
-    pick(0);
-    go("plan");
-  }
   function promptFor(i: number) {
     if (plan.length === 1) return t("What moment brings this story to life?");
     if (!i) return t("Where does your story begin?");
@@ -158,11 +145,10 @@ export function Draft({ story }: { story: Story }) {
       ? t("What does your character want?")
       : t("What does your character do next?");
   }
-  const lines = plan.map((page, i) => page.caption || suggestions[i]);
   const tabs = [
     ["write", t("Story"), FilePenLine],
-    ["plan", t("Page plan"), Layers],
-    ["read", t("Preview"), BookOpen],
+    ["plan", t("Page notes"), Layers],
+    ["read", t("Text preview"), BookOpen],
   ] as const;
   return (
     <section className="workshop">
@@ -188,6 +174,53 @@ export function Draft({ story }: { story: Story }) {
           )}
         </div>
       </div>
+      {options && (
+        <section className="draft-next" aria-label={t("Next step")}>
+          <Image
+            unoptimized
+            src="/app/studio/fox.webp"
+            width={76}
+            height={76}
+            alt=""
+          />
+          <div>
+            <h2>
+              {locked
+                ? t("Checkout in progress")
+                : plan.length === 1
+                  ? t("Let the team plan your page")
+                  : lang === "es"
+                    ? `Deja que el equipo planifique las ${plan.length} páginas`
+                    : `Let the team plan all ${plan.length} pages`}
+            </h2>
+            <p>
+              {locked
+                ? t("Resume checkout or cancel it to edit this draft again.")
+                : trial
+                  ? t(
+                      "Page notes are optional. Review and edit the story, characters and layouts before requesting sample illustrations.",
+                    )
+                  : options.used
+                    ? t(
+                        "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.",
+                      )
+                    : t(
+                        "You can keep editing for free. The book’s creator can request a preview if they have one available.",
+                      )}
+            </p>
+            {trial && options.verified && (
+              <small>
+                {t("You’ll confirm first. Your one free preview includes")}{" "}
+                {plan.length === 1
+                  ? t("one illustrated page")
+                  : t("the first two illustrated pages")}
+                {t(". No card needed.")}
+              </small>
+            )}
+          </div>
+          <Billing story={story} disabled={dirty || saving || stale} />
+        </section>
+      )}
       <div className="tools">
         <div className="segmented">
           {tabs.map(([id, text, Icon]) => (
@@ -202,7 +235,6 @@ export function Draft({ story }: { story: Story }) {
             </button>
           ))}
         </div>
-        <Billing story={story} disabled={dirty || saving || stale} />
       </div>
       {failure && (
         <p className="error">
@@ -221,55 +253,78 @@ export function Draft({ story }: { story: Story }) {
           )}
         </p>
       )}
-      {locked && <p>{t("Resume or cancel checkout to unlock this draft.")}</p>}
       {tab === "read" ? (
         <section className="stage">
-          <Reader
-            labels={readerLabels}
-            pages={[
-              <div className="paper-cover" key="title">
-                <span>{t("Working title")}</span>
-                <h2>{title}</h2>
-                {!data.keepNarration && (
-                  <div>
-                    {data.userPrompt.length > 200
-                      ? data.userPrompt.slice(0, 200) + "…"
-                      : data.userPrompt}
+          {hasNotes ? (
+            <>
+              <p className="hint">
+                {t(
+                  "These are your page notes. The team will fill the gaps when it plans the book.",
+                )}
+              </p>
+              <Reader
+                labels={readerLabels}
+                hasCover={false}
+                pages={plan.map((p, i) => (
+                  <div className="paper-page" key={"page-" + String(i + 1)}>
+                    <small>
+                      {t("Page")} {i + 1}
+                    </small>
+                    {p.caption.trim() ? (
+                      <p>{p.caption}</p>
+                    ) : (
+                      <small>{t("The team will write this page.")}</small>
+                    )}
+                    {p.scene.trim() && (
+                      <em>
+                        {t("Illustration note ·")} {p.scene}
+                      </em>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pick(i);
+                        go("plan");
+                      }}
+                    >
+                      {locked ? t("View") : t("Edit")} {t("page")} {i + 1}
+                    </button>
                   </div>
-                )}
-                <small>
-                  {plan.length} {t("pages ·")} {label(data.artStylePreset)}
-                </small>
-              </div>,
-              ...plan.map((p, i) => (
-                <div className="paper-page" key={"page-" + String(i + 1)}>
-                  <small>
-                    {t("Page")} {i + 1}
-                  </small>
-                  <p>{lines[i] || p.scene || promptFor(i)}</p>
-                  {lines[i] && p.scene && <em>{p.scene}</em>}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pick(i);
-                      go("plan");
-                    }}
-                  >
-                    {t("Edit page")} {i + 1}
-                  </button>
-                </div>
-              )),
-            ]}
-          />
-          <p className="hint">
-            {plan.every((p) => !p.caption && !p.scene) && !data.keepNarration
-              ? t(
-                  "Turn the page for writing prompts. Choose Edit page to add your own words, or let the storyteller expand your idea when you ask the team to plan your book.",
-                )
-              : t(
-                  "Text preview · Unwritten pages show suggestions. Only your captions are fixed when you ask the team to plan your book.",
-                )}
-          </p>
+                ))}
+              />
+            </>
+          ) : (
+            <article className="sheet stack draft-source">
+              <span className="kicker">
+                {data.keepNarration
+                  ? t("Your manuscript")
+                  : t("Your story idea")}
+              </span>
+              <h2>{title}</h2>
+              <p>
+                {data.userPrompt.trim() ||
+                  t("Add your story in the Story tab to read it here.")}
+              </p>
+              <small>
+                {trial && options.verified
+                  ? t(
+                      "Choose “Plan my book for free” above to see a layout for every page. You’ll confirm first.",
+                    )
+                  : t(
+                      "The team will create page layouts when planning starts.",
+                    )}{" "}
+                {t("You can also add your own captions in Page notes.")}
+              </small>
+              <div className="cluster">
+                <button type="button" onClick={() => go("write")}>
+                  {t("Back to story")}
+                </button>
+                <button type="button" onClick={() => go("plan")}>
+                  {locked ? t("View") : t("Add")} {t("page notes")}
+                </button>
+              </div>
+            </article>
+          )}
         </section>
       ) : (
         <fieldset disabled={locked} className="desk">
@@ -277,30 +332,44 @@ export function Draft({ story }: { story: Story }) {
             <>
               <div className="sheet stack">
                 <label>
-                  {t("Book title")}
+                  {t("Book title (optional)")}
                   <input
                     value={data.title}
                     maxLength={140}
                     onChange={(e) => change({ title: e.target.value })}
-                    placeholder={t("Give your book a title")}
+                    className="draft-title"
+                    placeholder={t("Leave blank for the team to choose")}
                   />
                 </label>
                 <div className="segmented">
                   <button
                     type="button"
                     aria-pressed={!data.keepNarration}
-                    onClick={() => change({ keepNarration: false })}
+                    onClick={() =>
+                      data.keepNarration && change({ keepNarration: false })
+                    }
                   >
                     {t("Start with an idea")}
                   </button>
                   <button
                     type="button"
                     aria-pressed={data.keepNarration}
-                    onClick={() => change({ keepNarration: true })}
+                    onClick={() =>
+                      !data.keepNarration && change({ keepNarration: true })
+                    }
                   >
                     {t("Use my manuscript")}
                   </button>
                 </div>
+                <p className="hint">
+                  {data.keepNarration
+                    ? t(
+                        "Use this for a finished story. The team will keep your wording and divide it into panels. Switching modes keeps the text below.",
+                      )
+                    : t(
+                        "The storyteller will expand your idea into narration and dialogue for your reader’s age. Already written the story? Choose “Use my manuscript” to keep your wording.",
+                      )}
+                </p>
                 <label>
                   {data.keepNarration
                     ? t("Your manuscript")
@@ -318,41 +387,16 @@ export function Draft({ story }: { story: Story }) {
                     {t("Add an idea or manuscript to save.")}
                   </span>
                 )}
-                <small>
-                  {data.keepNarration
-                    ? t(
-                        "Separate paragraphs with a line break to sketch page turns.",
-                      )
-                    : t(
-                        "We’ll expand this idea into a story when you ask the team to plan your book. You can keep writing for free.",
-                      )}
-                </small>
-                {data.keepNarration &&
-                  data.userPrompt.trim() &&
-                  (canSplit ? (
-                    <>
-                      <button type="button" onClick={splitManuscript}>
-                        {t("Copy manuscript into page captions")}
-                      </button>
-                      <small>
-                        {t(
-                          "Each caption is editable. Later changes to the manuscript won’t replace your captions.",
-                        )}
-                      </small>
-                    </>
-                  ) : (
-                    <small>
-                      {t(
-                        "For editable captions, add more pages or shorten each section to 180 characters or less. Your full manuscript stays here.",
-                      )}
-                    </small>
-                  ))}
+                {captions}
                 <button
                   type="button"
                   className="next-action"
                   onClick={() => go("plan")}
                 >
-                  {t("Plan individual pages →")}
+                  {hasNotes
+                    ? t("Edit page notes")
+                    : t("Add optional captions or illustration notes")}{" "}
+                  →
                 </button>
               </div>
               <aside className="card stack">
@@ -362,7 +406,7 @@ export function Draft({ story }: { story: Story }) {
                 <label>
                   {t("Illustration style")}
                   <select
-                    value={label(data.artStylePreset)}
+                    value={data.artStylePreset}
                     onChange={(e) => change({ artStylePreset: e.target.value })}
                   >
                     {[
@@ -437,7 +481,7 @@ export function Draft({ story }: { story: Story }) {
                   </label>
                 </div>
                 <label>
-                  {t("Language")}
+                  {t("Book language")}
                   <select
                     value={data.language}
                     onChange={(e) => change({ language: e.target.value })}
@@ -488,17 +532,23 @@ export function Draft({ story }: { story: Story }) {
                   </div>
                 </div>
                 <label>
-                  {t("Opening caption")}
+                  {t("Opening caption (optional)")}
                   <textarea
                     rows={3}
                     value={plan[at]?.caption ?? ""}
-                    placeholder={lines[at] || promptFor(at)}
+                    placeholder={promptFor(at)}
                     maxLength={180}
                     onChange={(e) => update({ caption: e.target.value })}
                   />
+                  <small>
+                    {plan[at]?.caption.length ?? 0}
+                    {t(
+                      "/180 · Your words go in the first panel exactly as written. Leave blank for the team.",
+                    )}
+                  </small>
                 </label>
                 <label>
-                  {t("What should the illustration show?")}
+                  {t("Illustration note (optional)")}
                   <textarea
                     rows={5}
                     value={plan[at]?.scene ?? ""}
@@ -508,13 +558,12 @@ export function Draft({ story }: { story: Story }) {
                     )}
                     onChange={(e) => update({ scene: e.target.value })}
                   />
+                  <small>
+                    {t(
+                      "This guides the artist. It won’t appear as text in the book.",
+                    )}
+                  </small>
                 </label>
-                <p>
-                  {plan[at]?.caption.length ?? 0}
-                  {t(
-                    "/180 characters · We keep your opening caption. Leave it blank for the storyteller.",
-                  )}
-                </p>
                 <div className="row">
                   <button
                     type="button"
@@ -530,20 +579,20 @@ export function Draft({ story }: { story: Story }) {
                     }
                   >
                     {at === plan.length - 1
-                      ? t("Preview book")
+                      ? t("Text preview")
                       : t("Next page")}{" "}
                     →
                   </button>
                 </div>
               </section>
               <aside className="card stack">
-                <h3>{t("Page plan")}</h3>
-                {canSplit &&
-                  plan.some((p, i) => !p.caption && suggestions[i]) && (
-                    <button type="button" onClick={splitManuscript}>
-                      {t("Copy manuscript into captions")}
-                    </button>
+                <h3>{t("Page notes")}</h3>
+                <small>
+                  {t(
+                    "Pick any page. You can leave every page blank and review the team’s suggestions later.",
                   )}
+                </small>
+                {captions}
                 <div className="plan-list">
                   {plan.map((p, i) => (
                     <button
@@ -554,7 +603,9 @@ export function Draft({ story }: { story: Story }) {
                     >
                       <b>{i + 1}</b>
                       <span>
-                        {p.caption || p.scene || suggestions[i] || promptFor(i)}
+                        {p.caption ||
+                          p.scene ||
+                          t("Let the team plan this page")}
                       </span>
                     </button>
                   ))}
@@ -586,19 +637,6 @@ export function Draft({ story }: { story: Story }) {
         </Link>
       </div>
       <TeamStrip />
-      <div className="studio-note">
-        <Sparkles size={20} />
-        <p>
-          {options?.used
-            ? t(
-                "Your illustrated trial has been used. Keep writing, rearranging and previewing this draft for free.",
-              )
-            : t(
-                "One free preview per verified account. Review each page with the team, edit the dialogue and direct your characters. Then ask for up to two illustrated pages before you pay.",
-              )}{" "}
-          {t("Final books start at €9.99, paid once.")}
-        </p>
-      </div>
     </section>
   );
 }

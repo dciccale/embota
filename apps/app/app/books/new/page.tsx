@@ -6,10 +6,43 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CompositionPicker } from "@/components/composition";
 import { useLanguage } from "@/components/language";
+import { OpeningBook } from "@/components/opening-book";
 import { Studio, useTask } from "@/components/studio";
+
+function BriefHeading({ privacy }: { privacy?: string }) {
+  const { t } = useLanguage();
+  return (
+    <div className="heading">
+      <span className="kicker">{t("New book")}</span>
+      <h1>{t("What’s your story?")}</h1>
+      <p>
+        {t(
+          "Describe your idea and the storyteller will write the story. If you’ve already written it, paste your manuscript and choose to keep your wording.",
+        )}
+      </p>
+      {privacy && <p>{privacy}</p>}
+      <Link className="edit-link" href="/sample">
+        {t("Try editing Dandy’s story →")}
+      </Link>
+    </div>
+  );
+}
+
+function BriefLoading() {
+  const { t } = useLanguage();
+  return (
+    <section className="new-book">
+      <BriefHeading />
+      <div className="card">
+        <OpeningBook>{t("Opening the editor…")}</OpeningBook>
+      </div>
+    </section>
+  );
+}
+
 export default function Brief() {
   return (
-    <Studio>
+    <Studio fallback={<BriefLoading />}>
       <BookForm />
     </Studio>
   );
@@ -21,28 +54,18 @@ function BookForm() {
   const create = useMutation(api.books.create),
     router = useRouter();
   const { busy, notice, run } = useTask();
-  if (!current || !billing) return null;
+  if (!current || !billing) return <BriefLoading />;
   return (
     <section className="new-book">
-      <div className="heading">
-        <span className="kicker">{t("New book")}</span>
-        <h1>{t("What’s your story?")}</h1>
-        <p>
-          {t(
-            "Start with a few words or a whole manuscript. You can edit the story, plan each page and preview it for free.",
-          )}
-        </p>
-        <p>
-          {current.personal
+      <BriefHeading
+        privacy={
+          current.personal
             ? t("This book will be private.")
             : lang === "es"
               ? `Todos los miembros de ${current.name} pueden ver y editar este libro y sus fotos de referencia.`
-              : `Everyone in ${current.name} can view and edit this book, including its reference photos.`}
-        </p>
-        <Link className="edit-link" href="/sample">
-          {t("Try editing Dandy’s story →")}
-        </Link>
-      </div>
+              : `Everyone in ${current.name} can view and edit this book, including its reference photos.`
+        }
+      />
       <form
         className="card stack brief-form"
         onSubmit={(event) => {
@@ -80,7 +103,7 @@ function BookForm() {
         </label>
         <label>
           <input type="checkbox" name="keepNarration" />{" "}
-          {t("Keep my narration")}
+          {t("Use my manuscript and keep my wording")}
         </label>
         <details className="brief-details">
           <summary>{t("Book settings and illustration style")}</summary>
@@ -97,7 +120,7 @@ function BookForm() {
               />
             </label>
             <label>
-              {t("Language")}
+              {t("Book language")}
               <select name="language">
                 <option value="en">English</option>
                 <option value="es">Español</option>
@@ -152,7 +175,7 @@ function BookForm() {
             {billing.used
               ? t("You can edit and preview the text as often as you like.")
               : t(
-                  "You can preview up to two illustrated pages once per verified account.",
+                  "In the editor, you can confirm a free plan for one book per verified account. It includes up to two sample illustrations.",
                 )}{" "}
             {t("No payment is taken here.")}
           </p>
