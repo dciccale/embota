@@ -6,9 +6,14 @@ import {
 } from "@convex-dev/workflow";
 import { type Infer, v } from "convex/values";
 import { components, internal } from "./_generated/api";
-import { internalMutation, internalQuery } from "./_generated/server";
+import {
+  internalMutation,
+  internalQuery,
+  type QueryCtx,
+} from "./_generated/server";
 import { load, owned, type WorkflowScope } from "./access";
 import {
+  activity,
   character,
   coverSpec,
   format,
@@ -93,6 +98,33 @@ export const task = v.union(
   v.object(pageReview),
 );
 export const job = { ...run, operation: v.string() };
+function savedOperation(
+  ctx: QueryCtx,
+  { bookId, operation }: Pick<WorkflowScope, "bookId"> & { operation: string },
+) {
+  return ctx.db
+    .query("usageEvents")
+    .withIndex("by_operation", (q) =>
+      q.eq("bookId", bookId).eq("operation", operation),
+    )
+    .first();
+}
+
+// Report handoffs within an action without changing the durable workflow's step order.
+export const report = internalMutation({
+  args: { ...job, activity },
+  handler: async (ctx, a) => {
+    const book = owned(await ctx.db.get("books", a.bookId), a.workspaceId);
+    if (
+      book.activeWorkflowId !== a.workflowId ||
+      !book.status.startsWith("generating_") ||
+      book.activity === a.activity
+    )
+      return;
+    const done = await savedOperation(ctx, a);
+    if (!done) await ctx.db.patch("books", a.bookId, { activity: a.activity });
+  },
+});
 export const snapshot = internalQuery({
   args: job,
   handler: async (ctx, a) => {
@@ -102,12 +134,7 @@ export const snapshot = internalQuery({
       data.book.status === "deleting"
     )
       throw Error("Inactive workflow");
-    const done = await ctx.db
-      .query("usageEvents")
-      .withIndex("by_operation", (q) =>
-        q.eq("bookId", a.bookId).eq("operation", a.operation),
-      )
-      .first();
+    const done = await savedOperation(ctx, a);
     return done ? null : data;
   },
 });
@@ -149,15 +176,7 @@ export const save = internalMutation({
     const book = owned(await ctx.db.get("books", bookId), workspaceId);
     if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
       throw Error("Inactive workflow");
-    if (
-      await ctx.db
-        .query("usageEvents")
-        .withIndex("by_operation", (q) =>
-          q.eq("bookId", bookId).eq("operation", operation),
-        )
-        .first()
-    )
-      return;
+    if (await savedOperation(ctx, a)) return;
     const now = Date.now();
     await ctx.db.insert("usageEvents", {
       workspaceId,
@@ -170,6 +189,7 @@ export const save = internalMutation({
     });
     await ctx.db.patch("books", bookId, {
       totalCostMicros: book.totalCostMicros + usage.costMicros,
+      activity: undefined,
       updatedAt: now,
     });
     switch (r.kind) {
@@ -308,6 +328,7 @@ export const transition = internalMutation({
       throw Error("Inactive workflow");
     await ctx.db.patch("books", book._id, {
       status: a.status,
+      activity: undefined,
       ...(a.status === "awaiting_character_approval"
         ? completeRedraw(book)
         : {}),
@@ -349,6 +370,7 @@ export const finish = internalMutation({
       : undefined;
     await ctx.db.patch("books", bookId, {
       status: failed ? "failed" : "ready",
+      activity: undefined,
       ...(failed ? {} : completeRedraw(book)),
       activeWorkflowId: failed ? a.workflowId : undefined,
       errorMessage,

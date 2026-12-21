@@ -1,11 +1,20 @@
 import { ConvexError } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 export type BookScope = {
   workspaceId: Id<"workspaceAccounts">;
   bookId: Id<"books">;
 };
 export type WorkflowScope = BookScope & { actorId: string };
+export function deletionBlock(
+  book: Pick<Doc<"books">, "status" | "pendingOrder">,
+) {
+  if (book.pendingOrder) return "Cancel checkout before deleting this book.";
+  if (book.status === "deleting") return "This book is already being deleted.";
+  if (book.status.startsWith("generating_") || book.status === "exporting_pdf")
+    return "Wait for processing to finish before deleting this book.";
+  return null;
+}
 export function owned<T extends { workspaceId: Id<"workspaceAccounts"> }>(
   doc: T | null,
   workspaceId: Id<"workspaceAccounts">,

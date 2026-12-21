@@ -4,6 +4,7 @@ import { LanguageMenu } from "@embota/ui/components/language-menu";
 import { readLanguage } from "@embota/ui/lib/language";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { stages } from "./components/generation-stage";
 import { translate } from "./components/messages";
 
 test("the Studio accepts supported preferences and defaults to English", () => {
@@ -37,6 +38,7 @@ test("editor labels follow the interface language and preserve custom styles", (
   for (const text of [
     ...Object.values(compositionLabels),
     ...Object.values(layoutDescriptions),
+    ...Object.values(stages).map(([, title]) => title),
   ]) {
     expect(en.label(text)).toBe(text);
     expect(es.label(text)).not.toBe(text);

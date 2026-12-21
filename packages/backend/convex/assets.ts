@@ -1,12 +1,14 @@
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   action,
   internalAction,
   internalMutation,
+  type MutationCtx,
   mutation,
 } from "./_generated/server";
-import { owned } from "./access";
+import { deletionBlock, owned } from "./access";
 import { workflow } from "./jobs";
 import { bookScope } from "./schema";
 import { prefix, storage, validateKey } from "./storage";
@@ -98,6 +100,19 @@ export const checkCharacter = internalMutation({
     }
   },
 });
+async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
+  if (book.status === "deleting") return;
+  if (book.activeWorkflowId) {
+    if (book.status !== "failed")
+      await workflow.cancel(ctx, book.activeWorkflowId);
+    await workflow.cleanup(ctx, book.activeWorkflowId);
+  }
+  await ctx.db.patch("books", book._id, {
+    status: "deleting",
+    activeWorkflowId: undefined,
+    activity: undefined,
+  });
+}
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
@@ -107,6 +122,10 @@ export const remove = mutation({
       throw new ConvexError(
         "Only the author or a workspace manager can delete this book.",
       );
+    const reason = deletionBlock(book);
+    if (reason) throw new ConvexError(reason);
+    // Reserve deletion in the same transaction so checkout and generation can't start.
+    await freezeBook(ctx, book);
     await ctx.scheduler.runAfter(0, internal.assets.purge, {
       workspaceId,
       bookId,
@@ -121,28 +140,18 @@ export const freeze = internalMutation({
   args: deletion,
   handler: async (ctx, a) => {
     const target = a.bookId ? await ctx.db.get("books", a.bookId) : null;
-    if (a.bookId && !target) return [];
-    const list = target
-      ? [owned(target, a.workspaceId)]
-      : await ctx.db
-          .query("books")
-          .withIndex("by_workspaceId_updatedAt", (q) =>
-            q.eq("workspaceId", a.workspaceId),
-          )
-          .take(25);
-    for (const b of list) {
-      if (b.pendingOrder && target)
-        throw new ConvexError("Cancel checkout before deleting this book.");
-      if (b.activeWorkflowId && b.status !== "deleting") {
-        if (b.status !== "failed")
-          await workflow.cancel(ctx, b.activeWorkflowId);
-        await workflow.cleanup(ctx, b.activeWorkflowId);
-      }
-      await ctx.db.patch("books", b._id, {
-        status: "deleting",
-        activeWorkflowId: undefined,
-      });
-    }
+    // A scheduled retry must never initiate deletion of a live book.
+    if (a.bookId)
+      return target && owned(target, a.workspaceId).status === "deleting"
+        ? [a.bookId]
+        : [];
+    const list = await ctx.db
+      .query("books")
+      .withIndex("by_workspaceId_updatedAt", (q) =>
+        q.eq("workspaceId", a.workspaceId),
+      )
+      .take(25);
+    for (const book of list) await freezeBook(ctx, book);
     return list.map((b) => b._id);
   },
 });

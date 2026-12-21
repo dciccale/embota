@@ -16,7 +16,7 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { load, owned } from "./access";
+import { deletionBlock, load, owned } from "./access";
 import { billingEnabled, reserveRedraw } from "./billing";
 import { finishing, workflow } from "./jobs";
 import { brief, format, scene, tier } from "./schema";
@@ -55,15 +55,28 @@ export const list = query({
           createdBy,
           title,
           status,
+          pendingOrder,
+          activity,
+          edition,
+          pendingRedraw,
+          narration,
+          styleSheet,
           coverKey,
           targetPageCount,
           language,
           totalCostMicros,
         }) => ({
           _id,
-          canDelete: current.role !== "member" || createdBy === current.actorId,
+          canDelete:
+            (current.role !== "member" || createdBy === current.actorId) &&
+            !deletionBlock({ status, pendingOrder }),
           title,
           status,
+          activity,
+          edition,
+          pendingRedraw,
+          hasNarration: !!narration,
+          hasDesign: !!styleSheet,
           coverKey,
           targetPageCount,
           language,

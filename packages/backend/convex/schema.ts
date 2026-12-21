@@ -88,6 +88,19 @@ export const usage = {
   imageCount: n,
   costMicros: n,
 };
+export const activity = v.union(
+  v.literal("narrate"),
+  v.literal("edit"),
+  v.literal("readThrough"),
+  v.literal("design"),
+  v.literal("sheet"),
+  v.literal("storyboard"),
+  v.literal("review"),
+  v.literal("cover"),
+  v.literal("coverQA"),
+  v.literal("pageEdit"),
+  v.literal("pageCheck"),
+);
 export const status = v.union(
   v.literal("draft"),
   v.literal("plan_ready"),
@@ -177,6 +190,7 @@ export default defineSchema({
     coverVersion: v.optional(n),
     coverIssues: v.optional(strs),
     status,
+    activity: v.optional(activity),
     activeWorkflowId: v.optional(vWorkflowId),
     errorMessage: v.optional(s),
     totalCostMicros: n,

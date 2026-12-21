@@ -17,11 +17,11 @@ import {
   storyboard,
 } from "@embota/story-engine/ai";
 import { renderBookPdf as assemble } from "@embota/story-engine/pdf";
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { job, task } from "./jobs";
-import { workflowScope } from "./schema";
+import { type activity, workflowScope } from "./schema";
 import { prefix, storage } from "./storage";
 
 export const generate = internalAction({
@@ -32,8 +32,21 @@ export const generate = internalAction({
     const { book, pages, characters } = data;
     const brief = briefSchema.parse(book);
     const store = storage(a);
+    const report = async (step: Infer<typeof activity>): Promise<void> => {
+      await ctx.runMutation(internal.jobs.report, { ...a, activity: step });
+    };
+    // Parallel page jobs already report their own progress through page versions.
+    if (task.kind === "page" || task.kind === "qa") {
+      if (
+        book.pendingRedraw ||
+        (task.kind === "page" ? task.instruction : task.previous)
+      )
+        await report(task.kind === "page" ? "pageEdit" : "pageCheck");
+    } else {
+      await report(task.kind);
+    }
     if (task.kind === "narrate") {
-      const { value, usage, firstDraft } = await narrate(brief);
+      const { value, usage, firstDraft } = await narrate(brief, report);
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
@@ -70,6 +83,7 @@ export const generate = internalAction({
         brief,
         book.narration + directions,
         bible,
+        report,
       );
       for (const page of value) {
         const caption = plan?.[page.pageNumber - 1]?.caption.trim();

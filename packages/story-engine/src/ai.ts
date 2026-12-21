@@ -30,7 +30,10 @@ const textModel = openai(models.text);
 function tokens(usage: { inputTokens?: number; outputTokens?: number }) {
   return estimate(models.text, usage.inputTokens, usage.outputTokens);
 }
-export async function narrate(brief: Brief) {
+export async function narrate(
+  brief: Brief,
+  onStep?: (step: "edit" | "readThrough") => Promise<void>,
+) {
   if (brief.keepNarration)
     return { value: brief.userPrompt, usage: estimate(models.text) };
   const { output: draft, usage } = await generateText({
@@ -38,6 +41,7 @@ export async function narrate(brief: Brief) {
     model: textModel,
     prompt: narrationPrompt(brief),
   });
+  await onStep?.("edit");
   const edited = await generateText({
     model: textModel,
     output: Output.object({
@@ -47,6 +51,7 @@ export async function narrate(brief: Brief) {
   });
   const manuscript = edited.output;
   const pages = [...manuscript.pages, manuscript.closingPage];
+  await onStep?.("readThrough");
   const readThrough = await generateText({
     model: textModel,
     output: Output.object({
@@ -105,6 +110,7 @@ export async function storyboard(
   brief: Brief,
   narration: string,
   bible: Bible,
+  onStep?: (step: "review") => Promise<void>,
 ) {
   const prompt = storyboardPrompt(brief, narration, bible);
   const schema = storyboardSchema(bible, brief.targetPageCount);
@@ -125,6 +131,7 @@ export async function storyboard(
     if (issue) continue;
     let pages = output.pages;
     if (!brief.keepNarration) {
+      await onStep?.("review");
       const review = await generateText({
         model: textModel,
         output: Output.object({

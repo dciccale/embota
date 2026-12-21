@@ -163,6 +163,102 @@ describe("Book studio", () => {
       member = person("sam");
     return { t, owner, admin, member, person, flush };
   }
+  test("the book reports creative handoffs without changing the saved draft revision", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, flush } = group();
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      keepNarration: false,
+    });
+    const get = () => owner.query(api.books.get, { bookId });
+    const seen: string[] = [];
+    async function record() {
+      const story = await get();
+      const library = await owner.query(api.books.list, { paginationOpts });
+      expect(library.page[0]?.activity).toBe(story?.book.activity);
+      expect(library.page[0]).not.toHaveProperty("narration");
+      seen.push(story?.book.activity ?? "idle");
+    }
+    calls.narrate.mockImplementationOnce(async (_, report) => {
+      await record();
+      await report("edit");
+      await record();
+      await report("readThrough");
+      await record();
+      return { value: "¡Hola!", usage: estimate(models.text, 10, 20) };
+    });
+    const design = calls.design.getMockImplementation();
+    calls.design.mockImplementationOnce(async (...args) => {
+      await record();
+      return design?.(...args);
+    });
+    calls.storyboard.mockImplementationOnce(async (_, __, ___, report) => {
+      await record();
+      await report("review");
+      await record();
+      return {
+        value: structuredClone(pages),
+        usage: estimate(models.text, 10, 20),
+      };
+    });
+    await owner.mutation(api.billing.preview, { bookId });
+    await flush();
+    await record();
+    expect(seen).toEqual([
+      "narrate",
+      "edit",
+      "readThrough",
+      "design",
+      "storyboard",
+      "review",
+      "idle",
+    ]);
+    expect((await get())?.book).toMatchObject({
+      status: "plan_ready",
+      revision: 0,
+    });
+    expect(calls.illustrate).not.toHaveBeenCalled();
+  });
+  test("deletion is blocked for active jobs and is atomic once the plan is ready", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
+    const { owner, flush, t } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const remove = () => owner.mutation(api.assets.remove, { bookId });
+    const card = async () =>
+      (await owner.query(api.books.list, { paginationOpts })).page[0];
+    expect((await card())?.canDelete).toBe(true);
+    for (const status of [
+      "generating_bible",
+      "generating_storyboard",
+      "generating_drafts",
+      "generating_finals",
+      "exporting_pdf",
+    ] as const) {
+      await t.run((ctx) => ctx.db.patch("books", bookId, { status }));
+      expect((await card())?.canDelete).toBe(false);
+      await expect(remove()).rejects.toThrow("Wait for processing");
+    }
+    await t.run((ctx) => ctx.db.patch("books", bookId, { status: "draft" }));
+    await owner.mutation(api.billing.preview, { bookId });
+    await expect(remove()).rejects.toThrow("Wait for processing");
+    await flush();
+    expect(await card()).toMatchObject({
+      status: "plan_ready",
+      canDelete: true,
+    });
+    await remove();
+    expect(await card()).toMatchObject({
+      status: "deleting",
+      canDelete: false,
+    });
+    await expect(remove()).rejects.toThrow("already being deleted");
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId, plan: "storybook" }),
+    ).rejects.toThrow();
+    await flush();
+    expect(await card()).toBeUndefined();
+    expect((await owner.query(api.billing.options, {})).used).toBe(true);
+  });
   test("free drafts keep the author's words through preview and lock during checkout", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
     const { owner, member, flush, t } = group();
@@ -214,6 +310,13 @@ describe("Book studio", () => {
       bookId,
       plan: "storybook",
     });
+    expect(
+      (await owner.query(api.books.list, { paginationOpts })).page[0]
+        ?.canDelete,
+    ).toBe(false);
+    await expect(owner.mutation(api.assets.remove, { bookId })).rejects.toThrow(
+      "Cancel checkout",
+    );
     await expect(
       owner.mutation(api.books.savePages, { bookId, revision, pages }),
     ).rejects.toThrow();
