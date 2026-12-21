@@ -8,12 +8,12 @@ export function Characters({ book, characters }: Story) {
   const act = useMutation(api.books.characters),
     reference = useAction(api.assets.reference);
   const sheet = characters.find((c) => c.sheetImageKey)?.sheetImageKey;
-  const urls = useAssets(book._id, [sheet]);
+  const asset = useAssets(book._id, [sheet]);
   const { run, notice, busy } = useTask();
   return (
     <div className="columns">
       <div>
-        <Art url={sheet && urls[sheet]} alt={t("Character reference sheet")} />
+        <Art image={asset(sheet)} alt={t("Character reference sheet")} />
         <h3>{book.styleSheet?.artStyle}</h3>
         <p>{book.styleSheet?.world}</p>
         <p>{book.styleSheet?.palette.join(" · ")}</p>

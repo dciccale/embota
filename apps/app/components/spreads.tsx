@@ -20,6 +20,7 @@ import { Board, Fields, type Scene, scenes } from "./board";
 import { useConfirmation } from "./confirmation";
 import {
   Art,
+  type Asset,
   type Story,
   useAssets,
   useTask,
@@ -27,12 +28,12 @@ import {
 } from "./studio";
 import { Wireframe } from "./wireframe";
 
-export function Preview({ scene, url }: { scene: Page; url?: string }) {
+export function Preview({ scene, image }: { scene: Page; image?: Asset }) {
   const { t } = useLanguage();
   return (
     <span className="art">
-      <Art url={url} alt={t("Page ") + scene.pageNumber} />
-      {url &&
+      <Art image={image} alt={t("Page ") + scene.pageNumber} />
+      {image &&
         scene.vignettes.map((v, i) => {
           const box = geometry(scene.layout, i);
           return v.bubbleText ? (
@@ -70,19 +71,20 @@ function Versions({
   page: Story["pages"][number];
 }) {
   const { t } = useLanguage();
+  const [opened, open] = useState(false);
   const { results, status, loadMore } = usePaginatedQuery(
     api.books.history,
-    { pageId: page._id },
+    opened ? { pageId: page._id } : "skip",
     { initialNumItems: 6 },
   );
-  const urls = useAssets(
+  const asset = useAssets(
     story.book._id,
     results.map((v) => v.imageKey),
   );
   const task = useTask(),
     select = useMutation(api.books.selectVersion);
   return (
-    <details className="versions">
+    <details className="versions" onToggle={() => open(true)}>
       <summary>
         <History size={16} /> {t("Version history")}
       </summary>
@@ -96,8 +98,11 @@ function Versions({
             task.run(() => select({ bookId: story.book._id, versionId: v._id }))
           }
         >
-          <Art url={urls[v.imageKey]} alt={t("Version ") + v.versionNumber} />v
-          {v.versionNumber} · {t(v.tier)}{" "}
+          <Art
+            image={asset(v.imageKey, "small")}
+            alt={t("Version ") + v.versionNumber}
+          />
+          v{v.versionNumber} · {t(v.tier)}{" "}
           {v._id === page.activeVersionId ? t("· Current") : t("· Restore")}
         </button>
       ))}
@@ -112,17 +117,17 @@ function Versions({
 }
 function Proof({
   scene,
-  url,
+  image,
   story,
 }: {
   scene: Scene;
-  url?: string;
+  image?: Asset;
   story: Story;
 }) {
-  if (url)
+  if (image)
     return (
       <div className="proof">
-        <Preview scene={scene} url={url} />
+        <Preview scene={scene} image={image} />
       </div>
     );
   return (
@@ -151,7 +156,7 @@ export function Spreads(story: Story) {
   const [saved, mark] = useState(false);
   const sheet = story.characters[0]?.sheetImageKey,
     art = book.coverKey ?? sheet;
-  const urls = useAssets(book._id, [
+  const asset = useAssets(book._id, [
     art,
     ...pages.map((p) => p.version?.imageKey),
     latest?.pdfKey,
@@ -173,7 +178,7 @@ export function Spreads(story: Story) {
   const blocked = locked || stale || !!empty;
   const link =
     latest?.pdfKey && latest.revision === book.revision
-      ? urls[latest.pdfKey]
+      ? asset(latest.pdfKey)?.url
       : undefined;
   const hasFinal = pages.every((p) => p.version?.tier === "final");
   useUnsavedChanges(!!edits);
@@ -248,7 +253,7 @@ export function Spreads(story: Story) {
           )}
         </p>
         <Board
-          urls={urls}
+          asset={asset}
           story={story}
           close={() => {
             show("edit");
@@ -355,7 +360,7 @@ export function Spreads(story: Story) {
               <div className="leaf cover" key="cover">
                 {!book.coverKey && <h2>{book.title}</h2>}
                 <Art
-                  url={art && urls[art]}
+                  image={asset(art)}
                   alt={book.coverKey ? t("Cover") : t("Character sheet")}
                 />
                 {!book.coverKey && (
@@ -368,11 +373,7 @@ export function Spreads(story: Story) {
                 const key = pages[i]?.version?.imageKey;
                 return (
                   <div key={s.id} className="leaf">
-                    <Proof
-                      scene={s}
-                      url={key ? urls[key] : undefined}
-                      story={story}
-                    />
+                    <Proof scene={s} image={asset(key)} story={story} />
                     <button
                       type="button"
                       onClick={() => {
@@ -392,7 +393,7 @@ export function Spreads(story: Story) {
         <div className="desk export-desk">
           <div className="stage">
             <div className="proof">
-              <Art url={art && urls[art]} alt={t("Your book cover")} />
+              <Art image={asset(art)} alt={t("Your book cover")} />
             </div>
           </div>
           <aside className="card stack">
@@ -480,7 +481,7 @@ export function Spreads(story: Story) {
               </div>
               <Proof
                 scene={scene}
-                url={page.version ? urls[page.version.imageKey] : undefined}
+                image={asset(page.version?.imageKey)}
                 story={story}
               />
               <p className="hint">
@@ -491,7 +492,7 @@ export function Spreads(story: Story) {
             </div>
             <div className="filmstrip">
               {items.map((s, i) => {
-                const key = pages[i]?.version?.imageKey;
+                const image = asset(pages[i]?.version?.imageKey, "small");
                 return (
                   <button
                     key={s.id}
@@ -500,8 +501,8 @@ export function Spreads(story: Story) {
                     aria-pressed={at === i}
                     onClick={() => navigate(i)}
                   >
-                    {key && urls[key] ? (
-                      <Art url={urls[key]} alt="" />
+                    {image ? (
+                      <Art image={image} alt="" />
                     ) : (
                       <FilePenLine size={18} />
                     )}
@@ -518,7 +519,7 @@ export function Spreads(story: Story) {
                     : t("Character reference sheet")}
                 </summary>
                 <Art
-                  url={urls[art]}
+                  image={asset(art)}
                   alt={
                     book.coverKey ? t("Cover") : t("Character reference sheet")
                   }

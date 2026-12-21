@@ -15,7 +15,7 @@ function Card({
   book: FunctionReturnType<typeof api.books.list>["page"][number];
 }) {
   const { t, label } = useLanguage();
-  const urls = useAssets(book._id, [book.coverKey]);
+  const asset = useAssets(book._id, [book.coverKey]);
   const remove = useMutation(api.assets.remove);
   const ask = useConfirmation();
   const { notice, busy, run } = useTask();
@@ -27,7 +27,7 @@ function Card({
       <Link href={"/books/" + book._id}>
         <div className="library-cover">
           {book.coverKey ? (
-            <Art url={urls[book.coverKey]} alt={book.title} />
+            <Art image={asset(book.coverKey, "small")} alt={book.title} />
           ) : (
             <div
               className="library-art"

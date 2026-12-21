@@ -6,6 +6,7 @@
   "main": "convex/_generated/api.js",
   "types": "convex/_generated/api.d.ts",
   "exports": {
+    "./artwork": "./artwork.ts",
     "./catalog": "./catalog.ts",
     "./api": {
       "types": "./convex/_generated/api.d.ts",
@@ -38,6 +39,7 @@
     "aws4fetch": "^1.0.20",
     "convex": "1.52.0",
     "fast-xml-parser": "^5.3.6",
+    "sharp": "0.35.6",
     "stripe": "23.1.0",
     "svix": "^1.80.0",
     "zod": "^4.3.6"

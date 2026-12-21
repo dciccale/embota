@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/language";
 import { Fields } from "./board";
 import { LayoutIcon } from "./composition";
 import { Preview } from "./spreads";
-import { Art } from "./studio";
+import { Art, type Asset } from "./studio";
 import { Figure, hasScarf, scarfColor, Wireframe } from "./wireframe";
 
 export const team = [
@@ -71,9 +71,9 @@ type Props = {
   brief: string;
   original?: string;
   narration?: string;
-  sheet?: string;
+  sheet?: Asset;
   sampleRedrawn?: boolean;
-  samples?: ({ url?: string; issues: string[] } | null)[];
+  samples?: ({ image?: Asset; issues: string[] } | null)[];
   locked?: boolean;
   updatePage: (i: number, page: Page) => void;
   updateNote: (slug: string, note: string) => void;
@@ -153,7 +153,7 @@ export function TeamDesk({
   const frame = Math.min(panel, page.vignettes.length - 1);
   const active = page.vignettes[frame];
   const sample = samples?.[at];
-  const photo = sample?.url;
+  const photo = sample?.image;
   const isSample = !!sample;
   const name = (slug: string | null) =>
     cast.find((c) => c.slug === slug)?.name ?? t("Narrator");
@@ -250,7 +250,7 @@ export function TeamDesk({
             />
             {sheet && (
               <>
-                <Art url={sheet} alt={t("Sample character sheet")} />
+                <Art image={sheet} alt={t("Sample character sheet")} />
                 <small>
                   {sampleRedrawn
                     ? t(
@@ -469,7 +469,7 @@ export function TeamDesk({
               {photo && !sketch ? (
                 <>
                   <div className="proof marked" data-preview={t("Preview")}>
-                    <Preview scene={page} url={photo} />
+                    <Preview scene={page} image={photo} />
                   </div>
                   <SampleNotice issues={sample.issues} />
                 </>

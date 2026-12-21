@@ -68,7 +68,8 @@ export async function serveMedia(request: Request) {
     return new Response(null, { status: upstream.status === 403 ? 403 : 404 });
   const pdf = key.endsWith(".pdf");
   const headers = new Headers({
-    "Cache-Control": "private, no-store",
+    // A saved picture never changes. Its link stays the same for half an hour.
+    "Cache-Control": pdf ? "private, no-store" : "private, max-age=3600",
     "X-Content-Type-Options": "nosniff",
     "Content-Type": pdf
       ? "application/pdf"
@@ -128,10 +129,16 @@ export function storage(scope: StorageScope) {
       });
     },
     async sign(key: string) {
+      // Start links on the half hour so that browsers can reuse a downloaded picture.
+      // Each link works for 30 to 60 minutes after it is created.
+      const window = 30 * 60_000;
+      const datetime = new Date(Math.floor(Date.now() / window) * window)
+        .toISOString()
+        .replace(/[:-]|\.\d{3}/g, "");
       const signed = (
-        await client.sign(url(key) + "?X-Amz-Expires=600", {
+        await client.sign(url(key) + "?X-Amz-Expires=3600", {
           method: "GET",
-          aws: { signQuery: true },
+          aws: { signQuery: true, datetime },
         })
       ).url;
       return (

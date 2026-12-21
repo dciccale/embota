@@ -7,6 +7,7 @@ import stripeTest from "@convex-dev/stripe/test";
 import workflow from "@convex-dev/workflow/test";
 import { estimate, models } from "@embota/story-engine";
 import { convexTest } from "convex-test";
+import sharp from "sharp";
 import Stripe from "stripe";
 import { Webhook } from "svix";
 import {
@@ -18,6 +19,7 @@ import {
   test,
   vi,
 } from "vitest";
+import { copyKey, sizes } from "./artwork";
 import { api, components, internal } from "./convex/_generated/api";
 import type { Id } from "./convex/_generated/dataModel";
 import { workflow as bookWorkflow } from "./convex/jobs";
@@ -95,6 +97,21 @@ vi.mock("./convex/storage", async (original) => ({
     sign: async (k: string) => "signed/" + k,
   }),
 }));
+// The studio never receives these fields, so read them from the database.
+async function savedVersions(
+  t: Pick<ReturnType<typeof convexTest<typeof schema.tables>>, "run">,
+  pages: { activeVersionId?: Id<"pageVersions"> }[],
+) {
+  return t.run((ctx) =>
+    Promise.all(
+      pages.map((p) =>
+        p.activeVersionId
+          ? ctx.db.get("pageVersions", p.activeVersionId)
+          : null,
+      ),
+    ),
+  );
+}
 function setup() {
   const t = convexTest(schema, modules);
   teams.register(t);
@@ -446,7 +463,7 @@ describe("Book studio", () => {
   });
   test("a sample checks identities, redraws the same pages once after reordering and stays gated", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
-    const { owner, flush } = group();
+    const { t, owner, flush } = group();
     calls.storyboard.mockResolvedValueOnce({
       value: [...pages, { ...pages[0], pageNumber: 3 }],
       usage: estimate(models.text, 10, 20),
@@ -514,17 +531,12 @@ describe("Book studio", () => {
     expect(updated.pages.map((p) => p.versionCount)).toEqual([0, 2, 2]);
     expect(calls.illustrate).toHaveBeenCalledTimes(5);
     expect(calls.inspect).toHaveBeenCalledTimes(4);
+    const versions = await savedVersions(t, updated.pages);
+    expect(versions.some((v) => v?.promptUsed.includes(issue))).toBe(true);
     expect(
-      updated.pages.some((p) => p.version?.promptUsed.includes(issue)),
-    ).toBe(true);
-    expect(
-      updated.pages
+      versions
         .slice(1)
-        .every(
-          (p) =>
-            p.version?.qaPassed &&
-            p.version.promptUsed.includes("Under a tree"),
-        ),
+        .every((v) => v?.qaPassed && v.promptUsed.includes("Under a tree")),
     ).toBe(true);
     await expect(
       owner.mutation(api.billing.illustrateSample, {
@@ -678,8 +690,8 @@ describe("Book studio", () => {
             args.images.length === 1,
         ),
     ).toBe(true);
-    for (const p of updated.pages)
-      expect(p.version?.referenceKeys).toEqual([sheet]);
+    for (const version of await savedVersions(t, updated.pages))
+      expect(version?.referenceKeys).toEqual([sheet]);
     const plan = "storybook" as const;
     const order = await owner.mutation(internal.billing.reserve, {
       bookId,
@@ -1507,7 +1519,9 @@ describe("Book studio", () => {
       await t.run((ctx) => ctx.db.get("books", shared.bookId)),
     ).toBeTruthy();
     expect(await other.query(api.books.get, { bookId: theirs })).toBeTruthy();
-    expect(Array.from(images.keys()).sort()).toEqual([sheet, key].sort());
+    expect(Array.from(images.keys()).sort()).toEqual(
+      [sheet, copyKey(sheet, "small"), copyKey(sheet, "view"), key].sort(),
+    );
   });
   test("isolation, review gates, versioning, free dialogue edits, exports and removal", async () => {
     const { t, user, other, flush } = setup();
@@ -1628,12 +1642,13 @@ describe("Book studio", () => {
     ).toBeGreaterThan(100);
     const [first, second] = ready.pages;
     expect(first.version?.versionNumber).toBe(2);
-    expect(first.version?.referenceKeys).toEqual([
+    const [firstSaved, secondSaved] = await savedVersions(t, ready.pages);
+    expect(firstSaved?.referenceKeys).toEqual([
       ready.characters[0].sheetImageKey,
     ]);
-    expect(first.version?.promptUsed).toContain("Remove duplicate eyes");
-    expect(first.version?.promptUsed).not.toContain("unwanted signature");
-    expect(second.version?.referenceKeys).toEqual([
+    expect(firstSaved?.promptUsed).toContain("Remove duplicate eyes");
+    expect(firstSaved?.promptUsed).not.toContain("unwanted signature");
+    expect(secondSaved?.referenceKeys).toEqual([
       ready.characters[0].sheetImageKey,
       drafts.pages[1].version?.imageKey,
     ]);
@@ -1655,7 +1670,8 @@ describe("Book studio", () => {
     });
     const changed = await get();
     expect(changed.pages[1].activeVersionId).toBe(second.activeVersionId);
-    expect(changed.pages[0].version?.referenceKeys).toEqual([
+    const [edited] = await savedVersions(t, changed.pages);
+    expect(edited?.referenceKeys).toEqual([
       first.version?.imageKey,
       ready.characters[0].sheetImageKey,
     ]);
@@ -1829,6 +1845,50 @@ describe("Book studio", () => {
     };
     return { t, user, flush, bookId, get };
   }
+  test("the studio gets smaller copies of each picture and no image prompts", async () => {
+    const original = calls.illustrate.getMockImplementation();
+    const value = new Uint8Array(
+      await sharp({
+        create: { width: 2000, height: 2000, channels: 3, background: "red" },
+      })
+        .jpeg()
+        .toBuffer(),
+    );
+    calls.illustrate.mockImplementation(async (input) => ({
+      ...(await original?.(input)),
+      type: "jpg",
+      value,
+    }));
+    const { t, user, flush, get } = await finished();
+    const { book, characters, first } = await get();
+    expect(first.version).not.toHaveProperty("promptUsed");
+    const history = await user.query(api.books.history, {
+      pageId: first._id,
+      paginationOpts,
+    });
+    expect(history.page[0]).not.toHaveProperty("promptUsed");
+    const keys = [
+      book.coverKey,
+      characters[0]?.sheetImageKey,
+      first.version?.imageKey,
+    ].map((key) => {
+      if (!key) throw Error("Missing picture");
+      return key;
+    });
+    async function check() {
+      for (const key of keys)
+        for (const size of ["small", "view"] as const)
+          expect(
+            await sharp(images.get(copyKey(key, size))).metadata(),
+          ).toMatchObject({ format: "jpeg", width: sizes[size] });
+    }
+    await check();
+    for (const key of images.keys())
+      if (/\.(small|view)\.jpg$/.test(key)) images.delete(key);
+    await t.action(internal.render.addMissingCopies, {});
+    await flush();
+    await check();
+  });
   test("a rejected edit keeps the finished book usable and returns the redraw", async () => {
     const { t, user, flush, bookId, get } = await finished();
     const before = await get();

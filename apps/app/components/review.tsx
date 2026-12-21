@@ -31,7 +31,7 @@ export function Review({ story }: { story: Story }) {
   const illustrate = useMutation(api.billing.illustrateSample);
   const save = useMutation(api.books.savePages);
   const sheet = characters[0]?.sheetImageKey;
-  const urls = useAssets(book._id, [
+  const asset = useAssets(book._id, [
     sheet,
     ...pages.map((p) => p.version?.imageKey),
   ]);
@@ -94,7 +94,7 @@ export function Review({ story }: { story: Story }) {
           <h2>{t("Arrange your story")}</h2>
         </div>
         <p>{t("Move a page with its dialogue and illustrations.")}</p>
-        <Board story={story} urls={urls} close={() => reorder(false)} />
+        <Board story={story} asset={asset} close={() => reorder(false)} />
       </div>
     );
   return (
@@ -176,12 +176,12 @@ export function Review({ story }: { story: Story }) {
         brief={book.userPrompt}
         original={book.firstDraft}
         narration={book.narration}
-        sheet={sheet && urls[sheet]}
+        sheet={asset(sheet)}
         sampleRedrawn={redrawsUsed}
         samples={pages.map((p) =>
           p.version
             ? {
-                url: urls[p.version.imageKey],
+                image: asset(p.version.imageKey),
                 issues: p.version.qaIssues,
               }
             : null,

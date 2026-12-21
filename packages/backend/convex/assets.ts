@@ -102,6 +102,35 @@ export const checkCharacter = internalMutation({
     }
   },
 });
+// The saved pictures of one book at a time.
+export const artwork = internalQuery({
+  args: { cursor: v.union(v.null(), v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const {
+      page: [book],
+      isDone,
+      continueCursor,
+    } = await ctx.db.query("books").paginate({ numItems: 1, cursor });
+    const next = isDone ? null : continueCursor;
+    if (!book || book.status === "deleting")
+      return { scope: null, keys: [], next };
+    const { _id: bookId, workspaceId } = book;
+    const cast = await ctx.db
+      .query("characters")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .take(12);
+    const versions = await ctx.db
+      .query("pageVersions")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .take(500);
+    const keys = [
+      book.coverKey,
+      ...cast.map((c) => c.sheetImageKey),
+      ...versions.map((v) => v.imageKey),
+    ].filter((key) => key !== undefined);
+    return { scope: { workspaceId, bookId }, keys: [...new Set(keys)], next };
+  },
+});
 async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
   if (book.status === "deleting") return;
   await closeCheckout(ctx, book);

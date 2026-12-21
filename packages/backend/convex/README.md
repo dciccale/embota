@@ -2,7 +2,7 @@
 
 Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. The server resolves the selected workspace from the session and checks membership. Select the workspace name in the header to create, switch or manage workspaces. Choosing a default sets the fallback when the selected workspace becomes unavailable.
 
-The workspace owns books, characters, pages, versions, exports and usage. Each workflow records who started it. R2 keys use `workspaces/<workspaceId>/books/<bookId>/`. Signed read links expire after ten minutes. The browser refreshes links before expiry.
+The workspace owns books, characters, pages, versions, exports and usage. Each workflow records who started it. R2 keys use `workspaces/<workspaceId>/books/<bookId>/`. Signed read links expire within one hour. The browser refreshes links before expiry.
 
 ## Identity and invitations
 
@@ -37,6 +37,10 @@ Automatic delivery is optional. Configure the following variables in Convex to u
 | Owner  | All admin permissions plus managing admins, transferring ownership and closing the workspace                   |
 
 Transfer ownership before leaving a workspace. The former owner becomes an admin. If Clerk deletes an owner’s account directly, Embota transfers each shared workspace to its longest-standing active admin or, if needed, its longest-standing active member. It closes workspaces with no remaining members. The signed webhook also closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace.
+
+## Artwork copies
+
+The studio shows smaller copies of each picture. PDFs and image models use the original. After you upgrade an installation with existing books, run `bunx convex run render:addMissingCopies` once from `packages/backend`. The studio shows the original if a copy is missing.
 
 ## Checkout and deletion
 

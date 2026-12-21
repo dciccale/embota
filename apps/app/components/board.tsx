@@ -29,7 +29,14 @@ import { useState } from "react";
 import { useLanguage } from "@/components/language";
 import { LayoutIcon } from "./composition";
 import { useConfirmation } from "./confirmation";
-import { Art, type Story, useTask, useUnsavedChanges } from "./studio";
+import {
+  Art,
+  type Asset,
+  type Story,
+  type useAssets,
+  useTask,
+  useUnsavedChanges,
+} from "./studio";
 export type Scene = Page & { id: Story["pages"][number]["_id"] };
 export function scenes(story: Story): Scene[] {
   return story.pages.map((page) => ({
@@ -217,14 +224,14 @@ export function Fields<T extends Page>({
 function Sortable({
   scene,
   index,
-  url,
+  image,
   last,
   move,
   disabled,
 }: {
   scene: Scene;
   index: number;
-  url?: string;
+  image?: Asset;
   last: boolean;
   move: (from: number, to: number) => void;
   disabled: boolean;
@@ -262,7 +269,11 @@ function Sortable({
       >
         <GripVertical size={18} />
       </button>
-      {url ? <Art url={url} alt="" /> : <LayoutIcon layout={scene.layout} />}
+      {image ? (
+        <Art image={image} alt="" />
+      ) : (
+        <LayoutIcon layout={scene.layout} />
+      )}
       <div>
         <strong>
           {t("Page")} {index + 1}
@@ -303,11 +314,11 @@ function Sortable({
 
 export function Board({
   story,
-  urls,
+  asset,
   close,
 }: {
   story: Story;
-  urls: Record<string, string>;
+  asset: ReturnType<typeof useAssets>;
   close: () => void;
 }) {
   const { t } = useLanguage();
@@ -360,7 +371,7 @@ export function Board({
                 key={item.id}
                 index={i}
                 scene={item}
-                url={key ? urls[key] : undefined}
+                image={asset(key, "small")}
                 last={i === items.length - 1}
                 move={move}
                 disabled={busy || stale}

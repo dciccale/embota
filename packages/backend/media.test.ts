@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { serveMedia } from "./convex/storage";
+import type { Id } from "./convex/_generated/dataModel";
+import { serveMedia, storage } from "./convex/storage";
 
 const key = "workspaces/test/books/one/digital.pdf";
 const origin = "https://example.com/media/";
@@ -60,4 +61,29 @@ test("answer instead of hanging when storage does not respond", async () => {
   const response = serveMedia(new Request(origin + key + "?X-Amz-Signature=x"));
   await vi.advanceTimersByTimeAsync(30_000);
   expect((await response).status).toBe(504);
+});
+
+test("picture links stay the same for half an hour and browsers can keep them", async () => {
+  vi.useFakeTimers({ now: new Date("2026-01-01T10:05:00Z") });
+  vi.stubEnv("R2_ENDPOINT", "https://bucket.example.com");
+  vi.stubEnv("R2_BUCKET", "embota-dev");
+  vi.stubEnv("R2_ACCESS_KEY_ID", "test");
+  vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
+  vi.stubEnv("CONVEX_SITE_URL", "https://example.com");
+  const picture = "workspaces/test/books/one/cover/v1.jpg.small.jpg";
+  const store = storage({
+    workspaceId: "test" as Id<"workspaceAccounts">,
+    bookId: "one" as Id<"books">,
+  });
+  const link = await store.sign(picture);
+  const query = new URL(link).searchParams;
+  expect(query.get("X-Amz-Date")).toBe("20260101T100000Z");
+  expect(query.get("X-Amz-Expires")).toBe("3600");
+  vi.setSystemTime(new Date("2026-01-01T10:29:59Z"));
+  expect(await store.sign(picture)).toBe(link);
+  vi.setSystemTime(new Date("2026-01-01T10:30:00Z"));
+  expect(await store.sign(picture)).not.toBe(link);
+  vi.stubGlobal("fetch", async () => new Response("art"));
+  const response = await serveMedia(new Request(link));
+  expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
 });

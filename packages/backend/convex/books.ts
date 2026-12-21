@@ -10,7 +10,7 @@ import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import type { z } from "zod";
 import { components, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalQuery,
   type MutationCtx,
@@ -95,6 +95,14 @@ export const list = query({
     };
   },
 });
+// The studio reloads a book after every change. Leave out the long image prompts.
+function publicVersion({
+  promptUsed: _prompt,
+  referenceKeys: _references,
+  ...version
+}: Doc<"pageVersions">) {
+  return version;
+}
 export const get = query({
   args: { bookId: v.string() },
   handler: async (ctx, a) => {
@@ -113,6 +121,10 @@ export const get = query({
       : null;
     return {
       ...story,
+      pages: story.pages.map((page) => ({
+        ...page,
+        version: page.version && publicVersion(page.version),
+      })),
       pendingPlan: pending?.plan,
       creator: story.book.createdBy === current.actorId,
     };
@@ -132,7 +144,7 @@ export const history = query({
     for (const version of versions.page)
       if (owned(version, workspaceId).bookId !== page.bookId)
         throw Error("Wrong book");
-    return versions;
+    return { ...versions, page: versions.page.map(publicVersion) };
   },
 });
 export const check = internalQuery({

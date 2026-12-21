@@ -20,12 +20,65 @@ import {
 } from "@embota/story-engine/ai";
 import { renderBookPdf as assemble } from "@embota/story-engine/pdf";
 import { type Infer, v } from "convex/values";
+import { copyKey, type Size, sizes } from "../artwork";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { job, task } from "./jobs";
 import { type activity, workflowScope } from "./schema";
 import { prefix, storage } from "./storage";
 
+// The studio shows the original when a copy is missing, so a failure is not fatal.
+async function addCopies(
+  store: ReturnType<typeof storage>,
+  key: string,
+  bytes?: Uint8Array,
+) {
+  try {
+    // Load the native library here so that a load error cannot stop generation.
+    const { default: sharp } = await import("sharp");
+    const original = bytes ?? (await store.read(key));
+    const copy = async (size: Size) =>
+      store.put(
+        copyKey(key, size),
+        await sharp(original)
+          .resize({
+            width: sizes[size],
+            height: sizes[size],
+            fit: "inside",
+            withoutEnlargement: true,
+          })
+          .flatten({ background: "#ffffff" })
+          .jpeg({ quality: 80, mozjpeg: true })
+          .toBuffer(),
+      );
+    await Promise.all([copy("small"), copy("view")]);
+  } catch (error) {
+    console.error("Could not save smaller copies", {
+      key,
+      error: String(error),
+    });
+  }
+}
+// Run once after an upgrade to add copies to existing books. Safe to repeat.
+export const addMissingCopies = internalAction({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }): Promise<void> => {
+    const { scope, keys, next } = await ctx.runQuery(internal.assets.artwork, {
+      cursor: cursor ?? null,
+    });
+    if (scope) {
+      const store = storage(scope);
+      for (let i = 0; i < keys.length; i += 4)
+        await Promise.all(
+          keys.slice(i, i + 4).map((key) => addCopies(store, key)),
+        );
+    }
+    if (next)
+      await ctx.scheduler.runAfter(0, internal.render.addMissingCopies, {
+        cursor: next,
+      });
+  },
+});
 export const generate = internalAction({
   args: { ...job, task },
   handler: async (ctx, { task, ...a }): Promise<void> => {
@@ -128,6 +181,7 @@ export const generate = internalAction({
       });
       const key = prefix(a) + path + "." + art.type;
       await store.put(key, art.value);
+      await addCopies(store, key, art.value);
       return { key, usage: art.usage, width: art.width, height: art.height };
     }
     if (task.kind === "sheet") {

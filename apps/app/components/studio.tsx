@@ -1,6 +1,7 @@
 "use client";
 import { useClerk, useUser } from "@clerk/nextjs";
 import { api } from "@embota/backend/api";
+import { copyKey, type Size } from "@embota/backend/artwork";
 import type { Doc } from "@embota/backend/dataModel";
 import { AccountMenu } from "@embota/ui/components/account-menu";
 import { useAction, useConvexAuth, useQuery } from "convex/react";
@@ -191,44 +192,65 @@ export function useTask() {
     ) : null,
   };
 }
+export type Asset = { url: string; fallback?: string };
 export function useAssets(
   bookId: Doc<"books">["_id"],
   keys: (string | undefined)[],
 ) {
   const sign = useAction(api.assets.sign);
   const [urls, set] = useState<Record<string, string>>({});
-  const list = keys.filter(Boolean).join("|");
+  const list = keys
+    .filter((key) => key !== undefined)
+    .flatMap((key) =>
+      key.endsWith(".pdf")
+        ? key
+        : [key, copyKey(key, "small"), copyKey(key, "view")],
+    )
+    .join("|");
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
     if (!list) return;
-    function refresh() {
+    async function refresh() {
       const keys = list.split("|");
-      Promise.all(
-        Array.from({ length: Math.ceil(keys.length / 64) }, (_, i) =>
-          sign({ bookId, keys: keys.slice(i * 64, (i + 1) * 64) }),
-        ),
-      )
-        .then((result) => {
-          if (alive) set(Object.assign({}, ...result));
-        })
-        .catch(() => {
-          if (alive) set({});
-        });
+      // Links work for at least 30 minutes.
+      let next = 25 * 60_000;
+      try {
+        const result = await Promise.all(
+          Array.from({ length: Math.ceil(keys.length / 64) }, (_, i) =>
+            sign({ bookId, keys: keys.slice(i * 64, (i + 1) * 64) }),
+          ),
+        );
+        if (alive) set(Object.assign({}, ...result));
+      } catch {
+        // Keep the current links and try again soon.
+        next = 30_000;
+      }
+      if (alive) timer = setTimeout(refresh, next);
     }
     refresh();
-    const timer = setInterval(refresh, 480000);
     return () => {
       alive = false;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [sign, bookId, list]);
-  return urls;
+  return (key: string | undefined, size: Size = "view"): Asset | undefined => {
+    const original = key && urls[key];
+    if (!original) return;
+    return { url: urls[copyKey(key, size)] ?? original, fallback: original };
+  };
 }
-export function Art({ url, alt }: { url?: string; alt: string }) {
+export function Art({ image, alt }: { image?: Asset; alt: string }) {
+  const [missing, setMissing] = useState<string>();
   // Signed media must be fetched directly. Proxy optimization would outlive the signature.
-  return url ? (
+  return image ? (
     // biome-ignore lint/performance/noImgElement: URLs expire and must not enter the optimizer cache.
-    <img src={url} alt={alt} />
+    <img
+      src={missing === image.url ? image.fallback : image.url}
+      alt={alt}
+      loading="lazy"
+      onError={() => setMissing(image.url)}
+    />
   ) : (
     <div className="placeholder">
       <BookOpen size={32} />
