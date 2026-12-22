@@ -35,7 +35,7 @@ export function Language({
   page = "home",
 }: {
   lang: Locale;
-  page?: "home" | "story" | "pricing";
+  page?: "home" | "story" | "pricing" | "privacy";
 }) {
   return (
     <LanguageMenu

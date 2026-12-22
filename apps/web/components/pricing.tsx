@@ -163,6 +163,7 @@ export function Pricing({ lang }: { lang: Locale }) {
       </main>
       <footer>
         <Brand lang={lang} />
+        <a href={t.privacy}>{t.privacyLabel}</a>
         <ArrowLink href={t.home}>
           {es ? "Volver al inicio" : "Back home"}
         </ArrowLink>

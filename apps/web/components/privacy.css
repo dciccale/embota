@@ -1,0 +1,25 @@
+.privacy {
+  width: min(68ch, var(--width));
+  padding-block: 36px;
+  overflow-wrap: anywhere;
+}
+.privacy time {
+  color: var(--secondary);
+  font-size: 15px;
+}
+.privacy h1 {
+  margin-block: 12px 28px;
+  font-size: clamp(40px, 6vw, 64px);
+}
+.privacy h2 {
+  margin-top: 40px;
+  font-size: clamp(26px, 4vw, 32px);
+}
+.privacy p {
+  margin-top: 16px;
+}
+.privacy a {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
