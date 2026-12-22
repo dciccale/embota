@@ -9,7 +9,7 @@ import {
   type MutationCtx,
   mutation,
 } from "./_generated/server";
-import { deletionBlock, owned } from "./access";
+import { acceptsPhotos, deletionBlock, owned } from "./access";
 import { closeCheckout } from "./billing";
 import { workflow } from "./jobs";
 import { bookScope } from "./schema";
@@ -46,7 +46,7 @@ export const reference = action({
     const png =
       image[0] === 137 && image[1] === 80 && image[2] === 78 && image[3] === 71;
     if (
-      book.status !== "awaiting_character_approval" ||
+      !acceptsPhotos(book) ||
       bytes.byteLength > 900000 ||
       (!png && !(image[0] === 255 && image[1] === 216))
     )
@@ -87,10 +87,11 @@ export const checkCharacter = internalMutation({
       await ctx.db.get("characters", a.characterId),
       a.workspaceId,
     );
-    if (book.status !== "awaiting_character_approval" || c.bookId !== a.bookId)
+    if (!acceptsPhotos(book) || c.bookId !== a.bookId)
       throw Error("Review closed");
     // A new photo needs a new sheet. Without a redraw the book would be stuck.
-    if (book.edition && !book.redraws)
+    // A failed sheet is drawn again at no extra cost.
+    if (book.status !== "failed" && book.edition && !book.redraws)
       throw new ConvexError("You need a redraw to use a new photo.");
     if (a.key) {
       await ctx.db.patch("books", book._id, {

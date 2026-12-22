@@ -15,6 +15,16 @@ export function deletionBlock(
     return "Wait for processing to finish before deleting this book.";
   return null;
 }
+// A refused photo can also be replaced while the first sheet is still missing.
+export function acceptsPhotos(
+  book: Pick<Doc<"books">, "status" | "failedPictures">,
+) {
+  return (
+    book.status === "awaiting_character_approval" ||
+    (book.status === "failed" &&
+      !!book.failedPictures?.some((p) => p.kind === "sheet"))
+  );
+}
 export function appOrigin() {
   const { APP_ORIGIN: origin } = process.env;
   if (!origin) return null;

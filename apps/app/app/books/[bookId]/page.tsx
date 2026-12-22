@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { useConvexAuth, useMutation, useQuery } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
 import { Characters } from "@/components/characters";
@@ -8,9 +8,10 @@ import { Draft } from "@/components/draft";
 import { GenerationProgress } from "@/components/generation-progress";
 import { useLanguage } from "@/components/language";
 import { OpeningBook } from "@/components/opening-book";
+import { Recovery } from "@/components/recovery";
 import { Review } from "@/components/review";
 import { Spreads } from "@/components/spreads";
-import { type Story, Studio, useTask } from "@/components/studio";
+import { type Story, Studio } from "@/components/studio";
 import { TeamStrip } from "@/components/team-desk";
 
 function BookLoading() {
@@ -34,8 +35,6 @@ function BookLoading() {
 
 function Book({ story }: { story: Story }) {
   const { t, label } = useLanguage();
-  const run = useMutation(api.books.run),
-    task = useTask();
   const { book } = story;
   if (book.status === "draft") return <Draft story={story} key={book._id} />;
   const editable = [
@@ -89,21 +88,7 @@ function Book({ story }: { story: Story }) {
         )}
       </div>
       {book.status === "failed" ? (
-        <div className="card stack">
-          <p className="error">{label(book.errorMessage ?? "")}</p>
-          {task.notice}
-          <button
-            type="button"
-            disabled={task.busy}
-            onClick={() =>
-              task.run(() =>
-                run({ bookId: book._id, action: { kind: "retry" } }),
-              )
-            }
-          >
-            {t("Retry failed step")}
-          </button>
-        </div>
+        <Recovery story={story} />
       ) : book.status === "plan_ready" || book.status === "preview_ready" ? (
         <Review story={story} key={book._id} />
       ) : characters ? (

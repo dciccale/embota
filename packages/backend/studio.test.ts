@@ -6,6 +6,7 @@ import limiter from "@convex-dev/rate-limiter/test";
 import stripeTest from "@convex-dev/stripe/test";
 import workflow from "@convex-dev/workflow/test";
 import { estimate, models } from "@embota/story-engine";
+import type { FunctionArgs } from "convex/server";
 import { convexTest } from "convex-test";
 import sharp from "sharp";
 import Stripe from "stripe";
@@ -2108,6 +2109,229 @@ describe("Book studio", () => {
     const exported = await get();
     expect(exported.latest).toMatchObject({ status: "ready", format: "print" });
     expect(exported.book.errorMessage).toBeUndefined();
+  });
+  test("a refused character sheet can be redrawn with other details and without the photo", async () => {
+    const { t, user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, brief);
+    await flush();
+    const get = async () => {
+      const story = await user.query(api.books.get, { bookId });
+      const [character] = story?.characters ?? [];
+      if (!story || !character) throw Error("Missing story");
+      return { ...story, character };
+    };
+    const upload = async () =>
+      user.action(api.assets.reference, {
+        bookId,
+        characterId: (await get()).character._id,
+        bytes: new Uint8Array([255, 216]).buffer,
+      });
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "storybook", redraws: 1 }),
+    );
+    await upload();
+    calls.illustrate.mockClear();
+    for (let i = 0; i < 4; i++)
+      calls.illustrate.mockRejectedValueOnce(Error("SAFETY"));
+    await user.mutation(api.books.characters, {
+      bookId,
+      approve: false,
+      descriptions: [{ slug: "roque", description: "blond toddler" }],
+    });
+    await flush();
+    const failed = await get();
+    expect(failed.book).toMatchObject({
+      status: "failed",
+      failedPictures: [{ kind: "sheet" }],
+      redraws: 1,
+    });
+    expect(failed.book.errorMessage).toContain("change the details below");
+    expect(calls.illustrate.mock.lastCall?.[0].images).toHaveLength(1);
+    // The author can also replace the photo while the book is paused.
+    await upload();
+    expect((await get()).character.referencePhotoKey).not.toBe(
+      failed.character.referencePhotoKey,
+    );
+    const retry = (description: string) =>
+      user.mutation(api.books.run, {
+        bookId,
+        action: {
+          kind: "retry",
+          changes: [
+            {
+              kind: "sheet",
+              characters: [
+                { slug: "roque", description, artNote: "", removePhoto: true },
+              ],
+            },
+          ],
+        },
+      });
+    await expect(retry(" ")).rejects.toThrow("Describe each character");
+    expect((await get()).book.status).toBe("failed");
+    await retry("A boy in a green coat");
+    await expect(retry("Too late")).rejects.toThrow("This book changed");
+    await expect(upload()).rejects.toThrow("during character review");
+    await flush();
+    const { book, character } = await get();
+    expect(book.status).toBe("awaiting_character_approval");
+    // The author asked for one redraw. The failed attempts are free.
+    expect(book.redraws).toBe(0);
+    expect(book.failedPictures).toBeUndefined();
+    expect(book.sheetNeedsUpdate).toBeUndefined();
+    expect(character.referencePhotoKey).toBeUndefined();
+    expect(character.sheetImageKey).toBeTruthy();
+    const input = calls.illustrate.mock.lastCall?.[0];
+    expect(input.images).toHaveLength(0);
+    expect(input.prompt).toContain("green coat");
+  });
+  test("a refused cover or page can be changed without drawing the other pictures again", async () => {
+    const draw = calls.illustrate.getMockImplementation();
+    const refused = new Set(["dragon", "sword"]);
+    calls.design.mockImplementation(async () => ({
+      value: {
+        styleSheet: {
+          artStyle: "ink",
+          mood: "warm",
+          palette: ["gold"],
+          hexPalette: ["#ffffff"],
+          world: "shop",
+          renderingNotes: "flat",
+        },
+        coverSpec: { title: "Roque", subtitle: "", imageryPrompt: "A dragon" },
+        characters: cast,
+      },
+      usage: estimate(models.text, 20, 40),
+    }));
+    calls.storyboard.mockImplementation(async () => ({
+      value: pages.map((p, i) => ({
+        ...p,
+        vignettes: p.vignettes.map((v) => ({
+          ...v,
+          imageryPrompt: i ? "Roque lifts a sword" : v.imageryPrompt,
+        })),
+      })),
+      usage: estimate(models.text, 10, 20),
+    }));
+    calls.illustrate.mockImplementation(async (input: { prompt: string }) => {
+      for (const word of refused)
+        if (input.prompt.includes(word)) throw Error("SAFETY");
+      return draw?.(input);
+    });
+    const { t, user, flush, bookId, get } = await finished();
+    const cover = await get();
+    expect(cover.book).toMatchObject({
+      status: "failed",
+      failedPictures: [{ kind: "cover" }],
+    });
+    type Action = FunctionArgs<typeof api.books.run>["action"];
+    const run = (
+      change: NonNullable<
+        Extract<Action, { kind: "retry" }>["changes"]
+      >[number],
+    ) =>
+      user.mutation(api.books.run, {
+        bookId,
+        action: { kind: "retry", changes: [change] },
+      });
+    await expect(
+      run({
+        kind: "page",
+        pageId: cover.first._id,
+        imageryPrompts: ["A garden"],
+      }),
+    ).rejects.toThrow("This book changed");
+    await expect(
+      run({ kind: "cover", title: " ", imageryPrompt: "A key" }),
+    ).rejects.toThrow("Add a title");
+    await run({ kind: "cover", title: "La llave", imageryPrompt: "A key" });
+    await flush();
+
+    const page = await get();
+    const second = page.pages[1];
+    if (!second) throw Error("Missing page");
+    expect(page.book).toMatchObject({
+      status: "failed",
+      title: "La llave",
+      failedPictures: [{ kind: "page", pageId: second._id }],
+    });
+    expect(page.book.coverKey).toBeTruthy();
+    expect(page.first.version?.tier).toBe("final");
+    const change = (pageId: Id<"pages">, imageryPrompts: string[]) =>
+      run({ kind: "page", pageId, imageryPrompts });
+    await expect(change(page.first._id, ["A garden"])).rejects.toThrow(
+      "This book changed",
+    );
+    await expect(change(second._id, [""])).rejects.toThrow(
+      "Add illustration notes",
+    );
+    calls.illustrate.mockClear();
+    await change(second._id, ["Roque lifts a flower"]);
+    await flush();
+    const done = await get();
+    expect(done.book.status).toBe("ready");
+    expect(done.book.failedPictures).toBeUndefined();
+    expect(done.pages[1]?.vignettes[0]).toMatchObject({
+      bubbleText: "¡Hola!",
+      imageryPrompt: "Roque lifts a flower",
+    });
+    // Only the refused page is drawn again.
+    expect(calls.illustrate).toHaveBeenCalledTimes(1);
+    expect(done.first.activeVersionId).toBe(page.first.activeVersionId);
+    const [version] = await savedVersions(t, done.pages.slice(1));
+    expect(version?.promptUsed).toContain("flower");
+  });
+  test("refused pages are reported together and do not copy their old drafts", async () => {
+    const { user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, {
+      ...brief,
+      reviewStoryboard: false,
+    });
+    await flush();
+    await user.mutation(api.books.characters, {
+      bookId,
+      approve: true,
+      descriptions: [{ slug: "roque", description: "blond toddler" }],
+    });
+    await flush();
+    const get = () => user.query(api.books.get, { bookId });
+    expect((await get())?.book.status).toBe("reviewing_drafts");
+    const draw = calls.illustrate.getMockImplementation();
+    calls.illustrate.mockImplementation(async (input) => {
+      if (input.tier === "final" && input.prompt.includes("holds a key"))
+        throw Error("SAFETY");
+      return draw?.(input);
+    });
+    await user.mutation(api.books.approve, {
+      bookId,
+      stage: "finals",
+      drafts: true,
+    });
+    await flush();
+    // Both refused pages are reported together, and the cover is already done.
+    const paused = await get();
+    expect(paused?.book.coverKey).toBeTruthy();
+    expect(paused?.book.failedPictures).toEqual(
+      paused?.pages.map((p) => ({ kind: "page", pageId: p._id })),
+    );
+    calls.illustrate.mockClear();
+    await user.mutation(api.books.run, {
+      bookId,
+      action: {
+        kind: "retry",
+        changes: paused?.pages.map((p) => ({
+          kind: "page",
+          pageId: p._id,
+          imageryPrompts: ["Roque waves"],
+        })),
+      },
+    });
+    await flush();
+    expect(calls.illustrate).toHaveBeenCalledTimes(2);
+    // Only the character sheet is a reference.
+    for (const [input] of calls.illustrate.mock.calls)
+      expect(input.images).toHaveLength(1);
+    expect((await get())?.book.status).toBe("ready");
   });
   test("a checker outage keeps new artwork and marks it as unchecked", async () => {
     const { user, flush, bookId, get } = await finished();

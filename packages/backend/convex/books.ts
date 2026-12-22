@@ -5,9 +5,10 @@ import {
   characterSchema,
   pageSchema,
   storyboardSchema,
+  vignetteSchema,
 } from "@embota/story-engine";
 import { paginationOptsValidator } from "convex/server";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, type Infer, v } from "convex/values";
 import type { z } from "zod";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -19,7 +20,7 @@ import {
 } from "./_generated/server";
 import { deletionBlock, load, owned } from "./access";
 import { billingEnabled, requireFit, reserveRedraw } from "./billing";
-import { finishing, workflow } from "./jobs";
+import { failedSteps, finishing, workflow } from "./jobs";
 import { brief, format, scene, tier } from "./schema";
 
 import {
@@ -247,6 +248,27 @@ export const saveDraft = mutation({
     return a.revision + 1;
   },
 });
+// Check one character's edited design and report whether it changed.
+function editDesign(
+  c: Doc<"characters">,
+  input?: { description: string; artNote?: string },
+) {
+  const description = valid(
+    characterSchema.shape.description,
+    input?.description,
+    "Describe each character in 1 to 1,000 characters.",
+  );
+  const artNote =
+    input?.artNote === undefined
+      ? c.artNote
+      : input.artNote.trim() || undefined;
+  if (artNote && artNote.length > 500)
+    throw new ConvexError("Shorten the design note to 500 characters.");
+  return {
+    design: { description, artNote },
+    edited: c.description !== description || c.artNote !== artNote,
+  };
+}
 export const characters = mutation({
   args: {
     ...id,
@@ -278,26 +300,14 @@ export const characters = mutation({
     let changed = characters.some((c) => !c.sheetImageKey);
     for (const c of characters) {
       const input = a.descriptions.find((d) => d.slug === c.slug);
-      const description = valid(
-        characterSchema.shape.description,
-        input?.description,
-        "Describe each character in 1 to 1,000 characters.",
-      );
-      const artNote =
-        input?.artNote === undefined
-          ? c.artNote
-          : input.artNote.trim() || undefined;
-      if (artNote && artNote.length > 500)
-        throw new ConvexError("Shorten the design note to 500 characters.");
-      const edited = c.description !== description || c.artNote !== artNote;
+      const { design, edited } = editDesign(c, input);
       changed ||= edited;
       if (a.approve && edited)
         throw new ConvexError(
           "Regenerate the sheet after changing descriptions.",
         );
       await ctx.db.patch("characters", c._id, {
-        description,
-        artNote,
+        ...design,
         approved: a.approve,
         updatedAt: Date.now(),
       });
@@ -457,6 +467,102 @@ export const selectVersion = mutation({
     });
   },
 });
+const pictureChanges = v.union(
+  v.object({
+    kind: v.literal("sheet"),
+    characters: v.array(
+      v.object({
+        slug: v.string(),
+        description: v.string(),
+        artNote: v.string(),
+        removePhoto: v.boolean(),
+      }),
+    ),
+  }),
+  v.object({
+    kind: v.literal("cover"),
+    title: v.string(),
+    imageryPrompt: v.string(),
+  }),
+  v.object({
+    kind: v.literal("page"),
+    pageId: v.id("pages"),
+    imageryPrompts: v.array(v.string()),
+  }),
+);
+// The retried step reads the saved book again, so it draws the changed picture.
+async function changePicture(
+  ctx: MutationCtx,
+  { book, characters, pages }: Awaited<ReturnType<typeof load>>,
+  changes: Infer<typeof pictureChanges>,
+) {
+  const failed = book.failedPictures?.some((p) =>
+    p.kind === "page"
+      ? changes.kind === "page" && p.pageId === changes.pageId
+      : p.kind === changes.kind,
+  );
+  if (!failed) throw new ConvexError(changed);
+  const updatedAt = Date.now();
+  switch (changes.kind) {
+    case "sheet": {
+      // Adding a photo clears the character's sheet.
+      let redesigned = characters.some((c) => !c.sheetImageKey);
+      for (const c of characters) {
+        const input = changes.characters.find((d) => d.slug === c.slug);
+        const { design, edited } = editDesign(c, input);
+        const removePhoto = !!input?.removePhoto && !!c.referencePhotoKey;
+        redesigned ||= edited || removePhoto;
+        await ctx.db.patch("characters", c._id, {
+          ...design,
+          ...(removePhoto ? { referencePhotoKey: undefined } : {}),
+          updatedAt,
+        });
+      }
+      // Keep the rest of an earlier sheet, as in a normal redraw.
+      if (redesigned && book.sheetVersion)
+        await ctx.db.patch("books", book._id, { sheetNeedsUpdate: true });
+      return;
+    }
+    case "cover": {
+      const { title, imageryPrompt } = changes;
+      const coverSpec = valid(
+        bibleSchema.shape.coverSpec,
+        { ...book.coverSpec, title, imageryPrompt },
+        "Add a title of up to 140 characters and describe the cover in up to 1,000.",
+      );
+      await ctx.db.patch("books", book._id, {
+        coverSpec,
+        title: coverSpec.title,
+      });
+      return;
+    }
+    case "page": {
+      const page = pages.find((p) => p._id === changes.pageId);
+      if (!page || changes.imageryPrompts.length !== page.vignettes.length)
+        throw new ConvexError(changed);
+      const vignettes = page.vignettes.map((v, i) => ({
+        ...v,
+        imageryPrompt: valid(
+          vignetteSchema.shape.imageryPrompt,
+          changes.imageryPrompts[i],
+          "Add illustration notes to every panel.",
+        ),
+      }));
+      const edited = vignettes.some(
+        (v, i) => v.imageryPrompt !== page.vignettes[i]?.imageryPrompt,
+      );
+      if (!edited) return;
+      await ctx.db.patch("pages", page._id, {
+        vignettes,
+        // The final picture must not copy a draft of the old scene.
+        ...(book.failedStatus === "generating_finals"
+          ? { activeVersionId: undefined }
+          : {}),
+        updatedAt,
+      });
+    }
+  }
+}
 const action = v.union(
   v.object({
     kind: v.literal("edit"),
@@ -465,7 +571,10 @@ const action = v.union(
   }),
   v.object({ kind: v.literal("regenerate"), pageId: v.id("pages"), tier }),
   v.object({ kind: v.literal("export"), format }),
-  v.object({ kind: v.literal("retry") }),
+  v.object({
+    kind: v.literal("retry"),
+    changes: v.optional(v.array(pictureChanges)),
+  }),
   v.object({ kind: v.literal("cover") }),
 );
 export const run = mutation({
@@ -473,16 +582,15 @@ export const run = mutation({
   handler: async (ctx, { bookId, action }): Promise<void> => {
     const { workspaceId, actorId } = await requireWorkspace(ctx);
     const context = { workspaceId, actorId, bookId };
-    const { book, pages } = await load(ctx, context);
+    const story = await load(ctx, context);
+    const { book, pages } = story;
     await limit(ctx, actorId);
     if (action.kind === "retry") {
       if (book.status !== "failed" || !book.activeWorkflowId)
         throw new ConvexError(changed);
-      const steps = await workflow.listSteps(ctx, book.activeWorkflowId, {
-        order: "asc",
-        paginationOpts: { numItems: 256, cursor: null },
-      });
-      const failure = steps.page.find((s) => s.runResult?.kind === "failed");
+      for (const change of action.changes ?? [])
+        await changePicture(ctx, story, change);
+      const [failure] = await failedSteps(ctx, book.activeWorkflowId);
       await ctx.db.patch("books", bookId, {
         updatedBy: actorId,
         status:
@@ -493,6 +601,7 @@ export const run = mutation({
               : "generating_bible"
             : "generating_finals"),
         failedStatus: undefined,
+        failedPictures: undefined,
         errorMessage: undefined,
       });
       await workflow.restart(ctx, book.activeWorkflowId, {

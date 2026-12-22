@@ -51,7 +51,7 @@ The generator uses paid services. Estimates in the library use fixed rates in th
 - Open a page to change dialogue, request a targeted image edit or choose an earlier version. Dialogue and ordering changes only require another export. Scene changes require regenerating that illustration. Check flagged images and the cover before sharing.
 - Export a digital PDF or a print PDF with ⅛ inch bleed. Choose a final version for every page first. Export includes the cover and interior pages. The supplied font supports Latin text. The print option produces RGB output for ordinary printing.
 
-Workflow progress persists when you close the browser. After an error, resolve the reported problem and retry. The workflow reuses completed steps. If a change to a finished book fails, the book stays available, the previous illustration is kept and no redraw is used. Deleting a book removes its stored versions and exports.
+Workflow progress persists when you close the browser. After an error, resolve the reported problem and retry. The workflow reuses completed steps. If the image service refuses a picture, the studio finishes the others, then lets you change the character details, photo, cover or scene notes before you try again. This uses no extra redraw. If a change to a finished book fails, the book stays available, the previous illustration is kept and no redraw is used. Deleting a book removes its stored versions and exports.
 
 ### Choose the page composition
 

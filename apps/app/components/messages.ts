@@ -18,7 +18,6 @@ const spanish = {
   page: "página",
   pages: "páginas",
   "redraws left": "redibujos disponibles",
-  "Retry failed step": "Reintentar el paso que falló",
   "Removing this book…": "Eliminando este libro…",
   "Read the original manuscript": "Leer el manuscrito original",
   "Page edits change your book and future PDFs. The original text stays here for reference.":
@@ -735,6 +734,16 @@ const spanish = {
     "No hemos podido comprobar esta ilustración automáticamente. Revísala antes de exportar.",
   "We couldn’t finish this step. Your progress is saved. Try again.":
     "No hemos podido terminar este paso. Tu progreso está guardado. Inténtalo de nuevo.",
+  "We couldn’t draw everything. Your progress is saved. Try again. If it keeps failing, change the details below first.":
+    "No hemos podido dibujarlo todo. Tu progreso está guardado. Inténtalo de nuevo. Si sigue fallando, cambia antes los detalles de abajo.",
+  "Illustration services can refuse real people, photos of children, famous characters or violent scenes. Trying again has no extra cost.":
+    "Los servicios de ilustración pueden rechazar personas reales, fotos de niños, personajes famosos o escenas violentas. Volver a intentarlo no tiene coste adicional.",
+  Title: "Título",
+  "Draw this character without the photo": "Dibujar este personaje sin la foto",
+  "Add a title of up to 140 characters and describe the cover in up to 1,000.":
+    "Añade un título de hasta 140 caracteres y describe la portada en un máximo de 1.000.",
+  "Add illustration notes to every panel.":
+    "Añade notas de ilustración a todas las viñetas.",
   "We couldn’t create your PDF. Your book is saved. Try exporting it again.":
     "No hemos podido crear el PDF. Tu libro está guardado. Intenta exportarlo de nuevo.",
   "We couldn’t finish that illustration. No redraw was used. Try again or describe a different change.":

@@ -2,13 +2,17 @@ import {
   vResultValidator,
   vWorkflowId,
   type WorkflowCtx,
+  type WorkflowId,
   WorkflowManager,
 } from "@convex-dev/workflow";
 import { type Infer, v } from "convex/values";
+import { z } from "zod";
 import { components, internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
   internalQuery,
+  type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { load, owned, type WorkflowScope } from "./access";
@@ -16,6 +20,7 @@ import {
   activity,
   character,
   coverSpec,
+  type failedPicture,
   format,
   scene,
   status,
@@ -364,6 +369,36 @@ export const transition = internalMutation({
     return pages.map((p) => p._id);
   },
 });
+export async function failedSteps(ctx: MutationCtx, workflowId: WorkflowId) {
+  const steps = await workflow.listSteps(ctx, workflowId, {
+    order: "asc",
+    paginationOpts: { numItems: 256, cursor: null },
+  });
+  return steps.page.filter((s) => s.runResult?.kind === "failed");
+}
+// The workflow stores step arguments without a type.
+const pictureStep = z.object({
+  task: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("sheet") }),
+    z.object({ kind: z.literal("cover") }),
+    z.object({ kind: z.literal("page"), pageId: z.string() }),
+  ]),
+});
+async function findFailedPictures(
+  ctx: MutationCtx,
+  workflowId: WorkflowId,
+  pages: Doc<"pages">[],
+): Promise<Infer<typeof failedPicture>[]> {
+  const steps = await failedSteps(ctx, workflowId);
+  return steps.flatMap(({ args }): Infer<typeof failedPicture>[] => {
+    const { data } = pictureStep.safeParse(args);
+    if (!data) return [];
+    const { task } = data;
+    if (task.kind !== "page") return [task];
+    const page = pages.find((p) => p._id === task.pageId);
+    return page ? [{ kind: task.kind, pageId: page._id }] : [];
+  });
+}
 export const finish = internalMutation({
   args: {
     // Set for changes to a finished book, which stays usable if they fail.
@@ -404,8 +439,13 @@ export const finish = internalMutation({
     const complete =
       !!book.coverKey && pages.every((p) => p.version?.tier === "final");
     const usable = a.context.finished || complete;
+    const failedPictures = usable
+      ? []
+      : await findFailedPictures(ctx, a.workflowId, pages);
     const errorMessage = !usable
-      ? "We couldn’t finish this step. Your progress is saved. Try again."
+      ? failedPictures.length
+        ? "We couldn’t draw everything. Your progress is saved. Try again. If it keeps failing, change the details below first."
+        : "We couldn’t finish this step. Your progress is saved. Try again."
       : book.status === "exporting_pdf"
         ? "We couldn’t create your PDF. Your book is saved. Try exporting it again."
         : book.pendingRedraw
@@ -421,7 +461,11 @@ export const finish = internalMutation({
             activeWorkflowId: undefined,
             pendingRedraw: undefined,
           }
-        : { status: "failed" as const, failedStatus: book.status }),
+        : {
+            status: "failed" as const,
+            failedStatus: book.status,
+            failedPictures,
+          }),
     });
     for (const p of pages)
       if (p.status === "generating")
@@ -441,6 +485,12 @@ export const finish = internalMutation({
     if (usable) await workflow.cleanup(ctx, a.workflowId);
   },
 });
+// Finish the other pictures before the book pauses, so the author sees every problem at once.
+async function all(work: Promise<void>[]) {
+  const results = await Promise.allSettled(work);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
 function runner(step: WorkflowCtx, scope: WorkflowScope) {
   const base = {
     bookId: scope.bookId,
@@ -522,7 +572,7 @@ export const createBookWorkflow = workflow
         // Keep the original page IDs even if the author reorders the book.
         const sampleIds = ids.slice(0, 2);
         async function drawSample(pass: string) {
-          await Promise.all(
+          await all(
             sampleIds.map(async (pageId) => {
               await invoke(
                 { kind: "page", pageId, tier: "draft" },
@@ -534,9 +584,7 @@ export const createBookWorkflow = workflow
         }
         if (a.checkSample) await drawSample("sample");
         else
-          await Promise.all(
-            sampleIds.map((pageId) => page({ pageId, tier: "draft" })),
-          );
+          await all(sampleIds.map((pageId) => page({ pageId, tier: "draft" })));
         await change("preview_ready");
         // Keep the same event name and step order for already illustrated previews.
         let decision = await step.awaitEvent({ name: "purchase" });
@@ -574,7 +622,7 @@ export const createBookWorkflow = workflow
     }
     if (drafts) {
       const ids = await change("generating_drafts");
-      await Promise.all(ids.map((pageId) => page({ pageId, tier: "draft" })));
+      await all(ids.map((pageId) => page({ pageId, tier: "draft" })));
       await change("reviewing_drafts");
       await step.awaitEvent({ name: "finals" });
     }
@@ -585,7 +633,7 @@ export const createBookWorkflow = workflow
     };
     // Preserve the step order of workflows started before these options existed.
     if (a.finishing) await cover();
-    await Promise.all([
+    await all([
       ...ids.map((pageId) => page({ pageId, tier: "final", useDraft: drafts })),
       ...(a.finishing ? [] : [cover()]),
     ]);

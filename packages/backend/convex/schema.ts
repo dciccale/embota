@@ -117,6 +117,12 @@ export const status = v.union(
   v.literal("failed"),
   v.literal("deleting"),
 );
+// A picture that stopped a book. The author can change it before trying again.
+export const failedPicture = v.union(
+  v.object({ kind: v.literal("sheet") }),
+  v.object({ kind: v.literal("cover") }),
+  v.object({ kind: v.literal("page"), pageId: v.id("pages") }),
+);
 export const plan = v.union(
   v.literal("storybook"),
   v.literal("studio"),
@@ -198,6 +204,7 @@ export default defineSchema({
     activeWorkflowId: v.optional(vWorkflowId),
     errorMessage: v.optional(s),
     failedStatus: v.optional(status),
+    failedPictures: v.optional(v.array(failedPicture)),
     totalCostMicros: n,
     createdAt: n,
     updatedAt: n,
