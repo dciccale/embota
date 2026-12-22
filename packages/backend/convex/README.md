@@ -40,7 +40,7 @@ Transfer ownership before leaving a workspace. The former owner becomes an admin
 
 ## Artwork copies
 
-The studio shows smaller copies of each picture. PDFs and image models use the original. After you upgrade an installation with existing books, run `bunx convex run render:addMissingCopies` once from `packages/backend`. The studio shows the original if a copy is missing.
+The studio and digital PDFs use smaller copies of each picture. Print PDFs re-encode the original at full resolution, and image models use the original. After you upgrade an installation with existing books, run `bunx convex run render:addMissingCopies` once from `packages/backend`. The studio and digital PDFs fall back to the original when a copy is missing.
 
 ## Checkout and deletion
 

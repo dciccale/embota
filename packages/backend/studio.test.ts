@@ -2384,6 +2384,66 @@ describe("Book studio", () => {
     expect(book.errorMessage).toContain("PDF");
     expect(latest?.status).toBe("failed");
   });
+  test("digital PDFs use view copies and print PDFs compress full-resolution art", async () => {
+    const original = calls.illustrate.getMockImplementation();
+    // Create a textured high-bitrate 2048x2048 JPEG so compression savings are realistic.
+    const pixels = Buffer.alloc(2048 * 2048 * 3);
+    for (let i = 0; i < pixels.length; i += 3) {
+      const p = i / 3;
+      pixels[i] = (p * 37) & 255;
+      pixels[i + 1] = ((p >> 4) * 53) & 255;
+      pixels[i + 2] = ((p >> 8) * 97) & 255;
+    }
+    const rawArt = new Uint8Array(
+      await sharp(pixels, { raw: { width: 2048, height: 2048, channels: 3 } })
+        .jpeg({ quality: 100 })
+        .toBuffer(),
+    );
+    calls.illustrate.mockImplementation(async (input) => ({
+      ...(await original?.(input)),
+      type: "jpg",
+      value: rawArt,
+    }));
+    const { user, bookId, flush, get } = await finished();
+    const initial = await get();
+    const digitalSize = initial.latest?.fileSizeBytes ?? 0;
+    expect(initial.latest).toMatchObject({
+      format: "digital",
+      status: "ready",
+    });
+    // Cover + 2 pages = 3 images. Digital PDF using 1600px view copies should be far smaller than 3 raw originals.
+    expect(digitalSize).toBeGreaterThan(0);
+    expect(digitalSize).toBeLessThan(rawArt.length * 1.5);
+
+    // Deleting view copies forces the digital fallback compressor and still stays compact.
+    for (const key of images.keys())
+      if (key.endsWith(".view.jpg")) images.delete(key);
+    await user.mutation(api.books.run, {
+      bookId,
+      action: { kind: "export", format: "digital" },
+    });
+    await flush();
+    const fallback = await get();
+    expect(fallback.latest).toMatchObject({
+      format: "digital",
+      status: "ready",
+    });
+    expect(fallback.latest?.fileSizeBytes ?? 0).toBeLessThan(
+      rawArt.length * 1.5,
+    );
+
+    // Print PDF keeps full 2048x2048 resolution but re-encodes with mozjpeg quality 90.
+    await user.mutation(api.books.run, {
+      bookId,
+      action: { kind: "export", format: "print" },
+    });
+    await flush();
+    const print = await get();
+    const printSize = print.latest?.fileSizeBytes ?? 0;
+    expect(print.latest).toMatchObject({ format: "print", status: "ready" });
+    expect(printSize).toBeGreaterThan(digitalSize);
+    expect(printSize).toBeLessThan(rawArt.length * 2.2);
+  });
   test("incomplete panels explain what to fix", async () => {
     const { user, bookId, get } = await finished();
     const { book, pages: saved } = await get();

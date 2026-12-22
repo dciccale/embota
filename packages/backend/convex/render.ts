@@ -26,7 +26,7 @@ import { copyKey, type Size, sizes } from "../artwork";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
 import { job, task } from "./jobs";
-import { type activity, workflowScope } from "./schema";
+import { type activity, type format, workflowScope } from "./schema";
 import { prefix, storage } from "./storage";
 
 // The studio shows the original when a copy is missing, so a failure is not fatal.
@@ -292,6 +292,50 @@ export const generate = internalAction({
     });
   },
 });
+async function compressJpeg(
+  bytes: Uint8Array,
+  options: { maxSide?: number; quality: number },
+): Promise<Uint8Array> {
+  try {
+    const { default: sharp } = await import("sharp");
+    let pipeline = sharp(bytes);
+    if (options.maxSide)
+      pipeline = pipeline.resize({
+        width: options.maxSide,
+        height: options.maxSide,
+        fit: "inside",
+        withoutEnlargement: true,
+      });
+    const encoded = new Uint8Array(
+      await pipeline
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: options.quality, mozjpeg: true })
+        .toBuffer(),
+    );
+    return encoded.length < bytes.length ? encoded : bytes;
+  } catch (error) {
+    console.error("Could not compress PDF artwork", { error: String(error) });
+    return bytes;
+  }
+}
+async function readForPdf(
+  store: ReturnType<typeof storage>,
+  key: string,
+  pdfFormat: Infer<typeof format>,
+): Promise<Uint8Array> {
+  if (pdfFormat === "digital") {
+    try {
+      const view = await store.read(copyKey(key, "view"));
+      if (view && view.length > 0) return view;
+    } catch {
+      // Older books or failed thumbnail jobs may lack a view copy; compress original.
+    }
+    const original = await store.read(key);
+    return compressJpeg(original, { maxSide: sizes.view, quality: 80 });
+  }
+  const original = await store.read(key);
+  return compressJpeg(original, { quality: 90 });
+}
 export const renderBookPdf = internalAction({
   args: {
     ...workflowScope,
@@ -310,17 +354,18 @@ export const renderBookPdf = internalAction({
       throw Error("Export unavailable");
     const { book, latest, pages } = data;
     if (latest.status === "ready") return;
+    const coverKey = data.book.coverKey;
     const store = storage(a);
     const pdf = await assemble({
       title: book.title,
       aspectRatio: book.aspectRatio,
       bleed: latest.format === "print" ? 9 : 0,
-      cover: await store.read(data.book.coverKey),
+      cover: () => readForPdf(store, coverKey, latest.format),
       pages: pages.map((page) => {
         const key = page.version?.imageKey;
         if (!key || page.version?.tier !== "final")
           throw Error("Missing final");
-        return { art: () => store.read(key), page };
+        return { art: () => readForPdf(store, key, latest.format), page };
       }),
     });
     const pdfKey = prefix(a) + "exports/book-v" + latest.versionNumber + ".pdf";
