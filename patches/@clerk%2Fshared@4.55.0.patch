@@ -1,0 +1,40 @@
+diff --git a/dist/loadClerkJsScript.js b/dist/loadClerkJsScript.js
+index a9436518c18cd40e75022c03eac4659a337f5ee5..b9bd99b1d3f65dcc65018532f0c7f6e2b6cd3244 100644
+--- a/dist/loadClerkJsScript.js
++++ b/dist/loadClerkJsScript.js
+@@ -205,7 +205,6 @@ function waitForPredicateWithTimeout(timeoutMs, predicate, rejectWith, existingS
+ 			else resolve(null);
+ 		};
+ 		const timeoutId = setTimeout(handleTimeout, timeoutMs);
+-		checkAndResolve();
+ 		const pollInterval = setInterval(() => {
+ 			if (resolved) {
+ 				clearInterval(pollInterval);
+@@ -213,6 +212,7 @@ function waitForPredicateWithTimeout(timeoutMs, predicate, rejectWith, existingS
+ 			}
+ 			checkAndResolve();
+ 		}, 100);
++		checkAndResolve();
+ 	});
+ }
+ function setClerkJSLoadingErrorPackageName(packageName) {
+diff --git a/dist/loadClerkJsScript.mjs b/dist/loadClerkJsScript.mjs
+index 280a4deafe4e18bfad409a4ab9b24fb8eb940ca0..0579338e229459557a0925ea6993279d707d852b 100644
+--- a/dist/loadClerkJsScript.mjs
++++ b/dist/loadClerkJsScript.mjs
+@@ -204,7 +204,6 @@ function waitForPredicateWithTimeout(timeoutMs, predicate, rejectWith, existingS
+ 			else resolve(null);
+ 		};
+ 		const timeoutId = setTimeout(handleTimeout, timeoutMs);
+-		checkAndResolve();
+ 		const pollInterval = setInterval(() => {
+ 			if (resolved) {
+ 				clearInterval(pollInterval);
+@@ -212,6 +211,7 @@ function waitForPredicateWithTimeout(timeoutMs, predicate, rejectWith, existingS
+ 			}
+ 			checkAndResolve();
+ 		}, 100);
++		checkAndResolve();
+ 	});
+ }
+ function setClerkJSLoadingErrorPackageName(packageName) {
