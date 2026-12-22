@@ -18,11 +18,14 @@ import {
   manuscriptSchema,
   models,
   narrationPrompt,
+  type Page,
+  type PageNote,
   pageSchema,
   ratios,
   storyboardPrompt,
   storyboardSchema,
   type Tier,
+  wordingChanges,
 } from "./index";
 import { vertexAuth } from "./vertex";
 
@@ -124,51 +127,81 @@ export async function storyboard(
   narration: string,
   bible: Bible,
   onStep?: (step: "review") => Promise<void>,
+  plan: PageNote[] = [],
 ) {
-  const prompt = storyboardPrompt(brief, narration, bible);
+  const directions = plan.some((p) => p.scene.trim() || p.caption.trim())
+    ? "\nPreserve the following page-by-page author directions. For any supplied caption, place it exactly in the first panel. Empty fields are yours to develop.\n" +
+      JSON.stringify(plan.map((p, i) => ({ ...p, page: i + 1 })))
+    : "";
+  const prompt = storyboardPrompt(brief, narration + directions, bible);
   const schema = storyboardSchema(bible, brief.targetPageCount);
   const deadline = deadlines();
-  let issue = "";
+  let corrections: string[] = [];
   let input = 0;
   let generated = 0;
+  let best: { pages: Page[]; changes: number } | undefined;
+  // Layout and wording share one correction.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const { output, usage } = await generateText({
+    const result = await generateText({
       abortSignal: deadline(),
       model: textModel,
       output: Output.object({ schema }),
-      prompt: issue
-        ? `${prompt}\nCorrect the previous layout choice. ${issue}`
-        : prompt,
+      prompt: [prompt, ...corrections].join("\n"),
+    }).catch((error: unknown) => {
+      // A failed correction must not discard a storyboard that already works.
+      if (!best) throw error;
+      console.error("Storyboard correction failed", { error: String(error) });
+      return null;
     });
+    if (!result) break;
+    const { output, usage } = result;
     input += usage.inputTokens ?? 0;
     generated += usage.outputTokens ?? 0;
-    issue = compositionIssue(brief.composition, output.pages) ?? "";
-    // The layout style is a preference. Accept a valid second board that misses it.
-    if (issue && !attempt) continue;
-    let pages = output.pages;
-    if (!brief.keepNarration) {
-      await onStep?.("review");
-      const review = await generateText({
-        abortSignal: deadline(),
-        model: textModel,
-        output: Output.object({
-          schema: z.object({ edits: z.array(pageSchema) }),
-        }),
-        prompt: [
-          "You are an independent picture-book editor and art director. Review the proposed storyboard against the original brief, final manuscript and cast below. Return only complete replacement pages for real problems, once per page, retaining their numbers. Return an empty edits array if it works.",
-          "Read just the printed captions in order. Fix unclear motives, missing consequences, rushed resolutions, flat dialogue, excessive lettering and lost callbacks. Check the last page especially. Make every caption sound good aloud in the reader's language. Tighten any wordy panels, especially dialogue. Use playful verbs, the sound itself or a short exchange. Let the art do the rest. A small panel should rarely exceed 60 characters, a full page 115, except for an explicit moral. Preserve the final moral and end marker.",
-          "Track who is present, relative size, clothes, location and state of props through each panel. Repair contradictions between images and words. Keep the cast and vital objects below the lettering. Vary framing with the pace, keeping the requested composition. Avoid changing good pages.",
-          prompt,
-          JSON.stringify({ proposed: pages }),
-        ].join("\n"),
-      });
-      input += review.usage.inputTokens ?? 0;
-      generated += review.usage.outputTokens ?? 0;
-      pages = applyRevisions(brief, bible, pages, review.output.edits);
-    }
-    return { value: pages, usage: estimate(models.text, input, generated) };
+    const layout = compositionIssue(brief.composition, output.pages);
+    const wording = brief.keepNarration
+      ? wordingChanges(narration, output.pages, plan)
+      : undefined;
+    const changes = wording?.count ?? 0;
+    // Exact wording matters more than the layout style, which is a preference.
+    if (!best || changes <= best.changes)
+      best = { pages: output.pages, changes };
+    corrections = [];
+    if (layout)
+      corrections.push(`Correct the previous layout choice. ${layout}`);
+    if (wording && changes)
+      corrections.push(
+        "Correct the wording of the previous storyboard. The captions must print the supplied manuscript word for word, in order. Put back all missing story text and remove words that the author did not write. Leave out only stage directions, speaker labels and page headings. Keep any opening caption the author supplied in the first panel of its page. Keep everything else that works. " +
+          JSON.stringify({
+            missingFromCaptions: wording.missing,
+            notInManuscript: wording.added,
+            previousStoryboard: output.pages,
+          }),
+      );
+    if (!corrections.length) break;
   }
-  throw Error("Missing storyboard");
+  if (!best) throw Error("Missing storyboard");
+  let { pages } = best;
+  if (!brief.keepNarration) {
+    await onStep?.("review");
+    const review = await generateText({
+      abortSignal: deadline(),
+      model: textModel,
+      output: Output.object({
+        schema: z.object({ edits: z.array(pageSchema) }),
+      }),
+      prompt: [
+        "You are an independent picture-book editor and art director. Review the proposed storyboard against the original brief, final manuscript and cast below. Return only complete replacement pages for real problems, once per page, retaining their numbers. Return an empty edits array if it works.",
+        "Read just the printed captions in order. Fix unclear motives, missing consequences, rushed resolutions, flat dialogue, excessive lettering and lost callbacks. Check the last page especially. Make every caption sound good aloud in the reader's language. Tighten any wordy panels, especially dialogue. Use playful verbs, the sound itself or a short exchange. Let the art do the rest. A small panel should rarely exceed 60 characters, a full page 115, except for an explicit moral. Preserve the final moral and end marker.",
+        "Track who is present, relative size, clothes, location and state of props through each panel. Repair contradictions between images and words. Keep the cast and vital objects below the lettering. Vary framing with the pace, keeping the requested composition. Avoid changing good pages.",
+        prompt,
+        JSON.stringify({ proposed: pages }),
+      ].join("\n"),
+    });
+    input += review.usage.inputTokens ?? 0;
+    generated += review.usage.outputTokens ?? 0;
+    pages = applyRevisions(brief, bible, pages, review.output.edits);
+  }
+  return { value: pages, usage: estimate(models.text, input, generated) };
 }
 export async function illustrate({
   tier,

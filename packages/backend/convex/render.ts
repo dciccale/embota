@@ -9,6 +9,7 @@ import {
   models,
   pagePrompt,
   pageReview,
+  placeCaptions,
   sheetPrompt,
 } from "@embota/story-engine";
 import {
@@ -132,25 +133,17 @@ export const generate = internalAction({
     }
     if (task.kind === "storyboard") {
       const plan = book.pagePlan;
-      const directions = plan?.some((p) => p.scene.trim() || p.caption.trim())
-        ? "\nPreserve the following page-by-page author directions. For any supplied caption, place it exactly in the first panel. Empty fields are yours to develop.\n" +
-          JSON.stringify(plan.map((p, i) => ({ ...p, page: i + 1 })))
-        : "";
       const { value, usage } = await storyboard(
         brief,
-        book.narration + directions,
+        book.narration,
         bible,
         report,
+        plan,
       );
-      for (const page of value) {
-        const caption = plan?.[page.pageNumber - 1]?.caption.trim();
-        if (caption && page.vignettes[0])
-          page.vignettes[0].bubbleText = caption;
-      }
       await ctx.runMutation(internal.jobs.save, {
         ...a,
         usage,
-        result: { kind: task.kind, pages: value },
+        result: { kind: task.kind, pages: placeCaptions(value, plan) },
       });
       return;
     }

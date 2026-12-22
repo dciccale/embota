@@ -142,13 +142,14 @@ export type Page = z.infer<typeof pageSchema>;
 const storyFidelity =
   "Keep the author's central events, motives, consequences and resolution in order. Preserve who does what and why. Never turn a deliberate choice into an accident. A mistake can be impulsive. Avoid making a sympathetic hero cruel or calculating. Use gentle, age-appropriate imagery for difficult moments. Add details only where the author leaves room. Give regret, apologies and responses their own beats when the plot calls for them. Show what changes in the final action. If the author asks for a moral or a closing page, reserve space for it and include it explicitly.";
 
+export type PageNote = { caption: string; scene: string };
 // Requirements that the author wrote outside the story itself.
 export function authorNotes({
   title,
   pages = [],
 }: {
   title?: string;
-  pages?: { caption: string; scene: string }[];
+  pages?: PageNote[];
 }) {
   const notes = pages.flatMap((p, i) => {
     const openingCaption = p.caption.trim() || undefined;
@@ -162,6 +163,100 @@ export function authorNotes({
     "The author also supplied a title or page notes. Treat them as requirements. Use a supplied title exactly as written and make the story suit it. Keep each noted moment on its page. An opening caption is printed word for word at the start of its page, so make the rest of that page follow from it. Never mention the notes in the story. " +
     JSON.stringify({ title: title?.trim() || undefined, pages: notes })
   );
+}
+// The author's opening captions replace whatever the storyboard put there.
+export function placeCaptions(pages: Page[], plan: PageNote[] = []): Page[] {
+  return pages.map((page) => {
+    const bubbleText = plan[page.pageNumber - 1]?.caption.trim();
+    return bubbleText
+      ? {
+          ...page,
+          vignettes: page.vignettes.map((v, i) =>
+            i ? v : { ...v, bubbleText },
+          ),
+        }
+      : page;
+  });
+}
+// Ignore case, punctuation and line breaks. Only the words must survive.
+// Opening marks such as « and ¡ belong to the word that follows them.
+function words(text: string) {
+  return Array.from(
+    text.matchAll(/[^\s\p{L}\p{M}\p{N}]*([\p{L}\p{M}\p{N}]+)/gu),
+    ({ 1: word = "", index: start }) => ({
+      word: word.normalize("NFC").toLowerCase(),
+      start,
+    }),
+  );
+}
+type Word = ReturnType<typeof words>[number];
+// Find the words that are in only one of the two texts, using their longest common sequence.
+function difference(a: Word[], b: Word[]) {
+  const width = b.length + 1;
+  const common = new Uint16Array((a.length + 1) * width);
+  const at = (i: number, j: number) => common[i * width + j] ?? 0;
+  const same = (i: number, j: number) => a[i]?.word === b[j]?.word;
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      common[i * width + j] = same(i, j)
+        ? at(i + 1, j + 1) + 1
+        : Math.max(at(i + 1, j), at(i, j + 1));
+  const missing: number[] = [];
+  const added: number[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length)
+    if (i < a.length && j < b.length && same(i, j)) {
+      i++;
+      j++;
+    } else if (j === b.length || (i < a.length && at(i + 1, j) >= at(i, j + 1)))
+      missing.push(i++);
+    else added.push(j++);
+  return { missing, added };
+}
+// Quote consecutive words together, as the author wrote them.
+function passages(text: string, list: Word[], found: number[]) {
+  const result: string[] = [];
+  let first = 0;
+  for (const [n, index] of found.entries()) {
+    if (found[n + 1] === index + 1) continue;
+    result.push(
+      text
+        .slice(list[found[first] ?? index]?.start, list[index + 1]?.start)
+        .trim(),
+    );
+    first = n + 1;
+  }
+  return result;
+}
+// Compare the printed captions with a manuscript that the author wants to keep.
+export function wordingChanges(
+  manuscript: string,
+  pages: Page[],
+  plan: PageNote[] = [],
+) {
+  const source = words(manuscript);
+  const line = (list: Word[]) => ` ${list.map((w) => w.word).join(" ")} `;
+  const story = line(source);
+  const printed = placeCaptions(pages, plan)
+    .flatMap((page) =>
+      page.vignettes.flatMap((v, i) => {
+        // The author can also add an opening caption that the manuscript does not have.
+        const extra =
+          !i &&
+          plan[page.pageNumber - 1]?.caption.trim() &&
+          !story.includes(line(words(v.bubbleText)));
+        return extra ? [] : [v.bubbleText];
+      }),
+    )
+    .join("\n");
+  const captions = words(printed);
+  const { missing, added } = difference(source, captions);
+  return {
+    count: missing.length + added.length,
+    missing: passages(manuscript, source, missing),
+    added: passages(printed, captions, added),
+  };
 }
 export function narrationPrompt(brief: Brief, notes = "") {
   return [

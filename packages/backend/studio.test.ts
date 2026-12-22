@@ -1998,6 +1998,10 @@ describe("Book studio", () => {
         '{"page":2,"openingCaption":"¡Chis!","illustration":"Llueve"}',
       );
     }
+    expect(calls.storyboard.mock.lastCall?.[4]).toEqual([
+      { caption: "", scene: "" },
+      { caption: "¡Chis!", scene: "Llueve" },
+    ]);
   });
   test("a manuscript that cannot fit stays a draft until the author changes it", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
