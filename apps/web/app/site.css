@@ -303,6 +303,15 @@ summary::-webkit-details-marker {
 .cast {
   padding-bottom: clamp(100px, 10vw, 145px);
 }
+.example {
+  margin: 40px auto 0;
+  color: var(--ink);
+  font-weight: 800;
+  text-wrap: balance;
+}
+.example + .tabs {
+  margin-top: 18px;
+}
 .comparison {
   display: grid;
   grid-template-columns: 1fr 1.32fr;

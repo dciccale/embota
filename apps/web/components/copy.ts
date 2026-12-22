@@ -48,9 +48,10 @@ const en = {
       "The bear turns each scene into a full page or a series of panels, using your approved cast as a guide.",
     ],
   } satisfies Record<string, [string, string]>,
-  castTitle: "The same dragon on every page",
+  castTitle: "Your characters, the same on every page",
   castIntro:
-    "Embota checks each illustration against your character sheet and flags changes. Pick a character to see how the design carries through to the book.",
+    "You approve how everyone in your story looks. Embota then checks each final illustration against your character sheet and flags any detail that doesn’t match.",
+  castExample: "An example from “Dandy the Dragon’s Big, Growly Tummy”",
   people: {
     dandy: [
       "Dandy",
@@ -165,9 +166,11 @@ const es: typeof en = {
       "El oso convierte cada escena en una ilustración a toda página o en varias viñetas. Para dibujar a los personajes, se guía por los diseños que has aprobado.",
     ],
   },
-  castTitle: "El mismo dragón en cada página",
+  castTitle: "Tus personajes, iguales en cada página",
   castIntro:
-    "Compara los dibujos de frente y de perfil con una escena del cuento. Embota contrasta cada ilustración final con la ficha de personajes y te avisa si algún detalle no encaja.",
+    "Tú apruebas el aspecto de cada personaje de tu cuento. Después, Embota compara cada ilustración final con la ficha de personajes y te avisa si algún detalle no encaja.",
+  castExample:
+    "Un ejemplo del cuento «Dandy, el dragón al que le rugía la barriga»",
   people: {
     dandy: [
       "Dandy",
