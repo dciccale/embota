@@ -1,31 +1,61 @@
 import { spawnSync } from "node:child_process";
 import type Stripe from "stripe";
 import { lookupKey, type Offer, offers } from "../catalog";
-import { connect, developmentSite, findPrice } from "../stripeSandbox";
+import {
+  connect,
+  developmentSite,
+  findPrice,
+  productionSite,
+  stripeConfig,
+} from "../stripe";
+
+const mode = process.argv[2];
+const live = mode === "production";
+const site = live ? productionSite : developmentSite;
+const deployment = new URL(site).hostname.split(".")[0];
 
 function convex(args: string[], input?: string) {
-  const result = spawnSync("convex", ["env", ...args], {
-    input,
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    "convex",
+    ["env", ...args, "--deployment", deployment],
+    {
+      input,
+      encoding: "utf8",
+    },
+  );
   if (result.status !== 0) throw Error("Convex environment operation failed.");
   return result.stdout.trim();
 }
 
 async function setup() {
-  const {
-    STRIPE_SECRET_KEY: localKey,
-    CONVEX_DEPLOYMENT,
-    CONVEX_SITE_URL,
-  } = process.env;
+  if ((mode !== "sandbox" && !live) || process.env.CONVEX_DEPLOY_KEY)
+    throw Error("Select sandbox or production with the Convex CLI signed in.");
   if (
-    CONVEX_DEPLOYMENT !== "dev:acrobatic-possum-399" ||
-    process.env.CONVEX_DEPLOY_KEY
+    !live &&
+    (process.env.CONVEX_DEPLOYMENT !== "dev:acrobatic-possum-399" ||
+      process.env.CONVEX_SITE_URL !== developmentSite)
   )
-    throw Error("Use Embota development and its sandbox key.");
+    throw Error("Expected the Embota development deployment.");
+  // Use a separate provisioning key for catalog and endpoint writes.
+  // The runtime key never needs these permissions.
+  const localKey = live ? undefined : process.env.STRIPE_SECRET_KEY;
   const key = localKey ?? convex(["get", "STRIPE_SECRET_KEY"]);
-  const stripe = await connect(key, CONVEX_SITE_URL);
-  const url = developmentSite + "/stripe/webhook";
+  process.env.CONVEX_SITE_URL = site;
+  process.env.STRIPE_SECRET_KEY = key;
+  if (live)
+    process.env.STRIPE_ACCOUNT_ID = convex(["get", "STRIPE_ACCOUNT_ID"]);
+  const config = stripeConfig();
+  if (!config || config.live !== live)
+    throw Error("Check the Stripe account and key mode.");
+  const runtime = await connect(config);
+  const provisioningKey = process.env.STRIPE_PROVISIONING_KEY;
+  if (live && !provisioningKey?.startsWith("rk_live_"))
+    throw Error("Use a restricted live provisioning key.");
+  const stripe =
+    live && provisioningKey
+      ? await connect({ ...config, key: provisioningKey })
+      : runtime;
+  const url = site + "/stripe/webhook";
   const events: Stripe.WebhookEndpointCreateParams.EnabledEvent[] = [
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
@@ -38,7 +68,7 @@ async function setup() {
   const endpoint = endpoints.data.find((e) => e.url === url);
   if (
     endpoint &&
-    (endpoint.livemode ||
+    (endpoint.livemode !== live ||
       endpoint.status !== "enabled" ||
       endpoint.metadata.app !== "embota" ||
       events.some((e) => !endpoint.enabled_events.includes(e)))
@@ -53,13 +83,17 @@ async function setup() {
       redraws: String(redraws),
     };
     const lookup_key = lookupKey(plan);
-    if (!(await findPrice(stripe, plan, true))) {
+    if (!(await findPrice(stripe, plan, { live, configure: true }))) {
       const { data } = await stripe.products.search({
         query: "metadata['app']:'embota' AND metadata['plan']:'" + plan + "'",
       });
       if (
         data.length > 1 ||
-        (data[0] && (!data[0].active || data[0].metadata.version !== "1"))
+        (data[0] &&
+          (data[0].livemode !== live ||
+            !data[0].active ||
+            data[0].metadata.version !== "1" ||
+            data[0].metadata.redraws !== metadata.redraws))
       )
         throw Error("Review existing " + plan + " product.");
       const product =
@@ -81,9 +115,9 @@ async function setup() {
       );
       if (!product.default_price)
         await stripe.products.update(product.id, { default_price: p.id });
-      if (!(await findPrice(stripe, plan)))
-        throw Error("Price verification failed.");
     }
+    if (!(await findPrice(runtime, plan, { live })))
+      throw Error("Price verification failed.");
     console.log("Verified", lookup_key);
   }
   if (!endpoint) {
@@ -96,9 +130,14 @@ async function setup() {
           "version",
         ) as Stripe.WebhookEndpointCreateParams.ApiVersion,
       },
-      { idempotencyKey: "embota_dev_webhook_v1" },
+      {
+        idempotencyKey: live
+          ? "embota_prod_webhook_v1"
+          : "embota_dev_webhook_v1",
+      },
     );
-    if (!created.secret) throw Error("Missing webhook signing secret.");
+    if (created.livemode !== live || !created.secret)
+      throw Error("Missing webhook signing secret.");
     convex(["set", "STRIPE_WEBHOOK_SECRET"], created.secret);
   } else if (!convex(["get", "STRIPE_WEBHOOK_SECRET"]).startsWith("whsec_"))
     throw Error("Restore the existing webhook signing secret in Convex.");
@@ -107,14 +146,14 @@ async function setup() {
     convex(["get", "STRIPE_SECRET_KEY"]) !== key ||
     !convex(["get", "STRIPE_WEBHOOK_SECRET"]).startsWith("whsec_")
   )
-    throw Error("Check Convex development credentials.");
-  console.log("Verified embota-sandbox and configured Convex development.");
+    throw Error("Check Convex credentials.");
+  console.log("Verified Stripe catalog and webhook for", mode);
 }
 setup().catch((err: unknown) => {
   console.error(
     err instanceof Error && !("type" in err)
       ? err.message
-      : "Stripe sandbox setup failed. Check account permissions and catalog settings.",
+      : "Stripe setup failed. Check account permissions and catalog settings.",
   );
   process.exitCode = 1;
 });

@@ -44,6 +44,12 @@ The studio shows smaller copies of each picture. PDFs and image models use the o
 
 ## Checkout and deletion
 
+Run `bun run stripe:sandbox` in the backend workspace for development. The sandbox accepts test keys only. A deployment without a supported Stripe configuration cannot open a checkout.
+
+For production, set `APP_ORIGIN`, `STRIPE_ACCOUNT_ID` and a restricted live `STRIPE_SECRET_KEY` in Convex production. The runtime key needs to read the account, prices and products, and to read and write Checkout Sessions. Use a separate restricted provisioning key with account read access and write access to products, prices and webhook endpoints. Supply it as `STRIPE_PROVISIONING_KEY` only to `bun run stripe:production`. The command checks the account, configures the four EUR prices, registers the Checkout events at `/stripe/webhook` and stores the signing secret in Convex. It leaves payments off on a new installation.
+
+Verify model access, private storage, the prices, and webhook delivery before setting `STRIPE_LIVE_ENABLED=true` in Convex production. Clear that flag to stop new checkouts. Signed Stripe events can still settle existing orders. When generation credentials are missing, users can save drafts without using a free preview.
+
 Finish or cancel an open checkout before you delete its book or close its workspace. If Clerk deletes an account during checkout, Embota expires the Stripe session. If the payment completes first, the order gets the status `refund_due` and the log shows `Refund needed`. Refund these orders in Stripe.
 
 A job checks for unfinished book deletions every ten minutes and restarts them.

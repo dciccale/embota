@@ -25,6 +25,7 @@ import type { Id } from "./convex/_generated/dataModel";
 import { workflow as bookWorkflow } from "./convex/jobs";
 import schema from "./convex/schema";
 import { prefix, validateKey } from "./convex/storage";
+import { productionSite, stripeConfig } from "./stripe";
 
 const modules = import.meta.glob("./convex/**/*.ts");
 const client = new TeamsClient(components.teams);
@@ -79,8 +80,8 @@ const stripeApi = vi.hoisted(() => ({
   retrieve: vi.fn(),
   expire: vi.fn(),
 }));
-vi.mock("./stripeSandbox", async (original) => ({
-  ...(await original<typeof import("./stripeSandbox")>()),
+vi.mock("./stripe", async (original) => ({
+  ...(await original<typeof import("./stripe")>()),
   connect: async () => ({ checkout: { sessions: stripeApi } }),
   findPrice: async () => "price_test",
 }));
@@ -131,6 +132,7 @@ describe("Book studio", () => {
     vi.useFakeTimers();
   });
   beforeEach(() => {
+    vi.unstubAllEnvs();
     vi.stubEnv(
       "CONVEX_SITE_URL",
       "https://acrobatic-possum-399.eu-west-1.convex.site",
@@ -850,98 +852,176 @@ describe("Book studio", () => {
     await flush();
     expect((await get())?.book.status).toBe("reviewing_drafts");
   });
-  test("signed Checkout events wait for payment and handle duplicate delivery", async () => {
-    const key = "sk_test_offline";
-    const secret = "whsec_offline";
-    vi.stubEnv("STRIPE_SECRET_KEY", key);
-    vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
-    const { owner, t, flush } = group();
+  function production() {
+    vi.stubEnv("CONVEX_SITE_URL", productionSite);
+    vi.stubEnv("APP_ORIGIN", "https://embota.com");
+    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_offline");
+    vi.stubEnv("STRIPE_ACCOUNT_ID", "acct_offline");
+    vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_offline");
+    vi.stubEnv("STRIPE_LIVE_ENABLED", "true");
+    vi.stubEnv("R2_BUCKET", "embota-prd");
+    for (const name of [
+      "R2_ACCOUNT_ID",
+      "R2_ACCESS_KEY_ID",
+      "R2_SECRET_ACCESS_KEY",
+      "OPENAI_API_KEY",
+      "GOOGLE_CLOUD_PROJECT",
+      "VERTEX_FEDERATION",
+    ])
+      vi.stubEnv(name, "offline");
+  }
+  test("production without generation credentials keeps drafts editable and trials unused", async () => {
+    production();
+    vi.stubEnv("VERTEX_FEDERATION", undefined);
+    const { owner, t } = group();
     const bookId = await owner.mutation(api.books.create, brief);
-    const plan = "studio" as const;
-    const order = await owner.mutation(internal.billing.reserve, {
-      bookId,
-      plan,
+    await expect(
+      owner.mutation(api.billing.preview, { bookId }),
+    ).rejects.toThrow("unavailable");
+    await expect(
+      owner.action(api.checkout.open, { bookId, plan: "studio" }),
+    ).rejects.toThrow("unavailable");
+    expect(await owner.query(api.billing.options, {})).toMatchObject({
+      used: false,
+      generationReady: false,
+      checkout: "unavailable",
     });
-    await t.mutation(internal.billing.bind, {
-      orderId: order._id,
-      sessionId: "cs_test_session",
-    });
-    const stripe = new Stripe(key);
-    async function deliver(id: string, paid: boolean, valid = true) {
-      const payload = JSON.stringify({
-        id,
-        object: "event",
-        created: Math.floor(Date.now() / 1000),
-        livemode: false,
-        type: paid
-          ? "checkout.session.async_payment_succeeded"
-          : "checkout.session.completed",
-        data: {
-          object: {
-            id: "cs_test_session",
-            object: "checkout.session",
-            mode: "payment",
-            payment_status: paid ? "paid" : "unpaid",
-            client_reference_id: order._id,
-            amount_total: 1499,
-            currency: "eur",
-            livemode: false,
-            metadata: {
-              app: "embota",
-              bookId,
-              orgId: order.workspaceId,
-              orderId: order._id,
-              plan,
+    expect(await t.run((ctx) => ctx.db.query("orders").first())).toBeNull();
+    expect((await owner.query(api.books.get, { bookId }))?.book.status).toBe(
+      "draft",
+    );
+  });
+  test("live credentials require a production deployment, a separate account and explicit activation", async () => {
+    production();
+    const { owner } = group();
+    await owner.mutation(api.books.create, brief);
+    const mode = async () =>
+      (await owner.query(api.billing.options, {})).checkout;
+    expect(await mode()).toBe("live");
+    vi.stubEnv("STRIPE_LIVE_ENABLED", undefined);
+    expect(await mode()).toBe("unavailable");
+    vi.stubEnv("STRIPE_ACCOUNT_ID", "acct_1UomRiKooh0iv7XT");
+    expect(stripeConfig()).toBeNull();
+    vi.stubEnv("STRIPE_ACCOUNT_ID", "acct_offline");
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");
+    expect(stripeConfig()).toBeNull();
+    vi.stubEnv("STRIPE_SECRET_KEY", "rk_live_offline");
+    vi.stubEnv("CONVEX_SITE_URL", "https://example.convex.site");
+    expect(stripeConfig()).toBeNull();
+  });
+  test.each([false, true])(
+    "signed Checkout events in live mode %s wait for payment and handle duplicates",
+    async (live) => {
+      if (live) production();
+      const key = live ? "rk_live_offline" : "sk_test_offline";
+      const secret = "whsec_offline";
+      vi.stubEnv("STRIPE_SECRET_KEY", key);
+      vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
+      const { owner, t, flush } = group();
+      const bookId = await owner.mutation(api.books.create, brief);
+      const plan = "studio" as const;
+      const order = await owner.mutation(internal.billing.reserve, {
+        bookId,
+        plan,
+      });
+      await t.mutation(internal.billing.bind, {
+        orderId: order._id,
+        sessionId: "cs_test_session",
+      });
+      const stripe = new Stripe(key);
+      async function deliver(
+        id: string,
+        paid: boolean,
+        valid = true,
+        mode = live,
+      ) {
+        const payload = JSON.stringify({
+          id,
+          object: "event",
+          created: Math.floor(Date.now() / 1000),
+          livemode: mode,
+          type: paid
+            ? "checkout.session.async_payment_succeeded"
+            : "checkout.session.completed",
+          data: {
+            object: {
+              id: "cs_test_session",
+              object: "checkout.session",
+              mode: "payment",
+              payment_status: paid ? "paid" : "unpaid",
+              client_reference_id: order._id,
+              amount_total: 1499,
+              currency: "eur",
+              livemode: mode,
+              metadata: {
+                app: "embota",
+                bookId,
+                orgId: order.workspaceId,
+                orderId: order._id,
+                plan,
+              },
             },
           },
-        },
+        });
+        const signature = stripe.webhooks.generateTestHeaderString({
+          payload,
+          secret: valid ? secret : "wrong",
+        });
+        return t.fetch("/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": signature },
+          body: payload,
+        });
+      }
+      expect((await deliver("evt_invalid", true, false)).status).toBe(400);
+      expect((await deliver("evt_wrong_mode", true, true, !live)).status).toBe(
+        200,
+      );
+      expect((await deliver("evt_wait", false)).status).toBe(200);
+      expect((await owner.query(api.books.get, { bookId }))?.book.edition).toBe(
+        "unpaid",
+      );
+      expect((await deliver("evt_paid", true)).status).toBe(200);
+      expect((await deliver("evt_paid", true)).status).toBe(200);
+      await flush();
+      expect(
+        (await owner.query(api.books.get, { bookId }))?.book,
+      ).toMatchObject({
+        edition: "studio",
+        redraws: 10,
+        status: "awaiting_character_approval",
       });
-      const signature = stripe.webhooks.generateTestHeaderString({
-        payload,
-        secret: valid ? secret : "wrong",
+      expect(calls.illustrate).toHaveBeenCalledTimes(1);
+      for (let i = 0; i < 4; i++)
+        calls.illustrate.mockRejectedValueOnce(Error("429"));
+      await owner.mutation(api.books.characters, {
+        bookId,
+        approve: false,
+        descriptions: cast.map(({ description, slug }) => ({
+          description,
+          slug,
+        })),
       });
-      return t.fetch("/stripe/webhook", {
-        method: "POST",
-        headers: { "stripe-signature": signature },
-        body: payload,
+      await flush();
+      expect(
+        (await owner.query(api.books.get, { bookId }))?.book,
+      ).toMatchObject({
+        status: "failed",
+        redraws: 10,
       });
-    }
-    expect((await deliver("evt_invalid", true, false)).status).toBe(400);
-    expect((await deliver("evt_wait", false)).status).toBe(200);
-    expect((await owner.query(api.books.get, { bookId }))?.book.edition).toBe(
-      "unpaid",
-    );
-    expect((await deliver("evt_paid", true)).status).toBe(200);
-    expect((await deliver("evt_paid", true)).status).toBe(200);
-    await flush();
-    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
-      edition: "studio",
-      redraws: 10,
-      status: "awaiting_character_approval",
-    });
-    expect(calls.illustrate).toHaveBeenCalledTimes(1);
-    for (let i = 0; i < 4; i++)
-      calls.illustrate.mockRejectedValueOnce(Error("429"));
-    await owner.mutation(api.books.characters, {
-      bookId,
-      approve: false,
-      descriptions: cast.map(({ description, slug }) => ({
-        description,
-        slug,
-      })),
-    });
-    await flush();
-    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
-      status: "failed",
-      redraws: 10,
-    });
-    await owner.mutation(api.books.run, { bookId, action: { kind: "retry" } });
-    await flush();
-    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
-      status: "awaiting_character_approval",
-      redraws: 9,
-    });
-  });
+      await owner.mutation(api.books.run, {
+        bookId,
+        action: { kind: "retry" },
+      });
+      await flush();
+      expect(
+        (await owner.query(api.books.get, { bookId }))?.book,
+      ).toMatchObject({
+        status: "awaiting_character_approval",
+        redraws: 9,
+      });
+    },
+  );
   function checkout() {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_offline");

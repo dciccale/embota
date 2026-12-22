@@ -37,6 +37,15 @@ export function Billing({
     book.redraws === 0 &&
     ["ready", "awaiting_character_approval"].includes(status);
   if (!available && !extras && !upgrade && !pendingPlan) return null;
+  if (!options.generationReady && !pendingPlan)
+    return (
+      <p role="status">
+        {t(
+          "Book generation is temporarily unavailable. You can still edit your draft.",
+        )}
+      </p>
+    );
+  const canPay = options.checkout === "live" || options.checkout === "sandbox";
   const trial =
     story.creator &&
     !pendingPlan &&
@@ -92,7 +101,9 @@ export function Billing({
           {planned ? t("Illustrate my sample") : t("Plan my book for free")}
         </button>
       )}
-      {options.owner ? (
+      {!canPay && !pendingPlan ? (
+        <small>{t("Checkout is temporarily unavailable.")}</small>
+      ) : options.owner ? (
         <button
           type="button"
           className={trial && options.verified ? "edition-link" : "primary"}
@@ -267,7 +278,7 @@ export function Billing({
           <button
             type="button"
             className="offer"
-            disabled={busy}
+            disabled={busy || !canPay}
             key={plan}
             onClick={() => checkout(plan)}
           >
@@ -295,7 +306,8 @@ export function Billing({
         )}
         {dialog === "editions" && notice}
         <small>
-          {t("Stripe sandbox · Test payments only.")}{" "}
+          {options.checkout === "sandbox" &&
+            t("Stripe sandbox · Test payments only.")}{" "}
           <a
             href={lang === "es" ? "/es/precios" : "/pricing"}
             target="_blank"

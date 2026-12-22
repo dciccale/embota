@@ -2,7 +2,7 @@ import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { manuscriptTooLong } from "@embota/story-engine";
 import { ConvexError, v } from "convex/values";
 import { offers } from "../catalog";
-import { developmentSite } from "../stripeSandbox";
+import { checkoutMode, developmentSite, generationReady } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -44,6 +44,8 @@ export const options = query({
     const { actorId, role } = await requireWorkspace(ctx);
     return {
       enabled: billingEnabled(),
+      generationReady: generationReady(),
+      checkout: checkoutMode(),
       owner: role === "owner",
       verified: (await ctx.auth.getUserIdentity())?.emailVerified === true,
       used: !!(await trial(ctx, actorId)),
@@ -81,6 +83,8 @@ export const preview = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
     const { workspaceId, actorId } = await requireWorkspace(ctx);
+    if (!generationReady())
+      throw new ConvexError("Book generation is temporarily unavailable.");
     const book = owned(await ctx.db.get("books", bookId), workspaceId);
     if (
       book.edition !== "unpaid" ||
@@ -130,6 +134,8 @@ export const illustrateSample = mutation({
   },
   handler: async (ctx, { bookId, revision, redraw }) => {
     const { workspaceId, actorId } = await requireWorkspace(ctx);
+    if (!generationReady())
+      throw new ConvexError("Book generation is temporarily unavailable.");
     const book = owned(await ctx.db.get("books", bookId), workspaceId);
     const testRedraws =
       process.env.CONVEX_SITE_URL === developmentSite

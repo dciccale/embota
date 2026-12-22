@@ -128,7 +128,8 @@ export function Draft({ story }: { story: Story }) {
   const hasNotes = plan.some((p) => p.caption.trim() || p.scene.trim());
   const tooLong = manuscriptTooLong({ ...data, targetPageCount: plan.length });
   const limit = textLimit(plan.length, data.composition).toLocaleString(lang);
-  const trial = options && !options.used && story.creator && !locked;
+  const trial =
+    options?.generationReady && !options.used && story.creator && !locked;
   const captions = data.keepNarration && (
     <ManuscriptCaptions
       text={data.userPrompt}
@@ -191,26 +192,30 @@ export function Draft({ story }: { story: Story }) {
             <h2>
               {locked
                 ? t("Checkout in progress")
-                : plan.length === 1
-                  ? t("Let the team plan your page")
-                  : lang === "es"
-                    ? `Deja que el equipo planifique las ${plan.length} páginas`
-                    : `Let the team plan all ${plan.length} pages`}
+                : !options.generationReady
+                  ? t("Your draft")
+                  : plan.length === 1
+                    ? t("Let the team plan your page")
+                    : lang === "es"
+                      ? `Deja que el equipo planifique las ${plan.length} páginas`
+                      : `Let the team plan all ${plan.length} pages`}
             </h2>
             <p>
               {locked
                 ? t("Resume checkout or cancel it to edit this draft again.")
-                : trial
-                  ? t(
-                      "Page notes are optional. Review and edit the story, characters and layouts before requesting sample illustrations.",
-                    )
-                  : options.used
+                : !options.generationReady
+                  ? t("You can also add your own captions in Page notes.")
+                  : trial
                     ? t(
-                        "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.",
+                        "Page notes are optional. Review and edit the story, characters and layouts before requesting sample illustrations.",
                       )
-                    : t(
-                        "You can keep editing for free. The book’s creator can request a preview if they have one available.",
-                      )}
+                    : options.used
+                      ? t(
+                          "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.",
+                        )
+                      : t(
+                          "You can keep editing for free. The book’s creator can request a preview if they have one available.",
+                        )}
             </p>
             {tooLong && (
               <p className="error">

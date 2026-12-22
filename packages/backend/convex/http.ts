@@ -2,6 +2,7 @@ import { registerRoutes } from "@convex-dev/stripe";
 import { httpRouter } from "convex/server";
 import { Webhook } from "svix";
 import { z } from "zod";
+import { stripeConfig } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
@@ -16,7 +17,13 @@ http.route({
 });
 registerRoutes(http, components.stripe, {
   onEvent: async (ctx, event) => {
-    if (event.livemode) return;
+    const config = stripeConfig();
+    if (
+      !config ||
+      event.livemode !== config.live ||
+      (event.account && event.account !== config.account)
+    )
+      return;
     switch (event.type) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded":
@@ -25,7 +32,7 @@ registerRoutes(http, components.stripe, {
         const s = event.data.object,
           m = s.metadata;
         if (
-          s.livemode ||
+          s.livemode !== config.live ||
           s.mode !== "payment" ||
           m?.app !== "embota" ||
           !m.orderId ||

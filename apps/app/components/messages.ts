@@ -239,6 +239,11 @@ const spanish = {
   "Text edits and PDF downloads are free. A redraw changes one image. No subscription.":
     "Editar el texto y descargar los PDF es gratis. Cada redibujo cambia una imagen. Sin suscripción.",
   "Cancel checkout & keep editing": "Cancelar la compra y seguir editando",
+  "Book generation is temporarily unavailable. You can still edit your draft.":
+    "La creación de libros no está disponible por el momento. Puedes seguir editando tu borrador.",
+  "Checkout is temporarily unavailable.":
+    "Los pagos no están disponibles por el momento.",
+  "Your draft": "Tu borrador",
   "Stripe sandbox · Test payments only.":
     "Entorno de pruebas de Stripe · Solo pagos de prueba.",
   "Compare editions ↗": "Comparar ediciones ↗",
