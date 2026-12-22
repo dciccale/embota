@@ -33,6 +33,34 @@ export default function Page() {
         <a href="https://myaccount.google.com/connections">cuenta de Google</a>.
         Esto no elimina tus libros de Embota.
       </p>
+      <h2>Cómo protegemos y compartimos los datos de usuario de Google</h2>
+      <p>
+        Google te identifica mediante OAuth. Tu contraseña de Google se queda en
+        Google. Clerk guarda la cuenta vinculada y tu perfil. Clerk envía a
+        Embota una credencial firmada con tu identificador de usuario, nombre,
+        correo y estado de verificación. Convex comprueba la credencial y guarda
+        tu identificador, nombre visible y correo verificado para gestionar tus
+        bibliotecas e invitaciones.
+      </p>
+      <p>
+        Usamos HTTPS para cifrar los datos en tránsito. Antes de mostrar los
+        datos de una biblioteca comprobamos la pertenencia y los permisos. En
+        una biblioteca compartida, los miembros pueden ver tu nombre. Los
+        propietarios y administradores también pueden ver tu correo. No vendemos
+        datos de usuario de Google ni los usamos para publicidad o para entrenar
+        modelos de IA. Usamos estos datos conforme a la{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">
+          Política de Datos de Usuario de los Servicios de las API de Google
+        </a>
+        , incluidos sus requisitos de uso limitado.
+      </p>
+      <p>
+        Conservamos el perfil vinculado mientras tu cuenta de Google esté
+        conectada. Para borrar tu perfil de Embota y tu biblioteca personal,
+        elimina tu cuenta de Embota o escribe a{" "}
+        <a href="mailto:hola@clipin.fit">hola@clipin.fit</a>. El apartado de
+        conservación explica qué registros pueden permanecer.
+      </p>
       <h2>Cuentos e ilustraciones</h2>
       <p>
         Para crear y exportar tus libros tratamos tus instrucciones,

@@ -33,6 +33,31 @@ export default function Page() {
         <a href="https://myaccount.google.com/connections">Google Account</a>.
         This does not delete your Embota books.
       </p>
+      <h2>How we protect and share Google user data</h2>
+      <p>
+        Google signs you in through OAuth. Your Google password stays with
+        Google. Clerk stores your linked account and profile. Clerk sends Embota
+        a signed token with your user ID, name, email and verification status.
+        Convex checks the token and stores your user ID, display name and
+        verified email to manage your libraries and invitations.
+      </p>
+      <p>
+        We use HTTPS to encrypt data in transit. We check membership and
+        permissions before showing library data. In a shared library, members
+        can see your name. Owners and administrators can also see your email. We
+        do not sell Google user data or use it for advertising or AI training.
+        Our use of Google user data follows the{" "}
+        <a href="https://developers.google.com/terms/api-services-user-data-policy">
+          Google API Services User Data Policy
+        </a>
+        , including its Limited Use requirements.
+      </p>
+      <p>
+        We keep the linked profile while your Google account is connected. To
+        remove your Embota profile and personal library, delete your Embota
+        account or contact <a href="mailto:hola@clipin.fit">hola@clipin.fit</a>.
+        The retention rules below explain which records may remain.
+      </p>
       <h2>Stories and illustrations</h2>
       <p>
         To create and export your books, we process your instructions,
