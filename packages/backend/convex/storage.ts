@@ -113,14 +113,16 @@ export function storage(scope: StorageScope) {
       return new Uint8Array(await (await checked(url(key))).arrayBuffer());
     },
     async put(key: string, bytes: Uint8Array) {
+      const pdf = key.endsWith(".pdf");
       await checked(url(key), {
         method: "PUT",
         body: new Uint8Array(bytes),
         headers: {
-          ...(key.endsWith(".pdf")
+          "Cache-Control": pdf ? "private, no-store" : "private, max-age=3600",
+          ...(pdf
             ? { "Content-Disposition": 'attachment; filename="embota.pdf"' }
             : {}),
-          "Content-Type": key.endsWith(".pdf")
+          "Content-Type": pdf
             ? "application/pdf"
             : bytes[0] === 255
               ? "image/jpeg"
@@ -135,15 +137,27 @@ export function storage(scope: StorageScope) {
       const datetime = new Date(Math.floor(Date.now() / window) * window)
         .toISOString()
         .replace(/[:-]|\.\d{3}/g, "");
+      const pdf = key.endsWith(".pdf");
+      const target = new URL(url(key));
+      target.searchParams.set("X-Amz-Expires", "3600");
+      target.searchParams.set(
+        "response-cache-control",
+        pdf ? "private, no-store" : "private, max-age=3600",
+      );
+      if (pdf) {
+        target.searchParams.set(
+          "response-content-disposition",
+          'attachment; filename="embota.pdf"',
+        );
+        target.searchParams.set("response-content-type", "application/pdf");
+      }
       const signed = (
-        await client.sign(url(key) + "?X-Amz-Expires=3600", {
+        await client.sign(target.toString(), {
           method: "GET",
           aws: { signQuery: true, datetime },
         })
       ).url;
-      return (
-        process.env.CONVEX_SITE_URL + "/media/" + key + new URL(signed).search
-      );
+      return signed;
     },
     async clear() {
       for (;;) {

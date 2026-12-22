@@ -63,27 +63,85 @@ test("answer instead of hanging when storage does not respond", async () => {
   expect((await response).status).toBe(504);
 });
 
-test("picture links stay the same for half an hour and browsers can keep them", async () => {
+test("signed R2 links are direct, reusable for half an hour and carry response headers", async () => {
   vi.useFakeTimers({ now: new Date("2026-01-01T10:05:00Z") });
   vi.stubEnv("R2_ENDPOINT", "https://bucket.example.com");
   vi.stubEnv("R2_BUCKET", "embota-dev");
   vi.stubEnv("R2_ACCESS_KEY_ID", "test");
   vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
-  vi.stubEnv("CONVEX_SITE_URL", "https://example.com");
   const picture = "workspaces/test/books/one/cover/v1.jpg.small.jpg";
   const store = storage({
     workspaceId: "test" as Id<"workspaceAccounts">,
     bookId: "one" as Id<"books">,
   });
   const link = await store.sign(picture);
-  const query = new URL(link).searchParams;
+  const parsed = new URL(link);
+  expect(parsed.origin + parsed.pathname).toBe(
+    "https://bucket.example.com/embota-dev/" + picture,
+  );
+  const query = parsed.searchParams;
   expect(query.get("X-Amz-Date")).toBe("20260101T100000Z");
   expect(query.get("X-Amz-Expires")).toBe("3600");
+  expect(query.get("X-Amz-Signature")).toBeTruthy();
+  expect(query.get("response-cache-control")).toBe("private, max-age=3600");
+  expect(query.get("response-content-disposition")).toBeNull();
   vi.setSystemTime(new Date("2026-01-01T10:29:59Z"));
   expect(await store.sign(picture)).toBe(link);
   vi.setSystemTime(new Date("2026-01-01T10:30:00Z"));
   expect(await store.sign(picture)).not.toBe(link);
+
+  const pdfLink = new URL(await store.sign(key));
+  expect(pdfLink.origin + pdfLink.pathname).toBe(
+    "https://bucket.example.com/embota-dev/" + key,
+  );
+  expect(pdfLink.searchParams.get("response-cache-control")).toBe(
+    "private, no-store",
+  );
+  expect(pdfLink.searchParams.get("response-content-disposition")).toBe(
+    'attachment; filename="embota.pdf"',
+  );
+  expect(pdfLink.searchParams.get("response-content-type")).toBe(
+    "application/pdf",
+  );
+
+  // Legacy /media/ proxy keeps working for links issued before rollout.
   vi.stubGlobal("fetch", async () => new Response("art"));
-  const response = await serveMedia(new Request(link));
+  const response = await serveMedia(
+    new Request(origin + picture + parsed.search),
+  );
   expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
+});
+
+test("storage uploads set cache and download headers", async () => {
+  vi.stubEnv("R2_ENDPOINT", "https://bucket.example.com");
+  vi.stubEnv("R2_BUCKET", "embota-dev");
+  vi.stubEnv("R2_ACCESS_KEY_ID", "test");
+  vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
+  const requests: { url: string; headers: Headers }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      requests.push({ url: req.url, headers: req.headers });
+      return new Response(null, { status: 200 });
+    },
+  );
+  const store = storage({
+    workspaceId: "test" as Id<"workspaceAccounts">,
+    bookId: "one" as Id<"books">,
+  });
+  await store.put(key, new Uint8Array([37, 80, 68, 70]));
+  await store.put(
+    "workspaces/test/books/one/cover/v1.jpg",
+    new Uint8Array([255, 216, 255]),
+  );
+  expect(requests[0]?.headers.get("cache-control")).toBe("private, no-store");
+  expect(requests[0]?.headers.get("content-disposition")).toBe(
+    'attachment; filename="embota.pdf"',
+  );
+  expect(requests[0]?.headers.get("content-type")).toBe("application/pdf");
+  expect(requests[1]?.headers.get("cache-control")).toBe(
+    "private, max-age=3600",
+  );
+  expect(requests[1]?.headers.get("content-type")).toBe("image/jpeg");
 });
