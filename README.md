@@ -35,6 +35,10 @@ This starts the public site, studio and Convex development sync together. Open t
 | `GEMINI_API_KEY` | Direct Gemini billing when no Vertex project is set |
 | `R2_ACCOUNT_ID` or `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Private image and PDF storage |
 
+### Deploy Convex to production
+
+Restrict the GitHub environment `convex-production` to the `main` branch. Store a production deploy key as its `CONVEX_DEPLOY_KEY` secret. On each push to `main`, [GitHub Actions](.github/workflows/convex.yml) tests, type-checks and lints the backend and story engine. It deploys only if the checks pass and the commit is still the latest on `main`. Vercel deploys the website and studio separately.
+
 ### Make and edit a book
 
 The generator uses paid services. Estimates in the library use fixed rates in the [story engine](packages/story-engine/src/index.ts). Provider invoices can differ.
