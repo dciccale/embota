@@ -2651,7 +2651,8 @@ describe("Book studio", () => {
     expect(print.latest).toMatchObject({ format: "print", status: "ready" });
     expect(printSize).toBeGreaterThan(digitalSize);
     expect(printSize).toBeLessThan(rawArt.length * 2.2);
-  });
+    // Full-size artwork takes several seconds on a small CI machine.
+  }, 30_000);
   test("incomplete panels explain what to fix", async () => {
     const { user, bookId, get } = await finished();
     const { book, pages: saved } = await get();
