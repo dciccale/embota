@@ -15,7 +15,7 @@ import { workflow } from "./jobs";
 import { packBalance, settleRedraw } from "./redraws";
 import { bookScope } from "./schema";
 import { fileName, prefix, storage, validateKey } from "./storage";
-import { requireBook } from "./workspaces";
+import { requireEdit } from "./workspaces";
 export const sign = action({
   args: { bookId: v.id("books"), keys: v.array(v.string()) },
   handler: async (ctx, { bookId, keys }): Promise<Record<string, string>> => {
@@ -80,7 +80,7 @@ export const checkCharacter = internalMutation({
     key: v.optional(v.string()),
   },
   handler: async (ctx, a) => {
-    const { book, actorId } = await requireBook(ctx, a.bookId);
+    const { book, actorId } = await requireEdit(ctx, a.bookId);
     owned(book, a.workspaceId);
     const c = owned(
       await ctx.db.get("characters", a.characterId),
@@ -162,7 +162,7 @@ async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
-    const { workspaceId, actorId, role, book } = await requireBook(ctx, bookId);
+    const { workspaceId, actorId, role, book } = await requireEdit(ctx, bookId);
     if (role === "member" && book.createdBy !== actorId)
       throw new ConvexError(
         "Only the author or a library manager can delete this book.",

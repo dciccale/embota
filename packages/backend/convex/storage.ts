@@ -135,7 +135,50 @@ export function storage(scope: StorageScope) {
       throw Error("Storage request failed (" + response.status + ")");
     return response;
   }
+  // One page of the files of this scope.
+  async function list(options: string) {
+    const res = await checked(
+      `${base}?list-type=2&${options}&prefix=${encodeURIComponent(path)}`,
+    );
+    const page = new XMLParser({
+      isArray: (name) => name === "Contents",
+      parseTagValue: false,
+    }).parse(await res.text()).ListBucketResult;
+    if (!page) throw Error("Invalid R2 listing");
+    const files: { Key: string }[] = page.Contents ?? [];
+    const next: string | undefined = page.NextContinuationToken;
+    return { keys: files.map((file) => file.Key), next };
+  }
   return {
+    // Copy every file to another library. Returns the original keys.
+    async copy(target: StorageScope) {
+      const destination = prefix(target);
+      const copied: string[] = [];
+      let next: string | undefined;
+      do {
+        const page = await list(
+          "max-keys=1000" +
+            (next ? "&continuation-token=" + encodeURIComponent(next) : ""),
+        );
+        for (let i = 0; i < page.keys.length; i += 16)
+          await Promise.all(
+            page.keys.slice(i, i + 16).map(async (key) => {
+              const to = destination + key.slice(path.length);
+              const source = new URL(url(key)).pathname;
+              const response = await checked(base + validateKey(target, to), {
+                method: "PUT",
+                headers: { "x-amz-copy-source": source },
+              });
+              // A copy can fail after the headers arrive.
+              if ((await response.text()).includes("<Error>"))
+                throw Error("Storage copy failed");
+            }),
+          );
+        copied.push(...page.keys);
+        next = page.next;
+      } while (next);
+      return copied;
+    },
     async read(key: string) {
       return new Uint8Array(await (await checked(url(key))).arrayBuffer());
     },
@@ -188,20 +231,13 @@ export function storage(scope: StorageScope) {
     },
     async clear() {
       for (;;) {
-        const res = await checked(
-          base + "?list-type=2&max-keys=100&prefix=" + encodeURIComponent(path),
-        );
-        const list = new XMLParser({
-          isArray: (name) => name === "Contents",
-        }).parse(await res.text()).ListBucketResult;
-        if (!list) throw Error("Invalid R2 listing");
-        const keys: { Key: string }[] = list.Contents ?? [];
+        const { keys } = await list("max-keys=100");
         if (!keys.length) return;
         for (let i = 0; i < keys.length; i += 8)
           await Promise.all(
             keys
               .slice(i, i + 8)
-              .map((x) => checked(url(x.Key), { method: "DELETE" })),
+              .map((key) => checked(url(key), { method: "DELETE" })),
           );
       }
     },

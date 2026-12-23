@@ -12,6 +12,7 @@ import { OpeningBook } from "@/components/opening-book";
 import { Recovery } from "@/components/recovery";
 import { Review } from "@/components/review";
 import { Spreads } from "@/components/spreads";
+import { SharedBook } from "@/components/shared-book";
 import { type Story, Studio } from "@/components/studio";
 import { TeamStrip } from "@/components/team-desk";
 
@@ -37,6 +38,18 @@ function BookLoading() {
 function Book({ story }: { story: Story }) {
   const { t, label } = useLanguage();
   const { book } = story;
+  if (!story.canEdit && book.status !== "deleting")
+    return (
+      <section className="workshop">
+        <div className="work-title">
+          <div>
+            <span className="kicker">{t("Shared book")}</span>
+            <h1>{book.title}</h1>
+          </div>
+        </div>
+        <SharedBook story={story} />
+      </section>
+    );
   if (book.status === "draft") return <Draft story={story} key={book._id} />;
   const editable = [
     "ready",

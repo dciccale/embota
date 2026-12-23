@@ -28,8 +28,10 @@ import { brief, format, scene, tier } from "./schema";
 import {
   actor,
   bookAccess,
+  canEdit,
   ensureWorkspace,
   requireBook,
+  requireEdit,
   requireWorkspace,
   summary,
   workspaceAccess,
@@ -63,10 +65,16 @@ export const list = query({
       )
       .order("desc")
       .paginate(paginationOpts);
+    const page = await Promise.all(
+      result.page.map(async (book) => ({
+        book,
+        canEdit: await canEdit(ctx, current, book),
+      })),
+    );
     return {
       ...result,
-      page: result.page.map(
-        ({
+      page: page.map(({ book, canEdit }) => {
+        const {
           _id,
           createdBy,
           title,
@@ -81,9 +89,18 @@ export const list = query({
           targetPageCount,
           language,
           totalCostMicros,
-        }) => ({
+          authorOnly,
+        } = book;
+        return {
           _id,
+          canEdit,
+          canMove:
+            createdBy === current.actorId &&
+            status === "ready" &&
+            !pendingOrder &&
+            (current.personal || !!authorOnly),
           canDelete:
+            canEdit &&
             (current.role !== "member" || createdBy === current.actorId) &&
             !deletionBlock({ status, pendingOrder }),
           title,
@@ -97,8 +114,8 @@ export const list = query({
           targetPageCount,
           language,
           totalCostMicros,
-        }),
-      ),
+        };
+      }),
     };
   },
 });
@@ -118,6 +135,7 @@ export const get = query({
     if (!current) return null;
     const { workspaceId } = current;
     const story = await load(ctx, { bookId, workspaceId });
+    const { leftovers: _leftovers, ...book } = story.book;
     const pending = story.book.pendingOrder
       ? await ctx.db.get("orders", story.book.pendingOrder)
       : null;
@@ -127,6 +145,8 @@ export const get = query({
       .take(50);
     return {
       ...story,
+      book,
+      canEdit: await canEdit(ctx, current, book),
       library: summary(current),
       // Every open picture is waiting for the image service.
       inLine:
@@ -229,7 +249,7 @@ export const saveDraft = mutation({
     pagePlan: v.array(v.object({ caption: v.string(), scene: v.string() })),
   },
   handler: async (ctx, a) => {
-    const { actorId, book } = await requireBook(ctx, a.bookId);
+    const { actorId, book } = await requireEdit(ctx, a.bookId);
     if (
       book.status !== "draft" ||
       book.edition !== "unpaid" ||
@@ -294,7 +314,7 @@ export const characters = mutation({
     ),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
+    const { workspaceId, actorId } = await requireEdit(ctx, a.bookId);
     const { book, characters } = await load(ctx, {
       workspaceId,
       bookId: a.bookId,
@@ -347,7 +367,7 @@ export const savePages = mutation({
     ),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
+    const { workspaceId, actorId } = await requireEdit(ctx, a.bookId);
     const { book, characters, pages } = await load(ctx, {
       bookId: a.bookId,
       workspaceId,
@@ -430,7 +450,7 @@ export const approve = mutation({
     drafts: v.boolean(),
   },
   handler: async (ctx, a) => {
-    const { actorId, book } = await requireBook(ctx, a.bookId);
+    const { actorId, book } = await requireEdit(ctx, a.bookId);
     const board = a.stage === "storyboard";
     if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
     if (board && a.drafts && !canUseDrafts(book.edition))
@@ -457,7 +477,7 @@ export const approve = mutation({
 export const selectVersion = mutation({
   args: { ...id, versionId: v.id("pageVersions") },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
+    const { workspaceId, actorId } = await requireEdit(ctx, a.bookId);
     const { book, pages } = await load(ctx, { bookId: a.bookId, workspaceId });
     const version = owned(
       await ctx.db.get("pageVersions", a.versionId),
@@ -594,7 +614,7 @@ const action = v.union(
 export const run = mutation({
   args: { ...id, action },
   handler: async (ctx, { bookId, action }): Promise<void> => {
-    const { workspaceId, actorId } = await requireBook(ctx, bookId);
+    const { workspaceId, actorId } = await requireEdit(ctx, bookId);
     const context = { workspaceId, actorId, bookId };
     const story = await load(ctx, context);
     const { book, pages } = story;

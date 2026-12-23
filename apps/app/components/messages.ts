@@ -123,8 +123,8 @@ const spanish = {
   "The García family": "La familia García",
   "Create library": "Crear biblioteca",
   People: "Personas",
-  "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the library.":
-    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca, comprar planes para ellos y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Solo el propietario puede asignar roles, transferir la propiedad o eliminar la biblioteca.",
+  "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. A book that someone moved here from a personal library stays under its author’s control. Only the owner can assign roles, transfer ownership or delete the library.":
+    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca, comprar planes para ellos y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Si alguien trae un libro de su biblioteca personal, solo esa persona lo controla. Solo el propietario puede asignar roles, transferir la propiedad o eliminar la biblioteca.",
   " (you)": " (tú)",
   "Role for ": "Rol de ",
   Member: "Miembro",
@@ -153,8 +153,8 @@ const spanish = {
   "Type “": "Escribe «",
   "” to confirm": "» para confirmar",
   "Delete library and books": "Eliminar la biblioteca y sus libros",
-  "You’ll lose access to this library. Your books will stay here.":
-    "Perderás el acceso a esta biblioteca. Tus libros se quedarán aquí.",
+  "You’ll lose access to this library. Your books will stay here. To keep a book you moved here, move it back first.":
+    "Perderás el acceso a esta biblioteca. Tus libros se quedarán aquí. Si quieres conservar un libro que trajiste, devuélvelo antes a tu biblioteca personal.",
   "Leave library": "Salir de la biblioteca",
   "Opening library…": "Abriendo la biblioteca…",
   "We couldn't open your library.": "No hemos podido abrir tu biblioteca.",
@@ -200,6 +200,34 @@ const spanish = {
     "Esta biblioteca está completa. Caben 12 personas.",
   "This library is full. Remove someone or revoke an invitation to make room.":
     "Esta biblioteca está completa. Quita a alguien o anula una invitación para hacer sitio.",
+  Move: "Mover",
+  "Move to": "Mover a",
+  "Everyone in that library, now and later, will be able to open this book.":
+    "Todas las personas de esa biblioteca, ahora y en el futuro, podrán abrir este libro.",
+  "They can read it, download its latest PDF and see its characters and reference photos.":
+    "Podrán leerlo, descargar su último PDF y ver sus personajes y fotos de referencia.",
+  "Only you can edit it, delete it or move it back to your personal library.":
+    "Solo tú podrás editarlo, eliminarlo o devolverlo a tu biblioteca personal.",
+  "If you leave the library, the book stays there and its owner can edit it. If the owner deletes the library, the book is deleted too.":
+    "Si sales de la biblioteca, el libro se queda allí y su propietario podrá editarlo. Si el propietario elimina la biblioteca, también se elimina el libro.",
+  "You need a shared library first. It’s free.":
+    "Primero necesitas una biblioteca compartida. Es gratis.",
+  "Move and share": "Mover y compartir",
+  "Make it private": "Hacerlo privado",
+  "Shared book": "Libro compartido",
+  "Read book": "Leer el libro",
+  "Only the author can change this book.":
+    "Solo su autor puede cambiar este libro.",
+  "Only the author can move this book.":
+    "Solo su autor puede mover este libro.",
+  "This book can’t move to that library.":
+    "Este libro no se puede mover a esa biblioteca.",
+  "Finish this book before you move it.":
+    "Termina este libro antes de moverlo.",
+  "Wait a minute before you move this book again.":
+    "Espera un minuto antes de volver a mover este libro.",
+  "The book changed while it was moving. Try again.":
+    "El libro cambió mientras se movía. Inténtalo de nuevo.",
   "Open invitations also count.":
     "Las invitaciones pendientes también cuentan.",
   "Verify your email for an illustrated preview.":

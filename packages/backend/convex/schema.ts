@@ -209,6 +209,15 @@ export default defineSchema({
     createdBy: s,
     updatedBy: s,
     title: s,
+    // Moved from a personal library. Other members can read it.
+    authorOnly: v.optional(b),
+    // Copies in other libraries that a scheduled job deletes after a move.
+    leftovers: v.optional(
+      v.object({
+        job: v.id("_scheduled_functions"),
+        workspaceIds: v.array(bookScope.workspaceId),
+      }),
+    ),
     narration: v.optional(s),
     firstDraft: v.optional(s),
     sheetNeedsUpdate: v.optional(b),

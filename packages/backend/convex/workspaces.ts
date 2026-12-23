@@ -103,6 +103,26 @@ export async function requireBook(ctx: QueryCtx, bookId: Id<"books">) {
   return found;
 }
 
+// Only the author edits a book that moved from a personal library. The library
+// owner takes over when the author no longer belongs to the library.
+export async function canEdit(
+  ctx: QueryCtx,
+  { actorId, role, slug }: { actorId: string; role: string; slug: string },
+  book: Pick<Doc<"books">, "authorOnly" | "createdBy">,
+) {
+  if (!book.authorOnly || book.createdBy === actorId) return true;
+  return (
+    role === "owner" && !(await teams.getTeamBySlug(ctx, book.createdBy, slug))
+  );
+}
+
+export async function requireEdit(ctx: QueryCtx, bookId: Id<"books">) {
+  const found = await requireBook(ctx, bookId);
+  if (!(await canEdit(ctx, found, found.book)))
+    throw new ConvexError("Only the author can change this book.");
+  return found;
+}
+
 // What the studio shows about a library.
 export function summary({
   workspaceId,

@@ -29,7 +29,7 @@ function Members({ library }: { library: Library }) {
       <h2>{t("People")}</h2>
       <p className="quiet">
         {t(
-          "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the library.",
+          "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. A book that someone moved here from a personal library stays under its author’s control. Only the owner can assign roles, transfer ownership or delete the library.",
         )}
       </p>
       {results.map((person) => {
@@ -245,7 +245,7 @@ function LibrarySettings({ library }: { library: Library }) {
                   title:
                     lang === "es" ? `¿Salir de ${name}?` : `Leave ${name}?`,
                   description: t(
-                    "You’ll lose access to this library. Your books will stay here.",
+                    "You’ll lose access to this library. Your books will stay here. To keep a book you moved here, move it back first.",
                   ),
                   accept: t("Leave library"),
                   tone: "danger",

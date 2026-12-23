@@ -209,12 +209,13 @@ dialog {
 .library-book:hover {
   box-shadow: 0 10px 24px #44371e12;
 }
-.library-book .row,
-.library-book h3,
-.library-book p {
+.library-book > .row,
+.library-book > a > :is(h3, p),
+.library-book > p {
   margin-inline: 9px;
 }
-.library-book p {
+.library-book > a > p,
+.library-book > p {
   margin-block: 8px 0;
   font-size: 15px;
 }
@@ -288,7 +289,6 @@ dialog {
     transform: translateX(250%);
   }
 }
-.library-book :where(.row) button,
 .icon-btn {
   width: 40px;
   height: 40px;

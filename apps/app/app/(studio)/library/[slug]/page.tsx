@@ -14,11 +14,14 @@ import { useConfirmation } from "@/components/confirmation";
 import { generationStage, stages } from "@/components/generation-stage";
 import { useLanguage } from "@/components/language";
 import { type Library, LibraryPage } from "@/components/library";
+import { MoveBook } from "@/components/move-book";
 import { Art, useAssets, useTask } from "@/components/studio";
 
 function Card({
   book,
+  library,
 }: {
+  library: Library;
   book: FunctionReturnType<typeof api.books.list>["page"][number];
 }) {
   const { t, label } = useLanguage();
@@ -67,55 +70,61 @@ function Card({
       </Link>
       <div className="row">
         <Link className="edit-link" href={"/books/" + book._id}>
-          {progress
-            ? t("View progress")
-            : book.status === "ready"
-              ? t("Edit book")
-              : book.status === "draft"
-                ? t("Continue writing")
-                : book.status === "plan_ready"
-                  ? t("Review with the team")
-                  : book.status === "preview_ready"
-                    ? t("View preview")
-                    : statusLabel}{" "}
+          {!book.canEdit
+            ? t("Read book")
+            : progress
+              ? t("View progress")
+              : book.status === "ready"
+                ? t("Edit book")
+                : book.status === "draft"
+                  ? t("Continue writing")
+                  : book.status === "plan_ready"
+                    ? t("Review with the team")
+                    : book.status === "preview_ready"
+                      ? t("View preview")
+                      : statusLabel}{" "}
           →
         </Link>
-        {book.canDelete && !progress && book.status !== "deleting" && (
-          <button
-            type="button"
-            aria-label={t("Delete ") + book.title}
-            disabled={busy}
-            onClick={async () => {
-              const accepted = await ask({
-                title: t("Delete this book?"),
-                description: (
-                  <>
-                    <p>
-                      <strong>“{book.title}”</strong>{" "}
-                      {t(
-                        "and all its artwork, page versions and PDFs will be permanently removed from this library.",
-                      )}
-                    </p>
-                    {book.edition === "preview" && (
+        <div className="row compact">
+          {book.canMove && <MoveBook book={book} library={library} />}
+          {book.canDelete && !progress && book.status !== "deleting" && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={t("Delete ") + book.title}
+              disabled={busy}
+              onClick={async () => {
+                const accepted = await ask({
+                  title: t("Delete this book?"),
+                  description: (
+                    <>
                       <p>
+                        <strong>“{book.title}”</strong>{" "}
                         {t(
-                          "Deleting this book won’t restore the free preview.",
+                          "and all its artwork, page versions and PDFs will be permanently removed from this library.",
                         )}
                       </p>
-                    )}
-                    <p>{t("This can’t be undone.")}</p>
-                  </>
-                ),
-                cancel: t("Keep book"),
-                accept: t("Delete book"),
-                tone: "delete",
-              });
-              if (accepted) await run(() => remove({ bookId: book._id }));
-            }}
-          >
-            <Trash2 size={16} />
-          </button>
-        )}
+                      {book.edition === "preview" && (
+                        <p>
+                          {t(
+                            "Deleting this book won’t restore the free preview.",
+                          )}
+                        </p>
+                      )}
+                      <p>{t("This can’t be undone.")}</p>
+                    </>
+                  ),
+                  cancel: t("Keep book"),
+                  accept: t("Delete book"),
+                  tone: "delete",
+                });
+                if (accepted) await run(() => remove({ bookId: book._id }));
+              }}
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
+        </div>
       </div>
       {notice}
     </article>
@@ -152,7 +161,7 @@ function Books({ library }: { library: Library }) {
       ) : (
         <div className="grid">
           {results.map((book) => (
-            <Card key={book._id} book={book} />
+            <Card key={book._id} book={book} library={library} />
           ))}
         </div>
       )}

@@ -160,3 +160,50 @@ test("storage uploads set cache and download headers", async () => {
   );
   expect(requests[1]?.headers.get("content-type")).toBe("image/jpeg");
 });
+test("a move copies every page of files inside the bucket", async () => {
+  vi.stubEnv("R2_ENDPOINT", "https://bucket.example.com");
+  vi.stubEnv("R2_BUCKET", "embota-dev");
+  vi.stubEnv("R2_ACCESS_KEY_ID", "test");
+  vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
+  const requests: string[] = [];
+  let failed = "";
+  const listing = (name: string, next = "") =>
+    `<ListBucketResult><Contents><Key>workspaces/a/books/one/${name}</Key></Contents>${next}</ListBucketResult>`;
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const req = input instanceof Request ? input : new Request(input, init);
+      const { pathname, searchParams } = new URL(req.url);
+      if (req.method === "PUT") {
+        expect(req.headers.get("authorization")).toContain("x-amz-copy-source");
+        requests.push(`${req.headers.get("x-amz-copy-source")} > ${pathname}`);
+        return new Response(failed || "<CopyObjectResult/>");
+      }
+      return new Response(
+        searchParams.get("continuation-token") === "007+/="
+          ? listing("cover/v1.jpg")
+          : listing(
+              "pages/v1.jpg.small.jpg",
+              "<NextContinuationToken>007+/=</NextContinuationToken>",
+            ),
+      );
+    },
+  );
+  const bookId = "one" as Id<"books">;
+  const store = storage({
+    workspaceId: "a" as Id<"workspaceAccounts">,
+    bookId,
+  });
+  const target = { workspaceId: "b" as Id<"workspaceAccounts">, bookId };
+  expect(await store.copy(target)).toEqual([
+    "workspaces/a/books/one/pages/v1.jpg.small.jpg",
+    "workspaces/a/books/one/cover/v1.jpg",
+  ]);
+  const path = "/embota-dev/workspaces/";
+  expect(requests).toEqual([
+    `${path}a/books/one/pages/v1.jpg.small.jpg > ${path}b/books/one/pages/v1.jpg.small.jpg`,
+    `${path}a/books/one/cover/v1.jpg > ${path}b/books/one/cover/v1.jpg`,
+  ]);
+  failed = "<Error><Code>InternalError</Code></Error>";
+  await expect(store.copy(target)).rejects.toThrow("copy failed");
+});

@@ -77,6 +77,7 @@ const calls = vi.hoisted(() => ({
   inspect: vi.fn(),
   findFaces: vi.fn(),
   clear: vi.fn(),
+  copy: vi.fn(),
 }));
 vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
@@ -102,6 +103,18 @@ vi.mock("./convex/storage", async (original) => ({
       await calls.clear();
       for (const key of images.keys())
         if (key.startsWith(prefix(scope))) images.delete(key);
+    },
+    copy: async (target: Parameters<typeof prefix>[0]) => {
+      await calls.copy();
+      const keys = [...images.keys()].filter((k) =>
+        k.startsWith(prefix(scope)),
+      );
+      for (const key of keys) {
+        const bytes = images.get(key);
+        if (bytes)
+          images.set(prefix(target) + key.slice(prefix(scope).length), bytes);
+      }
+      return keys;
     },
     sign: async (k: string) => "signed/" + k,
   }),
@@ -1805,6 +1818,211 @@ describe("Book studio", () => {
     expect(await member.query(api.workspaces.current, {})).toMatchObject({
       personal: true,
     });
+  });
+  async function movable() {
+    const people = group();
+    const { owner, member, flush } = people;
+    const personal = await owner.mutation(api.workspaces.ensure, {});
+    const { workspaceId, slug } = await owner.mutation(api.workspaces.create, {
+      name: "Family",
+    });
+    const { token } = await owner.action(api.invitations.invite, {
+      workspaceId,
+      request: { email: "sam@example.com", role: "member" },
+      sendEmail: false,
+    });
+    await member.mutation(api.invitations.accept, { token });
+    // The member writes a private book and later shares it.
+    const bookId = await member.mutation(api.books.create, brief);
+    const home = await member.mutation(api.workspaces.ensure, {});
+    await flush();
+    await member.mutation(api.books.characters, {
+      bookId,
+      approve: true,
+      descriptions: cast.map(({ description, slug }) => ({
+        description,
+        slug,
+      })),
+    });
+    await flush();
+    await member.mutation(api.books.approve, {
+      bookId,
+      stage: "storyboard",
+      drafts: false,
+    });
+    await flush();
+    const files = () =>
+      [...images.keys()].filter((key) => key.includes(bookId)).sort();
+    const move = (who: typeof owner, workspaceId: Id<"workspaceAccounts">) =>
+      who.action(api.moves.move, { bookId, workspaceId });
+    return {
+      ...people,
+      personal,
+      workspaceId,
+      slug,
+      home,
+      bookId,
+      files,
+      move,
+    };
+  }
+  test("a moved book is shared for reading and only its author can change it or take it back", async () => {
+    const f = await movable();
+    const { owner, member, bookId, workspaceId, home, files, move, t } = f;
+    const original = files();
+    expect(original.length).toBeGreaterThan(3);
+    expect(await owner.query(api.books.get, { bookId })).toBeNull();
+    await expect(move(owner, workspaceId)).rejects.toThrow("Book unavailable");
+    await expect(move(member, f.personal)).rejects.toThrow(
+      "Library unavailable",
+    );
+    expect(await move(member, workspaceId)).toBe(f.slug);
+    const shared = await owner.query(api.books.get, { bookId });
+    expect(shared).toMatchObject({
+      canEdit: false,
+      library: { slug: f.slug },
+      book: { status: "ready", authorOnly: true },
+    });
+    expect(shared?.book).not.toHaveProperty("leftovers");
+    expect((await member.query(api.books.get, { bookId }))?.canEdit).toBe(true);
+    // Every saved path points to a file in the new library.
+    const paths = await t.run(async (ctx) => {
+      const versions = await ctx.db.query("pageVersions").collect();
+      const people = await ctx.db.query("characters").collect();
+      const exports = await ctx.db.query("bookExports").collect();
+      for (const doc of [
+        ...versions,
+        ...people,
+        ...exports,
+        ...(await ctx.db.query("pages").collect()),
+        ...(await ctx.db.query("usageEvents").collect()),
+      ])
+        expect(doc.workspaceId).toBe(workspaceId);
+      return [
+        (await ctx.db.get("books", bookId))?.coverKey,
+        ...versions.flatMap((v) => [v.imageKey, ...v.referenceKeys]),
+        ...people.map((c) => c.sheetImageKey),
+        ...exports.map((e) => e.pdfKey),
+      ].filter((key) => key !== undefined);
+    });
+    expect(paths.length).toBeGreaterThan(3);
+    for (const key of paths) {
+      expect(key).toContain(prefix({ workspaceId, bookId }));
+      expect(images.has(key)).toBe(true);
+    }
+    const cover = shared?.book.coverKey;
+    if (!cover) throw Error("Missing cover");
+    await owner.action(api.assets.sign, { bookId, keys: [cover] });
+    // The library owner reads. The author still edits.
+    const card = async (who: typeof owner) =>
+      (await who.query(api.books.list, { workspaceId, paginationOpts }))
+        .page[0];
+    expect(await card(owner)).toMatchObject({
+      canEdit: false,
+      canDelete: false,
+      canMove: false,
+    });
+    expect(await card(member)).toMatchObject({
+      canEdit: true,
+      canDelete: true,
+      canMove: true,
+    });
+    const recolor = (who: typeof owner) =>
+      who.mutation(api.books.run, { bookId, action: { kind: "cover" } });
+    await expect(recolor(owner)).rejects.toThrow("Only the author");
+    await expect(owner.mutation(api.assets.remove, { bookId })).rejects.toThrow(
+      "Only the author",
+    );
+    await expect(move(owner, f.personal)).rejects.toThrow("Only the author");
+    await recolor(member);
+    await expect(move(member, home)).rejects.toThrow("Finish this book");
+    await f.flush();
+    // The cleanup leaves one copy of each file.
+    expect(files().every((k) => k.startsWith(prefix({ workspaceId })))).toBe(
+      true,
+    );
+    await move(member, home);
+    expect(await owner.query(api.books.get, { bookId })).toBeNull();
+    expect((await member.query(api.books.get, { bookId }))?.book).toMatchObject(
+      { status: "ready", workspaceId: home },
+    );
+    await f.flush();
+    expect(
+      files().every((k) => k.startsWith(prefix({ workspaceId: home }))),
+    ).toBe(true);
+    expect(files().length).toBeGreaterThanOrEqual(original.length);
+  });
+  test("a failed or interrupted move leaves the book and its files in place", async () => {
+    const { member, bookId, workspaceId, home, files, move, flush, t } =
+      await movable();
+    const original = files();
+    calls.copy.mockRejectedValueOnce(Error("R2 is down"));
+    await expect(move(member, workspaceId)).rejects.toThrow("R2 is down");
+    // A picture that appears during the copy stops the switch.
+    calls.copy.mockImplementationOnce(async () => {
+      await t.run((ctx) =>
+        ctx.db.patch("books", bookId, {
+          coverKey: prefix({ workspaceId: home, bookId }) + "cover/new.png",
+        }),
+      );
+    });
+    await expect(move(member, workspaceId)).rejects.toThrow("book changed");
+    expect(
+      (await member.query(api.books.get, { bookId }))?.library.personal,
+    ).toBe(true);
+    await flush();
+    expect(files()).toEqual(original);
+  });
+  test("moving back at once cancels the first cleanup", async () => {
+    const { member, bookId, workspaceId, home, files, move, flush } =
+      await movable();
+    const original = files();
+    await move(member, workspaceId);
+    await move(member, home);
+    await move(member, workspaceId);
+    await move(member, home);
+    calls.clear.mockRejectedValueOnce(Error("R2 is down"));
+    await flush();
+    expect(files()).toEqual(original);
+    expect((await member.query(api.books.get, { bookId }))?.book.status).toBe(
+      "ready",
+    );
+  });
+  test("the library owner takes over a moved book when its author leaves", async () => {
+    const { owner, member, bookId, workspaceId, home, move, files, flush } =
+      await movable();
+    await move(member, workspaceId);
+    await member.mutation(api.workspaces.leave, { workspaceId });
+    await expect(move(member, home)).rejects.toThrow("Book unavailable");
+    expect((await owner.query(api.books.get, { bookId }))?.canEdit).toBe(true);
+    await owner.mutation(api.assets.remove, { bookId });
+    await flush();
+    expect(files()).toEqual([]);
+  });
+  test("deleting the author's account keeps a book that moved to a shared library", async () => {
+    const { t, owner, member, bookId, workspaceId, move, files, flush } =
+      await movable();
+    await move(member, workspaceId);
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_sam" });
+    await flush();
+    expect((await owner.query(api.books.get, { bookId }))?.canEdit).toBe(true);
+    expect(files().length).toBeGreaterThan(3);
+    expect(
+      files().every((k) => k.startsWith(prefix({ workspaceId, bookId }))),
+    ).toBe(true);
+  });
+  test("a book that starts in a shared library stays there", async () => {
+    const { owner, workspaceId, personal } = await movable();
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    await expect(
+      owner.action(api.moves.move, { bookId, workspaceId: personal }),
+    ).rejects.toThrow("can’t move");
+    await expect(
+      owner.action(api.moves.move, { bookId, workspaceId }),
+    ).rejects.toThrow("can’t move");
   });
   test("the Clerk deletion job transfers shared work to admins and purges empty teams", async () => {
     const { t, owner, admin, member, flush } = group();

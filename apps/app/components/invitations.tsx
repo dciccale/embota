@@ -58,11 +58,11 @@ export function Invitations({
       <div className="row">
         <h2>{t("Invite someone")}</h2>
         {!!used && (
-          <span className="badge">
+          <small>
             {lang === "es"
               ? `${used} de ${libraryLimits.people} personas`
               : `${used} of ${libraryLimits.people} people`}
-          </span>
+          </small>
         )}
       </div>
       <p className="quiet">

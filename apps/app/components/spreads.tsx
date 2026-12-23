@@ -160,8 +160,88 @@ function Proof({
   );
 }
 
+export function Reader({
+  story,
+  items,
+  asset,
+  edit,
+}: {
+  story: Story;
+  items: Scene[];
+  asset: ReturnType<typeof useAssets>;
+  edit?: (pageNumber: number) => void;
+}) {
+  const { t, readerLabels } = useLanguage();
+  const { book, pages } = story;
+  const sheet = story.characters[0]?.sheetImageKey;
+  const [x = 1, y = 1] = ratios[book.aspectRatio].split(":").map(Number);
+  return (
+    <section className="stage">
+      <BookReader
+        title={book.title}
+        labels={readerLabels}
+        ratio={x / y}
+        hasCover
+        pages={[
+          {
+            id: "cover",
+            content: book.coverKey ? (
+              <Art
+                image={asset(book.coverKey)}
+                alt={t("Cover")}
+                loading="eager"
+              />
+            ) : (
+              <div className="cover-draft">
+                <h2>{book.title}</h2>
+                <Art
+                  image={asset(sheet)}
+                  alt={t("Character sheet")}
+                  loading="eager"
+                />
+                <small>
+                  {t("Character sheet · The final cover comes later")}
+                </small>
+              </div>
+            ),
+          },
+          ...items.map((s, i) => {
+            const version = pages[i]?.version;
+            return {
+              id: s.id,
+              content: version ? (
+                <Preview
+                  scene={s}
+                  image={asset(version.imageKey)}
+                  lowCaptions={version.lowCaptions}
+                  loading="eager"
+                />
+              ) : (
+                <Wireframe
+                  page={s}
+                  cast={story.characters}
+                  ratio={book.aspectRatio}
+                />
+              ),
+            };
+          }),
+        ]}
+        renderTools={
+          edit &&
+          ((numbers) =>
+            numbers.map((number) => (
+              <button type="button" key={number} onClick={() => edit(number)}>
+                <FilePenLine size={15} /> {t("Edit page")} {number}
+              </button>
+            )))
+        }
+      />
+    </section>
+  );
+}
+
 export function Spreads(story: Story) {
-  const { t, label, readerLabels, lang } = useLanguage();
+  const { t, label, lang } = useLanguage();
   const ask = useConfirmation();
   const { book, pages, latest } = story;
   const ready = book.status === "ready",
@@ -202,7 +282,6 @@ export function Spreads(story: Story) {
       ? asset(latest.pdfKey)?.url
       : undefined;
   const hasFinal = pages.every((p) => p.version?.tier === "final");
-  const [x = 1, y = 1] = ratios[book.aspectRatio].split(":").map(Number);
   useUnsavedChanges(!!edits);
   if (!scene || !page) return null;
   async function saveAll() {
@@ -372,72 +451,15 @@ export function Spreads(story: Story) {
       )}
       {task.notice}
       {mode === "read" ? (
-        <section className="stage">
-          <BookReader
-            title={book.title}
-            labels={readerLabels}
-            ratio={x / y}
-            hasCover
-            pages={[
-              {
-                id: "cover",
-                content: book.coverKey ? (
-                  <Art
-                    image={asset(book.coverKey)}
-                    alt={t("Cover")}
-                    loading="eager"
-                  />
-                ) : (
-                  <div className="cover-draft">
-                    <h2>{book.title}</h2>
-                    <Art
-                      image={asset(sheet)}
-                      alt={t("Character sheet")}
-                      loading="eager"
-                    />
-                    <small>
-                      {t("Character sheet · The final cover comes later")}
-                    </small>
-                  </div>
-                ),
-              },
-              ...items.map((s, i) => {
-                const version = pages[i]?.version;
-                return {
-                  id: s.id,
-                  content: version ? (
-                    <Preview
-                      scene={s}
-                      image={asset(version.imageKey)}
-                      lowCaptions={version.lowCaptions}
-                      loading="eager"
-                    />
-                  ) : (
-                    <Wireframe
-                      page={s}
-                      cast={story.characters}
-                      ratio={book.aspectRatio}
-                    />
-                  ),
-                };
-              }),
-            ]}
-            renderTools={(numbers) =>
-              numbers.map((number) => (
-                <button
-                  type="button"
-                  key={number}
-                  onClick={() => {
-                    navigate(number - 1);
-                    show("edit");
-                  }}
-                >
-                  <FilePenLine size={15} /> {t("Edit page")} {number}
-                </button>
-              ))
-            }
-          />
-        </section>
+        <Reader
+          story={story}
+          items={items}
+          asset={asset}
+          edit={(number) => {
+            navigate(number - 1);
+            show("edit");
+          }}
+        />
       ) : mode === "export" ? (
         <div className="desk export-desk">
           <div className="stage">

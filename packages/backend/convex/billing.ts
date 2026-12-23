@@ -16,7 +16,7 @@ import { owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
 import { packBalance, packs } from "./redraws";
 import { plan } from "./schema";
-import { actor, ensureWorkspace, requireBook } from "./workspaces";
+import { actor, ensureWorkspace, requireBook, requireEdit } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
   previews: { kind: "fixed window", rate: 100, period: DAY },
@@ -84,7 +84,7 @@ async function start(
 export const preview = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
-    const { workspaceId, actorId, book } = await requireBook(ctx, bookId);
+    const { workspaceId, actorId, book } = await requireEdit(ctx, bookId);
     if (!generationReady())
       throw new ConvexError("Book generation is temporarily unavailable.");
     if (
@@ -134,7 +134,7 @@ export const illustrateSample = mutation({
     redraw: v.optional(v.boolean()),
   },
   handler: async (ctx, { bookId, revision, redraw }) => {
-    const { actorId, book } = await requireBook(ctx, bookId);
+    const { actorId, book } = await requireEdit(ctx, bookId);
     if (!generationReady())
       throw new ConvexError("Book generation is temporarily unavailable.");
     const testRedraws =
@@ -219,7 +219,7 @@ export const reserve = internalMutation({
     if (!offers[plan].onSale)
       throw new ConvexError("This plan is not on sale.");
     if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
-    const target = bookId ? await requireBook(ctx, bookId) : null;
+    const target = bookId ? await requireEdit(ctx, bookId) : null;
     const personal = await ensureWorkspace(ctx);
     const { workspaceId, actorId } = target ?? personal;
     const book = target?.book;
