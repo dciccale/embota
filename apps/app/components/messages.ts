@@ -828,7 +828,6 @@ const spanish = {
   "Checkout no longer available.": "Esta compra ya no está disponible.",
   "Describe the change in 1 to 1,000 characters.":
     "Describe el cambio con entre 1 y 1.000 caracteres.",
-  Books: "Libros",
   Libraries: "Bibliotecas",
   "People and settings": "Personas y ajustes",
   "Make books together": "Cread libros juntos",

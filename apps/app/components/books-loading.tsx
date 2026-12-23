@@ -1,14 +1,21 @@
 "use client";
 import { BookOpen, Plus } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { useLanguage } from "@/components/language";
 import type { Library } from "@/components/library";
 
-export function LibraryHeading({ library }: { library?: Library }) {
+export function LibraryHeading({
+  library,
+  children,
+}: {
+  library?: Library;
+  children?: ReactNode;
+}) {
   const { t } = useLanguage();
   const path = library && `/library/${library.slug}`;
   return (
-    <div className="row heading">
+    <div className="row heading library-heading">
       <div>
         {library && !library.personal ? (
           <Link className="kicker" href={`${path}/settings`}>
@@ -19,12 +26,15 @@ export function LibraryHeading({ library }: { library?: Library }) {
         )}
         <h1>{library && !library.personal ? library.name : t("My books")}</h1>
       </div>
-      <Link
-        className="button primary"
-        href={path ? `${path}/new` : "/books/new"}
-      >
-        <Plus size={18} /> {t("New book")}
-      </Link>
+      <div className="cluster">
+        {children}
+        <Link
+          className="button primary"
+          href={path ? `${path}/new` : "/books/new"}
+        >
+          <Plus size={18} /> {t("New book")}
+        </Link>
+      </div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { api } from "@embota/backend/api";
 import { AccountMenu } from "@embota/ui/components/account-menu";
 import { useConvexAuth, useQuery } from "convex/react";
 import {
-  BookOpen,
+  ArrowLeft,
   Check,
   ChevronsUpDown,
   LockKeyhole,
@@ -63,13 +63,18 @@ function useCurrentLibrary() {
   return current ?? shown;
 }
 
-function LibrarySwitcher({ current }: { current?: Library }) {
+function LibrarySwitcher({
+  current,
+  settings,
+}: {
+  current?: Library;
+  settings: boolean;
+}) {
   const { t } = useLanguage();
   const { results, status, loadMore } = useLibraries();
   const nameOf = useLibraryName();
   const id = useId();
   const menu = useRef<HTMLDivElement>(null);
-  const settings = usePathname().endsWith("/settings");
   const close = () => menu.current?.hidePopover();
   return (
     <>
@@ -144,6 +149,8 @@ export function StudioHeader() {
   const { t } = useLanguage();
   const current = useCurrentLibrary();
   const home = current ? `/library/${current.slug}` : "/";
+  const pathname = usePathname();
+  const settings = pathname.endsWith("/settings");
   return (
     <header>
       <Link className="brand" href={home}>
@@ -157,10 +164,16 @@ export function StudioHeader() {
         embota
       </Link>
       <div className="row">
-        <Link className="library-link" href={home}>
-          <BookOpen size={18} /> {t("Books")}
-        </Link>
-        <LibrarySwitcher current={current} />
+        {current && pathname !== home && !settings && (
+          <Link
+            className="library-link"
+            href={home}
+            title={t("Back to library")}
+          >
+            <ArrowLeft size={18} /> {t("Back to library")}
+          </Link>
+        )}
+        <LibrarySwitcher current={current} settings={settings} />
         <LanguageSwitcher />
         <div className="studio-profile">
           <StudioAccount />

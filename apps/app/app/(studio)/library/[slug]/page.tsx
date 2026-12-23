@@ -139,8 +139,9 @@ function Books({ library }: { library: Library }) {
   );
   return (
     <>
-      <LibraryHeading library={library} />
-      <PackShop />
+      <LibraryHeading library={library}>
+        <PackShop />
+      </LibraryHeading>
       {status === "LoadingFirstPage" ? (
         <Shelf />
       ) : !results.length ? (
@@ -166,7 +167,11 @@ function Books({ library }: { library: Library }) {
         </div>
       )}
       {status === "CanLoadMore" && (
-        <button type="button" onClick={() => loadMore(12)}>
+        <button
+          className="more-books"
+          type="button"
+          onClick={() => loadMore(12)}
+        >
           {t("More books")}
         </button>
       )}
