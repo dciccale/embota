@@ -25,9 +25,6 @@ const spanish = {
   "Book unavailable.": "Libro no disponible.",
   "New book": "Nuevo libro",
   "What’s your story?": "¿Cuál es tu historia?",
-  "Describe your idea and the storyteller will write the story. If you’ve already written it, paste your manuscript and choose to keep your wording.":
-    "Describe tu idea y el narrador escribirá el cuento. Si ya lo tienes escrito, pega el manuscrito y elige conservar tu texto.",
-  "Try editing Dandy’s story →": "Prueba a editar el cuento de Dandy →",
   "Opening the editor…": "Abriendo el editor…",
   "This book will be private.": "Este libro será privado.",
   "Your idea or manuscript": "Tu idea o manuscrito",
@@ -54,11 +51,8 @@ const spanish = {
   "Paper cutout": "Papel recortado",
   "Colored pencil": "Lápices de colores",
   "Vintage comic": "Cómic clásico",
-  "Your draft is free.": "Tu borrador es gratis.",
   "You can edit and preview the text as often as you like.":
     "Puedes editar y previsualizar el texto tantas veces como quieras.",
-  "In the editor, you can confirm a free plan for one book per verified account. It includes up to two sample illustrations.":
-    "En el editor puedes confirmar la planificación gratuita de un libro por cuenta verificada. Incluye hasta dos ilustraciones de muestra.",
   "No payment is taken here.": "Aquí no se realiza ningún cobro.",
   "Review the storyboard before rendering":
     "Revisar el guion gráfico antes de ilustrar",
@@ -66,8 +60,8 @@ const spanish = {
     "Deja esta opción sin marcar para terminar el libro automáticamente cuando apruebes los personajes.",
   "Automatically correct illustration errors":
     "Corregir automáticamente los errores de ilustración",
-  "Generation uses paid AI services. Automatic corrections can add up to two image edits per book, about $0.14 plus review costs. You can inspect any remaining issues in the studio.":
-    "La generación utiliza servicios de IA de pago. Las correcciones automáticas pueden añadir hasta dos retoques por libro, unos 0,14 USD más el coste de la revisión. Puedes revisar los errores pendientes en el estudio.",
+  "Automatic corrections can change up to two images per book. You can review any remaining issues in the editor.":
+    "Las correcciones automáticas pueden modificar hasta dos imágenes por libro. Puedes revisar los errores pendientes en el editor.",
   "Open the editor →": "Abrir el editor →",
   "Create characters →": "Crear personajes →",
   "Checking your invitation…": "Comprobando tu invitación…",

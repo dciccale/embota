@@ -375,26 +375,6 @@ dialog {
   height: 40px;
   padding: 0;
 }
-.new-book {
-  display: grid;
-  grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.15fr);
-  gap: clamp(34px, 6vw, 90px);
-  max-width: 1120px;
-  align-items: start;
-  margin: clamp(36px, 6vw, 82px) auto;
-}
-.new-book .heading {
-  margin: 20px 0;
-}
-.new-book .heading:after {
-  content: "";
-  display: block;
-  width: 100%;
-  aspect-ratio: 1.55;
-  background: url(/app/studio/reading.webp) center / contain no-repeat;
-  margin-top: 30px;
-  mix-blend-mode: multiply;
-}
 .brief-details {
   padding: 18px 0;
   border-block: 1px solid var(--rule);
@@ -945,29 +925,15 @@ button:hover:enabled,
 .button:hover {
   transform: none;
 }
-.new-book .heading p:last-child {
-  font-size: 14px;
-}
 @media (max-width: 930px) {
-  .desk,
-  .new-book {
+  .desk {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .new-book {
-    max-width: 700px;
-    gap: 22px;
-  }
-  .new-book .heading:after {
-    display: none;
   }
   .canvas {
     position: static;
   }
   .page-inspector {
     padding: 24px;
-  }
-  .new-book .heading {
-    margin: 0;
   }
 }
 @media (max-width: 820px) {
