@@ -5,12 +5,13 @@ import {
   isPaid,
   type Offer,
   offers,
+  type Pack,
   packs,
   price,
 } from "@embota/backend/catalog";
 import { compositionLabels } from "@embota/story-engine";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, LoaderCircle, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLanguage } from "@/components/language";
 import { type Story, useTask } from "./studio";
@@ -332,25 +333,52 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
   const options = useQuery(api.billing.options, {});
   const modal = useRef<HTMLDialogElement>(null);
   const open = useAction(api.checkout.open);
-  const { busy, notice, run } = useTask();
+  const { notice, run } = useTask();
+  const [pending, setPending] = useState<Pack>();
   if (!options?.enabled) return null;
   const title = t("Redraw packs");
+  function checkout(plan: Pack) {
+    run(async () => {
+      setPending(plan);
+      try {
+        const url = await open({ plan });
+        if (!url) throw new Error(t("Checkout is temporarily unavailable."));
+        window.location.assign(url);
+        // Keep the dialog locked through navigation, then unlock on browser Back.
+        window.addEventListener("pageshow", () => setPending(undefined), {
+          once: true,
+        });
+      } catch (error) {
+        setPending(undefined);
+        throw error;
+      }
+    });
+  }
   return (
     <div className="purchase-tools">
       <button
         type="button"
-        disabled={disabled}
+        disabled={disabled || !!pending}
         onClick={() => modal.current?.showModal()}
       >
         {t("Redraws")}: {options.packBalance}
       </button>
-      <dialog ref={modal} className="purchase-dialog" aria-label={title}>
+      <dialog
+        ref={modal}
+        className="purchase-dialog"
+        aria-label={title}
+        closedby={pending ? "none" : "closerequest"}
+        onCancel={(event) => {
+          if (pending) event.preventDefault();
+        }}
+      >
         <div className="row">
           <h2>{title}</h2>
           <button
             type="button"
             className="icon-btn"
             aria-label={t("Close")}
+            disabled={!!pending}
             onClick={() => modal.current?.close()}
           >
             <X size={18} />
@@ -370,14 +398,12 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
           <button
             type="button"
             className="offer"
-            disabled={busy || options.checkout === "unavailable"}
-            key={plan}
-            onClick={() =>
-              run(async () => {
-                const url = await open({ plan });
-                if (url) window.location.assign(url);
-              })
+            disabled={
+              disabled || !!pending || options.checkout === "unavailable"
             }
+            aria-busy={pending === plan}
+            key={plan}
+            onClick={() => checkout(plan)}
           >
             <span>
               <strong>
@@ -385,7 +411,11 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
               </strong>
             </span>
             <b>{price(plan, lang)}</b>
-            <ArrowRight size={18} />
+            {pending === plan ? (
+              <LoaderCircle size={18} aria-hidden="true" />
+            ) : (
+              <ArrowRight size={18} />
+            )}
           </button>
         ))}
         <p>{t("One payment. Tax included. No subscription.")}</p>
@@ -395,7 +425,7 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
         {options.checkout === "sandbox" && (
           <small>{t("Stripe sandbox · Test payments only.")}</small>
         )}
-        {notice}
+        {!pending && notice}
       </dialog>
     </div>
   );

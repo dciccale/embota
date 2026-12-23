@@ -346,8 +346,9 @@ dialog {
   flex: none;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .library-activity svg {
-    animation: library-spin 1.1s linear infinite;
+  .library-activity svg,
+  .offer[aria-busy="true"] > svg {
+    animation: spin 1.1s linear infinite;
   }
   .library-activity::before,
   .library-activity::after {
@@ -364,7 +365,7 @@ dialog {
     animation: library-sweep 2s ease-in-out infinite;
   }
 }
-@keyframes library-spin {
+@keyframes spin {
   to {
     transform: rotate(1turn);
   }
@@ -495,6 +496,12 @@ dialog {
   margin-top: 14px;
   gap: 16px;
   padding: 18px;
+}
+.offer[aria-busy="true"] {
+  opacity: 1;
+  color: var(--green);
+  border-color: currentColor;
+  cursor: progress;
 }
 .offer > span {
   display: grid;
