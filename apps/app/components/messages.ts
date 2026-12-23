@@ -423,6 +423,8 @@ const spanish = {
   "Team activity": "Actividad del equipo",
   "Working now": "En curso",
   Waiting: "En espera",
+  "The illustration service is busy. Your book is in line and will continue automatically.":
+    "El servicio de ilustración está ocupado. Tu libro está en la cola y continuará automáticamente.",
   "Work continues if you close this tab. You can return from your library.":
     "El trabajo continúa si cierras esta pestaña. Puedes volver desde tu biblioteca.",
   "Writing the first draft": "Escribiendo el primer borrador",

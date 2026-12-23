@@ -20,7 +20,8 @@ import {
   test,
   vi,
 } from "vitest";
-import { copyKey, sizes } from "./artwork";
+import { copyKey, coveredFace, sideBands, sizes } from "./artwork";
+import { hasSideBands } from "./borders";
 import { api, components, internal } from "./convex/_generated/api";
 import type { Id } from "./convex/_generated/dataModel";
 import { workflow as bookWorkflow } from "./convex/jobs";
@@ -41,6 +42,8 @@ const brief = {
   targetPageCount: 2,
   reviewStoryboard: true,
 } as const;
+// The tests replace the clock later.
+const realImmediate = setImmediate;
 const images = new Map<string, Uint8Array>();
 const cast = [
   {
@@ -70,11 +73,13 @@ const calls = vi.hoisted(() => ({
   illustrate: vi.fn(),
   design: vi.fn(),
   inspect: vi.fn(),
+  findFaces: vi.fn(),
   clear: vi.fn(),
 }));
 vi.mock("@embota/story-engine/ai", async (original) => ({
   ...(await original<typeof import("@embota/story-engine/ai")>()),
   ...calls,
+  isBusy: (error: unknown) => String(error) === "Error: busy",
 }));
 const stripeApi = vi.hoisted(() => ({
   create: vi.fn(),
@@ -124,7 +129,27 @@ function setup() {
     t,
     user: t.withIdentity({ subject: "user_1" }),
     other: t.withIdentity({ subject: "user_2" }),
-    flush: () => t.finishAllScheduledFunctions(vi.runAllTimers, 500),
+    // Skip to the next job only when no job runs. Meanwhile the clock crawls.
+    // Otherwise the time limit of a picture passes before the picture is finished.
+    flush: async () => {
+      for (;;) {
+        let running = true;
+        let waited = false;
+        const jobs = t.finishInProgressScheduledFunctions().finally(() => {
+          running = false;
+        });
+        await new Promise((resolve) => realImmediate(resolve));
+        while (running) {
+          waited = true;
+          await vi.advanceTimersByTimeAsync(1);
+        }
+        await jobs;
+        // The last tick can start another job.
+        if (waited) continue;
+        if (!vi.getTimerCount()) return;
+        vi.advanceTimersToNextTimer();
+      }
+    },
   };
 }
 describe("Book studio", () => {
@@ -149,6 +174,10 @@ describe("Book studio", () => {
       value: [],
       usage: estimate(models.text, 20, 20),
     });
+    calls.findFaces.mockImplementation(async (pieces: Uint8Array[]) => ({
+      value: pieces.map(() => "none"),
+      usage: estimate(models.text, 10, 10),
+    }));
     calls.design.mockResolvedValue({
       value: {
         styleSheet: {
@@ -1900,6 +1929,185 @@ describe("Book studio", () => {
       "awaiting_character_approval",
     );
     expect(calls.design).toHaveBeenCalledTimes(1);
+  });
+  describe("the picture line", () => {
+    // Several books that need their character sheet at the same time.
+    async function shelf(count: number) {
+      const { t, user, flush } = setup();
+      const ids: Id<"books">[] = [];
+      for (let i = 0; i < count; i++)
+        ids.push(await user.mutation(api.books.create, brief));
+      const books = () =>
+        Promise.all(ids.map((bookId) => user.query(api.books.get, { bookId })));
+      const statuses = async () => (await books()).map((b) => b?.book.status);
+      const line = () =>
+        t.run(async (ctx) => ({
+          pictures: await ctx.db.query("pictures").collect(),
+          lines: await ctx.db.query("pictureLines").collect(),
+        }));
+      return { t, user, flush, ids, books, statuses, line };
+    }
+    const waiting = "awaiting_character_approval";
+    test("all books share two places", async () => {
+      const draw = calls.illustrate.getMockImplementation();
+      let open = 0;
+      let most = 0;
+      calls.illustrate.mockImplementation(async (input) => {
+        most = Math.max(most, ++open);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        open--;
+        return draw?.(input);
+      });
+      const { flush, statuses, line } = await shelf(5);
+      await flush();
+      expect(await statuses()).toEqual(Array(5).fill(waiting));
+      expect(calls.illustrate).toHaveBeenCalledTimes(5);
+      expect(most).toBe(2);
+      expect((await line()).pictures).toEqual([]);
+    });
+    test("a refusal pauses every book and no book fails", async () => {
+      const { flush, books, statuses, line } = await shelf(3);
+      const draw = calls.illustrate.getMockImplementation();
+      const tries: number[] = [];
+      const inLine: (boolean | undefined)[] = [];
+      calls.illustrate.mockImplementation(async (input) => {
+        tries.push(Date.now());
+        if (tries.length > 1) inLine.push((await books())[0]?.inLine);
+        if (tries.length <= 6) throw Error("busy");
+        return draw?.(input);
+      });
+      await flush();
+      expect(await statuses()).toEqual(Array(3).fill(waiting));
+      // Six refusals, then one finished picture for each book.
+      expect(calls.illustrate).toHaveBeenCalledTimes(9);
+      const { lines, pictures } = await line();
+      expect(pictures).toEqual([]);
+      expect(lines).toMatchObject([
+        { tier: "final", refusals: 0, pausedUntil: 0 },
+      ]);
+      const gaps = tries.map((time, i) => time - (tries[i - 1] ?? time));
+      const pauses = gaps.filter((gap) => gap >= 9_000);
+      expect(pauses.length).toBeGreaterThanOrEqual(5);
+      expect(Math.max(...pauses)).toBeLessThan(62_000);
+      expect(Math.max(...pauses)).toBeGreaterThanOrEqual(60_000);
+      expect(inLine).toContain(true);
+      expect((await books())[0]?.inLine).toBe(false);
+    });
+    test("an hour without a picture pauses the book and a retry continues it", async () => {
+      const { user, flush, ids, books, statuses, line } = await shelf(1);
+      const [bookId] = ids;
+      if (!bookId) throw Error("Missing book");
+      const draw = calls.illustrate.getMockImplementation();
+      calls.illustrate.mockRejectedValue(Error("busy"));
+      const started = Date.now();
+      await flush();
+      expect(Date.now() - started).toBeGreaterThan(60 * 60_000);
+      expect(await statuses()).toEqual(["failed"]);
+      expect((await books())[0]?.book.failedPictures).toEqual([
+        { kind: "sheet" },
+      ]);
+      expect((await line()).pictures).toEqual([]);
+      if (draw) calls.illustrate.mockImplementation(draw);
+      await user.mutation(api.books.run, { bookId, action: { kind: "retry" } });
+      await flush();
+      expect(await statuses()).toEqual([waiting]);
+      expect(calls.design).toHaveBeenCalledTimes(1);
+    });
+    test("a picture that exceeds its time limit is tried again and a late report is ignored", async () => {
+      const { t, flush, statuses, line } = await shelf(1);
+      const draw = calls.illustrate.getMockImplementation();
+      calls.illustrate.mockImplementationOnce(async (input) => {
+        const [picture] = (await line()).pictures;
+        if (!picture?.startedAt) throw Error("Missing picture");
+        await t.mutation(internal.pictures.settle, {
+          pictureId: picture._id,
+          tier: picture.tier,
+          startedAt: picture.startedAt,
+          outcome: { kind: "failed", error: "Too long" },
+        });
+        expect((await line()).pictures).toMatchObject([{ failures: 1 }]);
+        return draw?.(input);
+      });
+      await flush();
+      expect(await statuses()).toEqual([waiting]);
+      // The late picture was saved, so it is not drawn twice.
+      expect(calls.illustrate).toHaveBeenCalledTimes(1);
+      expect((await line()).pictures).toEqual([]);
+    });
+  });
+  test("a cover with empty sides is found and painted again from the start", async () => {
+    const paint = async (bands: boolean) => {
+      const scene = await sharp({
+        create: {
+          width: bands ? 220 : 400,
+          height: 300,
+          channels: 3,
+          background: "#808080",
+          noise: { type: "gaussian", mean: 128, sigma: 60 },
+        },
+      })
+        .png()
+        .toBuffer();
+      const canvas = sharp({
+        create: {
+          width: 400,
+          height: 300,
+          channels: 3,
+          background: "#ffffff",
+        },
+      }).composite([{ input: scene, gravity: "centre" }]);
+      return new Uint8Array(await canvas.png().toBuffer());
+    };
+    const [good, bad] = await Promise.all([paint(false), paint(true)]);
+    expect(await hasSideBands(good)).toBe(false);
+    expect(await hasSideBands(bad)).toBe(true);
+    let covers = 0;
+    calls.illustrate.mockImplementation(async ({ prompt }) => ({
+      value:
+        prompt.includes("front of a picture book") && !covers++ ? bad : good,
+      type: "png",
+      width: 400,
+      height: 300,
+      usage: estimate(models.final, 0, 0, 1),
+    }));
+    const { get } = await finished(true);
+    const { book } = await get();
+    expect(book).toMatchObject({
+      status: "ready",
+      coverVersion: 2,
+      coverIssues: [],
+    });
+    const second = calls.illustrate.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.prompt.includes("front of a picture book"))[1];
+    expect(second?.prompt).toContain(sideBands);
+    // Only the character sheet is a reference, not the bad cover.
+    expect(second?.images).toHaveLength(1);
+  });
+  test("a caption moves away from a face, or the page is painted again", async () => {
+    // Each page has one caption, checked at the top and at the bottom.
+    calls.findFaces.mockResolvedValue({
+      value: ["eyes", "face"],
+      usage: estimate(models.text, 10, 10),
+    });
+    const moved = await (await finished(true)).get();
+    expect(moved.pages.map((p) => p.version?.lowCaptions)).toEqual([[0], [0]]);
+    expect(moved.pages.every((p) => p.version?.qaPassed)).toBe(true);
+    expect(moved.pages.every((p) => p.versionCount === 1)).toBe(true);
+
+    calls.findFaces.mockResolvedValue({
+      value: ["eyes", "eyes"],
+      usage: estimate(models.text, 10, 10),
+    });
+    const blocked = await (await finished(true)).get();
+    expect(blocked.book.status).toBe("ready");
+    expect(blocked.pages.map((p) => p.versionCount)).toEqual([2, 2]);
+    expect(blocked.pages[0].version?.qaIssues).toEqual([coveredFace(0)]);
+
+    calls.findFaces.mockRejectedValue(Error("503"));
+    const unchecked = await (await finished(true)).get();
+    expect(unchecked.book.status).toBe("ready");
+    expect(unchecked.pages[0].version?.lowCaptions).toEqual([]);
   });
   async function finished(autoRepair = false) {
     const { t, user, flush } = setup();

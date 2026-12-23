@@ -244,6 +244,11 @@ fieldset {
   border-right: inherit;
   border-bottom: inherit;
 }
+.speech[data-low="true"]:after {
+  bottom: auto;
+  top: -0.42em;
+  transform: rotate(225deg);
+}
 dialog {
   margin: auto;
   height: fit-content;

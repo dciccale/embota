@@ -58,7 +58,22 @@ A job checks for unfinished book deletions every ten minutes and restarts them.
 
 This schema requires workspace IDs. Before upgrading an installation with user-owned books, finish active workflows, migrate existing records and copy their R2 objects to the workspace paths. Empty installations need no data migration.
 
-The workflow pauses for cast approval, optional storyboard review and draft review. The workpool permits four concurrent steps. Every saved model result has a workflow operation ID so that replay can reuse the result. A provider can still charge for a call that fails before its result is saved.
+The workflow pauses for cast approval, optional storyboard review and draft review. The workpool permits ten concurrent steps. Every saved model result has a workflow operation ID so that replay can reuse the result. A provider can still charge for a call that fails before its result is saved.
+
+## Picture line
+
+Google has no fixed quota for the image models. It refuses requests with status 429 when its shared capacity is full. All books therefore wait in one line per image model, in the order in which their pictures were requested. See `pictures.ts`.
+
+- The line draws two pictures at a time.
+- A refusal pauses the whole line for 10 seconds. Each further refusal doubles the pause, up to one minute. During this time the line tries one picture at a time. The next finished picture ends the pause.
+- A refusal does not count as a failure. A picture fails only when the service refuses every request for an hour, or after four other errors.
+- The log shows one `Image service busy` line per pause.
+
+The studio tells the author that the book is in line. Workflows that started before this line existed keep their original steps.
+
+## Caption places
+
+Captions are printed over the finished art, at the top of each panel. The artwork check also looks at the exact area that each caption covers. If it hides a face there, the caption moves to the bottom of the panel. `lowCaptions` on the page version stores these panels. If both places hide a character's eyes, the page is flagged for repair. A text edit does not repeat this check. See `captions.ts`.
 
 ## Vertex authentication
 

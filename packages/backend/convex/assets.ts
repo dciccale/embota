@@ -13,7 +13,7 @@ import { acceptsPhotos, deletionBlock, owned } from "./access";
 import { closeCheckout } from "./billing";
 import { workflow } from "./jobs";
 import { bookScope } from "./schema";
-import { prefix, storage, validateKey } from "./storage";
+import { fileName, prefix, storage, validateKey } from "./storage";
 import { requireWorkspace } from "./workspaces";
 export const sign = action({
   args: { bookId: v.id("books"), keys: v.array(v.string()) },
@@ -27,7 +27,7 @@ export const sign = action({
       await Promise.all(
         keys.map(async (key) => [
           key,
-          await store.sign(validateKey(scope, key)),
+          await store.sign(validateKey(scope, key), fileName(book, key)),
         ]),
       ),
     );
@@ -143,6 +143,11 @@ async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
       await workflow.cancel(ctx, book.activeWorkflowId);
     await workflow.cleanup(ctx, book.activeWorkflowId);
   }
+  const pictures = await ctx.db
+    .query("pictures")
+    .withIndex("by_bookId", (q) => q.eq("bookId", book._id))
+    .take(50);
+  for (const picture of pictures) await ctx.db.delete("pictures", picture._id);
   await ctx.db.patch("books", book._id, {
     status: "deleting",
     activeWorkflowId: undefined,

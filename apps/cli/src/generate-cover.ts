@@ -9,7 +9,7 @@ export async function cover() {
     tier: "final",
     aspectRatio: brief.aspectRatio,
     images: [sheet],
-    prompt: coverPrompt(bible),
+    prompt: coverPrompt(bible, brief.aspectRatio),
   });
   const previous = art("cover");
   if (previous)

@@ -69,6 +69,7 @@ async function start(
       planFirst: preview,
       checkSample: preview,
       finishing: { autoRepair: true, skipDrafts: true },
+      queued: true,
     },
     { context, onComplete: internal.jobs.finish, startAsync: true },
   );

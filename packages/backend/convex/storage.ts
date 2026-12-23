@@ -20,6 +20,33 @@ export function validateKey(scope: StorageScope, key: string) {
     throw Error("Invalid asset path");
   return key;
 }
+const printKey = /\/exports\/print-v\d+\.pdf$/;
+export function exportKey(
+  scope: StorageScope,
+  {
+    format,
+    versionNumber,
+  }: { format: "digital" | "print"; versionNumber: number },
+) {
+  const name = format === "print" ? "print" : "book";
+  return `${prefix(scope)}exports/${name}-v${versionNumber}.pdf`;
+}
+// Name the download after the book, in plain ASCII for every browser and system.
+export function fileName(
+  { title, language }: { title: string; language: string },
+  key: string,
+) {
+  const name =
+    title
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .slice(0, 60)
+      .replace(/^-|-$/g, "") || "embota";
+  const suffix = language.startsWith("es") ? "-imprenta" : "-print";
+  return name + (printKey.test(key) ? suffix : "") + ".pdf";
+}
 function bucketBase() {
   const { R2_ENDPOINT, R2_ACCOUNT_ID, R2_BUCKET } = process.env;
   const endpoint =
@@ -130,7 +157,7 @@ export function storage(scope: StorageScope) {
         },
       });
     },
-    async sign(key: string) {
+    async sign(key: string, name = "embota.pdf") {
       // Start links on the half hour so that browsers can reuse a downloaded picture.
       // Each link works for 30 to 60 minutes after it is created.
       const window = 30 * 60_000;
@@ -147,7 +174,7 @@ export function storage(scope: StorageScope) {
       if (pdf) {
         target.searchParams.set(
           "response-content-disposition",
-          'attachment; filename="embota.pdf"',
+          `attachment; filename="${name}"`,
         );
         target.searchParams.set("response-content-type", "application/pdf");
       }

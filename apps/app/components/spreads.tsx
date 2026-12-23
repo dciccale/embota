@@ -31,10 +31,12 @@ import { Wireframe } from "./wireframe";
 export function Preview({
   scene,
   image,
+  lowCaptions,
   loading,
 }: {
   scene: Page;
   image?: Asset;
+  lowCaptions?: number[];
   loading?: "eager" | "lazy";
 }) {
   const { t } = useLanguage();
@@ -57,6 +59,7 @@ export function Preview({
                 top: box.y * 100 + "%",
                 width: box.w * 100 + "%",
                 height: box.h * 100 + "%",
+                alignItems: lowCaptions?.includes(i) ? "flex-end" : undefined,
                 justifyContent:
                   v.bubblePosition === "left"
                     ? "flex-start"
@@ -65,7 +68,10 @@ export function Preview({
                       : "center",
               }}
             >
-              <span className={v.speaker ? "speech" : "caption"}>
+              <span
+                className={v.speaker ? "speech" : "caption"}
+                data-low={lowCaptions?.includes(i)}
+              >
                 {v.bubbleText}
               </span>
             </span>
@@ -130,16 +136,18 @@ function Versions({
 function Proof({
   scene,
   image,
+  lowCaptions,
   story,
 }: {
   scene: Scene;
   image?: Asset;
+  lowCaptions?: number[];
   story: Story;
 }) {
   if (image)
     return (
       <div className="proof">
-        <Preview scene={scene} image={image} />
+        <Preview scene={scene} image={image} lowCaptions={lowCaptions} />
       </div>
     );
   return (
@@ -402,6 +410,7 @@ export function Spreads(story: Story) {
                     <Preview
                       scene={s}
                       image={asset(version.imageKey)}
+                      lowCaptions={version.lowCaptions}
                       loading="eager"
                     />
                   ) : (
@@ -523,6 +532,7 @@ export function Spreads(story: Story) {
               <Proof
                 scene={scene}
                 image={asset(page.version?.imageKey)}
+                lowCaptions={page.version?.lowCaptions}
                 story={story}
               />
               <p className="hint">

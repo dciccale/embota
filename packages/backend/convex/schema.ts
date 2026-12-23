@@ -1,4 +1,4 @@
-import { vWorkflowId } from "@convex-dev/workflow";
+import { vEventId, vWorkflowId } from "@convex-dev/workflow";
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
@@ -13,6 +13,18 @@ export const bookScope = {
 export const workflowScope = { ...bookScope, actorId: s };
 const authored = { ...bookScope, createdBy: s };
 export const tier = v.union(v.literal("draft"), v.literal("final"));
+export const pageArgs = {
+  pageId: v.id("pages"),
+  tier,
+  instruction: v.optional(s),
+  useDraft: v.optional(b),
+};
+// The tasks that wait for a place in the picture line.
+export const pictureTask = v.union(
+  v.object({ kind: v.literal("sheet"), round: n }),
+  v.object({ kind: v.literal("cover"), correction: v.optional(s) }),
+  v.object({ kind: v.literal("page"), ...pageArgs }),
+);
 export const format = v.union(v.literal("digital"), v.literal("print"));
 export const brief = {
   composition: v.optional(
@@ -269,6 +281,8 @@ export default defineSchema({
     qaPassed: v.optional(b),
     qaSkipped: v.optional(b),
     qaIssues: strs,
+    // Panels whose caption is at the bottom, because it hides a face at the top.
+    lowCaptions: v.optional(v.array(n)),
     createdAt: n,
   })
     .index("by_pageId", ["pageId"])
@@ -290,6 +304,28 @@ export default defineSchema({
     errorMessage: v.optional(s),
     createdAt: n,
   }).index("by_bookId", ["bookId"]),
+  // One line per image model, shared by all books.
+  pictureLines: defineTable({
+    tier,
+    // Refusals since the last finished picture.
+    refusals: n,
+    refusedSince: n,
+    pausedUntil: n,
+  }).index("by_tier", ["tier"]),
+  pictures: defineTable({
+    ...workflowScope,
+    workflowId: vWorkflowId,
+    operation: s,
+    task: pictureTask,
+    eventId: vEventId(),
+    tier,
+    failures: n,
+    refused: b,
+    // Not set while the picture waits.
+    startedAt: v.optional(n),
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_tier_startedAt", ["tier", "startedAt"]),
   usageEvents: defineTable({
     ...workflowScope,
     ...usage,

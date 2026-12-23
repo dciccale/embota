@@ -1,6 +1,7 @@
-import { expect, test } from "bun:test";
-import { PDFDocument } from "pdf-lib";
-import { narrate } from "./ai";
+import { expect, spyOn, test } from "bun:test";
+import { APICallError } from "ai";
+import { PDFDocument, PDFPage } from "pdf-lib";
+import { isBusy, narrate } from "./ai";
 import {
   applyRevisions,
   assembleDesign,
@@ -26,7 +27,7 @@ import {
   storyboardPrompt,
   storyboardSchema,
 } from "./index";
-import { renderBookPdf } from "./pdf";
+import { captionAreas, renderBookPdf } from "./pdf";
 
 const panel = {
   vignetteId: "1a",
@@ -328,7 +329,7 @@ test("the Designer supplies anatomy per character without changing saved books",
   ]);
   for (const spec of [
     sheetPrompt(cast),
-    coverPrompt(cast),
+    coverPrompt(cast, "landscape"),
     pageReview(scene, cast).spec,
   ]) {
     expect(spec).toContain(spider.anatomy);
@@ -347,7 +348,7 @@ test("the Designer supplies anatomy per character without changing saved books",
   });
   for (const spec of [
     sheetPrompt(solo),
-    coverPrompt(solo),
+    coverPrompt(solo, "square"),
     pagePrompt(soloPage, solo),
   ]) {
     expect(spec).toContain(spider.anatomy);
@@ -407,6 +408,102 @@ test("Spanish vector text, covers, metadata, bleed and order", async () => {
     height: 612,
   });
   expect(pdf.getPage(0).getWidth()).toBe(630);
+});
+test("each caption has a place at the top and at the bottom of its panel", async () => {
+  const [vignette] = page.vignettes;
+  if (!vignette) throw Error("Missing panel");
+  const areas = await captionAreas(
+    {
+      ...page,
+      layout: "split-horizontal",
+      vignettes: [
+        { ...vignette, bubbleText: "" },
+        { ...vignette, bubbleText: "Good night, moon." },
+      ],
+    },
+    "landscape",
+  );
+  expect(areas.map((a) => a.panel)).toEqual([1]);
+  const [area] = areas;
+  if (!area) throw Error("Missing area");
+  const { high, low } = area;
+  // Panel 2 is the lower half of the picture.
+  expect(high.y).toBeGreaterThan(0.5);
+  expect(high.y + high.h).toBeLessThan(low.y);
+  expect(low.y + low.h).toBeLessThan(1);
+  expect(low).toMatchObject({ x: high.x, w: high.w, h: high.h });
+});
+test("only a full image service counts as busy", () => {
+  const error = (statusCode: number) =>
+    new APICallError({
+      message: "Resource exhausted",
+      url: "https://example.com",
+      requestBodyValues: {},
+      statusCode,
+    });
+  expect([429, 503, 400].map((code) => isBusy(error(code)))).toEqual([
+    true,
+    true,
+    false,
+  ]);
+  expect(isBusy(Error("429"))).toBe(false);
+});
+test("the cover prompt states the shape of the canvas", () => {
+  const bible = bibleSchema.parse({
+    styleSheet: {
+      artStyle: "Ink",
+      mood: "Warm",
+      palette: ["gold"],
+      hexPalette: ["#ffffff"],
+      world: "Shop",
+      renderingNotes: "Flat",
+    },
+    characters: [
+      { slug: "pip", name: "Pip", role: "protagonist", description: "A fox" },
+    ],
+    coverSpec: { title: "Pip", subtitle: "", imageryPrompt: "A fox" },
+  });
+  expect(coverPrompt(bible, "landscape")).toContain("wide landscape");
+  expect(coverPrompt(bible, "portrait")).toContain("(3:4)");
+});
+test("landscape books print on A4 without stretching the art", async () => {
+  const art = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+    "base64",
+  );
+  const draw = spyOn(PDFPage.prototype, "drawImage");
+  for (const [aspectRatio, ratio] of [
+    ["landscape", 4 / 3],
+    ["square", 1],
+    ["portrait", 3 / 4],
+  ] as const)
+    for (const bleed of [0, 9]) {
+      draw.mockClear();
+      const pdf = await PDFDocument.load(
+        await renderBookPdf({
+          title: "A4",
+          aspectRatio,
+          bleed,
+          pages: [{ art }],
+        }),
+      );
+      const [sheet] = pdf.getPages();
+      const [, box] = draw.mock.calls[0] ?? [];
+      if (!sheet || !box) throw Error("Missing page");
+      const { x = 0, y = 0, width = 0, height = 0 } = box;
+      expect(width / height).toBeCloseTo(ratio);
+      // The art covers the whole sheet, including the bleed.
+      expect(x).toBeLessThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(0);
+      expect(x + width).toBeGreaterThanOrEqual(sheet.getWidth() - 0.01);
+      expect(y + height).toBeGreaterThanOrEqual(sheet.getHeight() - 0.01);
+      if (aspectRatio === "landscape")
+        expect(sheet.getTrimBox()).toMatchObject({
+          width: 841.89,
+          height: 595.28,
+        });
+    }
+  draw.mockRestore();
 });
 test("every caption an author can save fits every panel", async () => {
   const art = Buffer.from(

@@ -18,6 +18,7 @@ import type * as exports from "../exports.js";
 import type * as http from "../http.js";
 import type * as invitations from "../invitations.js";
 import type * as jobs from "../jobs.js";
+import type * as pictures from "../pictures.js";
 import type * as render from "../render.js";
 import type * as storage from "../storage.js";
 import type * as workspaces from "../workspaces.js";
@@ -39,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   invitations: typeof invitations;
   jobs: typeof jobs;
+  pictures: typeof pictures;
   render: typeof render;
   storage: typeof storage;
   workspaces: typeof workspaces;

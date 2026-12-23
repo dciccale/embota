@@ -101,6 +101,40 @@ export function assembleDesign(design: z.infer<typeof designSchema>): Bible {
     })),
   };
 }
+// A separate roll call. The Designer sometimes returns only the protagonist.
+export const rollCallSchema = z.object({
+  characters: z
+    .array(z.object({ name: line, castSlug: z.string().nullable() }))
+    .max(20),
+});
+export function missingCast(
+  { characters }: Pick<Bible, "characters">,
+  rollCall: z.infer<typeof rollCallSchema>,
+) {
+  const slugs = new Set(characters.map((c) => c.slug));
+  return rollCall.characters
+    .filter((c) => !c.castSlug || !slugs.has(c.castSlug))
+    .map((c) => c.name);
+}
+export function rollCallPrompt(
+  { characters }: Pick<Bible, "characters">,
+  narration: string,
+  notes = "",
+) {
+  return [
+    "Take a roll call for a picture book. Read the whole manuscript. List every person, animal or object that speaks a line, or that acts in more than one scene, whether or not it has a name. Leave out crowds, scenery, and anyone who is only mentioned. List each character once.",
+    "For each one, set castSlug to the slug of the matching cast member. The cast can use a different name for the same character. Set castSlug to null when the cast has no entry for that character. Do not use the entry of a companion or a relative instead.",
+    ...(notes ? [notes] : []),
+    JSON.stringify({
+      cast: characters.map(({ slug, name, description }) => ({
+        slug,
+        name,
+        description,
+      })),
+      narration,
+    }),
+  ].join("\n");
+}
 export const layouts = [
   "single",
   "split-horizontal",
@@ -395,6 +429,46 @@ export function storyboardSchema(bible: Bible, count: number) {
       "Check page numbers, character IDs and speakers",
     );
 }
+// Check only the shape here. An unknown character is corrected instead of stopping the book.
+export function boardSchema(count: number) {
+  return z.object({ pages: z.array(pageSchema).length(count) });
+}
+export function unknownCast(bible: Bible, pages: Page[]) {
+  const ids = new Set(bible.characters.map((c) => c.slug));
+  const used = pages.flatMap((p) =>
+    p.vignettes.flatMap((v) => [
+      ...v.charactersPresent,
+      ...(v.speaker ? [v.speaker] : []),
+    ]),
+  );
+  return [...new Set(used)].filter((id) => !ids.has(id));
+}
+// Make a board safe to save. Words of a speaker outside the cast become narration.
+export function fitCast(bible: Bible, pages: Page[]): Page[] {
+  const ids = new Set(bible.characters.map((c) => c.slug));
+  return pages.map((page) => {
+    const unique =
+      new Set(page.vignettes.map((v) => v.vignetteId)).size ===
+      page.vignettes.length;
+    return {
+      ...page,
+      vignettes: page.vignettes.map((v, i) => {
+        const speaker = v.speaker && ids.has(v.speaker) ? v.speaker : null;
+        const present = v.charactersPresent.filter((id) => ids.has(id));
+        return {
+          ...v,
+          vignetteId: unique ? v.vignetteId : `${page.pageNumber}-${i + 1}`,
+          speaker,
+          bubblePosition: v.speaker && !speaker ? null : v.bubblePosition,
+          charactersPresent:
+            speaker && !present.includes(speaker)
+              ? [...present, speaker]
+              : present,
+        };
+      }),
+    };
+  });
+}
 export function applyRevisions(
   brief: Brief,
   bible: Bible,
@@ -402,7 +476,9 @@ export function applyRevisions(
   edits: Page[],
 ) {
   if (brief.keepNarration || !edits.length) return pages;
-  const byPage = new Map(edits.map((p) => [p.pageNumber, p]));
+  const byPage = new Map(
+    fitCast(bible, edits).map((p) => [p.pageNumber, p] as const),
+  );
   if (
     byPage.size !== edits.length ||
     edits.some((p) => !pages[p.pageNumber - 1])
@@ -502,9 +578,14 @@ export function sheetPrompt(bible: Bible, photoOrder: string[] = []) {
     })
   );
 }
-export function coverPrompt(bible: Bible) {
+const shapes = {
+  landscape: "wide landscape",
+  portrait: "tall portrait",
+  square: "square",
+} satisfies Record<Brief["aspectRatio"], string>;
+export function coverPrompt(bible: Bible, aspectRatio: Brief["aspectRatio"]) {
   return (
-    "Paint an inviting full bleed book cover. Match apparent age, hair, clothing and proportions in the character sheet. Exclude speech bubbles and dialogue. Paint the exact title and any subtitle prominently in the upper third, preserving accents and punctuation. No other lettering. " +
+    `Paint one inviting ${shapes[aspectRatio]} illustration (${ratios[aspectRatio]}) for the front of a picture book. The scene fills the entire canvas and continues past all four edges. Never paint a picture of a book, a page inside the canvas, a frame, a border or blank side margins. Keep every face completely below the lettering. Match apparent age, hair, clothing and proportions in the character sheet. Exclude speech bubbles and dialogue. Paint the exact title and any subtitle prominently in the upper third, preserving accents and punctuation. No other lettering. ` +
     characterAnatomy +
     " " +
     JSON.stringify({

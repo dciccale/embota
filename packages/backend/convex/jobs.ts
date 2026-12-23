@@ -7,6 +7,7 @@ import {
 } from "@convex-dev/workflow";
 import { type Infer, v } from "convex/values";
 import { z } from "zod";
+import { sideBands } from "../artwork";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -22,6 +23,8 @@ import {
   coverSpec,
   type failedPicture,
   format,
+  pageArgs,
+  pictureTask,
   scene,
   status,
   styleSheet,
@@ -31,15 +34,10 @@ import {
 } from "./schema";
 
 export const workflow = new WorkflowManager(components.workflow, {
-  workpoolOptions: { maxParallelism: 4 },
+  // The picture line has its own limit. See pictures.ts.
+  workpoolOptions: { maxParallelism: 10 },
 });
 const run = { ...workflowScope, workflowId: vWorkflowId };
-const pageArgs = {
-  pageId: v.id("pages"),
-  tier,
-  instruction: v.optional(v.string()),
-  useDraft: v.optional(v.boolean()),
-};
 const coverReview = {
   kind: v.literal("coverQA"),
   previous: v.optional(
@@ -57,10 +55,11 @@ export const finishing = v.optional(
     skipDrafts: v.boolean(),
   }),
 );
-// Prioritise mistaken identity over several less severe discrepancies.
+// Prioritise mistaken identity and empty sides over several less severe discrepancies.
 function severity(issues: string[]) {
   return issues.reduce(
-    (score, issue) => score + (issue.startsWith("identity:") ? 10 : 1),
+    (score, issue) =>
+      score + (issue.startsWith("identity:") || issue === sideBands ? 10 : 1),
     0,
   );
 }
@@ -95,15 +94,13 @@ export const repairs = internalQuery({
 export const task = v.union(
   v.object({ kind: v.literal("narrate") }),
   v.object({ kind: v.literal("design") }),
-  v.object({ kind: v.literal("sheet"), round: v.number() }),
   v.object({ kind: v.literal("storyboard") }),
-  v.object({ kind: v.literal("cover"), correction: v.optional(v.string()) }),
   v.object(coverReview),
-  v.object({ kind: v.literal("page"), ...pageArgs }),
   v.object(pageReview),
+  ...pictureTask.members,
 );
 export const job = { ...run, operation: v.string() };
-function savedOperation(
+export function savedOperation(
   ctx: QueryCtx,
   { bookId, operation }: Pick<WorkflowScope, "bookId"> & { operation: string },
 ) {
@@ -175,6 +172,7 @@ const result = v.union(
   v.object({
     ...pageReview,
     issues: v.array(v.string()),
+    lowCaptions: v.optional(v.array(v.number())),
     unchecked: v.optional(v.boolean()),
   }),
 );
@@ -277,13 +275,12 @@ export const save = internalMutation({
           );
           if (current.pageId !== page._id || current.bookId !== bookId)
             throw Error("Wrong version");
-          await ctx.db.patch(
-            "pageVersions",
-            current._id,
-            r.unchecked
+          await ctx.db.patch("pageVersions", current._id, {
+            lowCaptions: r.lowCaptions,
+            ...(r.unchecked
               ? { qaSkipped: true }
-              : { qaPassed: !r.issues.length, qaIssues: r.issues },
-          );
+              : { qaPassed: !r.issues.length, qaIssues: r.issues }),
+          });
           if (r.previous) {
             const original = owned(
               await ctx.db.get("pageVersions", r.previous),
@@ -491,24 +488,38 @@ async function all(work: Promise<void>[]) {
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw failed.reason;
 }
-function runner(step: WorkflowCtx, scope: WorkflowScope) {
+// Workflows started before the picture line existed must replay their original steps.
+export const queued = v.optional(v.boolean());
+function runner(
+  step: WorkflowCtx,
+  scope: WorkflowScope & { queued?: boolean },
+) {
   const base = {
     bookId: scope.bookId,
     workspaceId: scope.workspaceId,
     actorId: scope.actorId,
     workflowId: step.workflowId,
   };
-  const invoke = (task: Infer<typeof taskValidator>, repairId?: string) =>
-    step.runAction(
-      internal.render.generate,
-      {
+  async function invoke(task: Infer<typeof taskValidator>, repairId?: string) {
+    const operation = step.workflowId + (repairId ?? JSON.stringify(task));
+    if (
+      scope.queued &&
+      (task.kind === "sheet" || task.kind === "cover" || task.kind === "page")
+    ) {
+      await step.runWorkflow(internal.pictures.draw, {
         ...base,
         task,
-        operation: step.workflowId + (repairId ?? JSON.stringify(task)),
-      },
-      // Wait about 5, 20 and 80 seconds to outlast per-minute provider quotas.
+        operation,
+      });
+      return;
+    }
+    await step.runAction(
+      internal.render.generate,
+      { ...base, task, operation },
+      // Wait about 5, 20 and 80 seconds to outlast short provider outages.
       { retry: { maxAttempts: 4, initialBackoffMs: 5000, base: 4 } },
     );
+  }
   const change = (
     status: Infer<typeof statusValidator>,
     pageId?: Infer<typeof pageArgs.pageId>,
@@ -546,6 +557,7 @@ export const createBookWorkflow = workflow
       checkSample: v.optional(v.boolean()),
       reviewStoryboard: v.boolean(),
       finishing,
+      queued,
     },
   })
   .handler(async (step, a): Promise<void> => {
@@ -677,7 +689,9 @@ export const createBookWorkflow = workflow
     await pdf("digital");
   });
 export const regeneratePageWorkflow = workflow
-  .define({ args: { ...workflowScope, pageId: pageArgs.pageId, tier } })
+  .define({
+    args: { ...workflowScope, pageId: pageArgs.pageId, tier, queued },
+  })
   .handler(async (step, a): Promise<void> => {
     const r = runner(step, a);
     await r.change(
@@ -692,6 +706,7 @@ export const editPageWorkflow = workflow
       ...workflowScope,
       pageId: pageArgs.pageId,
       instruction: v.string(),
+      queued,
     },
   })
   .handler(async (step, a): Promise<void> => {
@@ -708,7 +723,7 @@ export const exportBookPdfWorkflow = workflow
   .handler(async (step, a): Promise<void> => runner(step, a).pdf(a.format));
 
 export const regenerateCoverWorkflow = workflow
-  .define({ args: workflowScope })
+  .define({ args: { ...workflowScope, queued } })
   .handler(async (step, a): Promise<void> => {
     const { invoke } = runner(step, a);
     await invoke({ kind: "cover" });

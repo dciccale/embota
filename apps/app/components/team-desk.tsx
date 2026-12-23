@@ -73,7 +73,11 @@ type Props = {
   narration?: string;
   sheet?: Asset;
   sampleRedrawn?: boolean;
-  samples?: ({ image?: Asset; issues: string[] } | null)[];
+  samples?: ({
+    image?: Asset;
+    issues: string[];
+    lowCaptions?: number[];
+  } | null)[];
   locked?: boolean;
   updatePage: (i: number, page: Page) => void;
   updateNote: (slug: string, note: string) => void;
@@ -469,7 +473,11 @@ export function TeamDesk({
               {photo && !sketch ? (
                 <>
                   <div className="proof marked" data-preview={t("Preview")}>
-                    <Preview scene={page} image={photo} />
+                    <Preview
+                      scene={page}
+                      image={photo}
+                      lowCaptions={sample.lowCaptions}
+                    />
                   </div>
                   <SampleNotice issues={sample.issues} />
                 </>

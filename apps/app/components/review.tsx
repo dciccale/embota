@@ -183,6 +183,7 @@ export function Review({ story }: { story: Story }) {
             ? {
                 image: asset(p.version.imageKey),
                 issues: p.version.qaIssues,
+                lowCaptions: p.version.lowCaptions,
               }
             : null,
         )}

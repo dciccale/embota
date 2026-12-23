@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import type { Id } from "./convex/_generated/dataModel";
-import { serveMedia, storage } from "./convex/storage";
+import { exportKey, fileName, serveMedia, storage } from "./convex/storage";
 
 const key = "workspaces/test/books/one/digital.pdf";
 const origin = "https://example.com/media/";
@@ -112,6 +112,21 @@ test("signed R2 links are direct, reusable for half an hour and carry response h
   expect(response.headers.get("cache-control")).toBe("private, max-age=3600");
 });
 
+test("a download is named after its book", () => {
+  const scope = {
+    workspaceId: "test" as Id<"workspaceAccounts">,
+    bookId: "one" as Id<"books">,
+  };
+  const digital = exportKey(scope, { format: "digital", versionNumber: 2 });
+  const print = exportKey(scope, { format: "print", versionNumber: 3 });
+  const spanish = { title: "¡El niño y la luna! ", language: "es" };
+  expect(fileName(spanish, digital)).toBe("el-nino-y-la-luna.pdf");
+  expect(fileName(spanish, print)).toBe("el-nino-y-la-luna-imprenta.pdf");
+  expect(fileName({ title: "Pip", language: "en" }, print)).toBe(
+    "pip-print.pdf",
+  );
+  expect(fileName({ title: "星", language: "en" }, digital)).toBe("embota.pdf");
+});
 test("storage uploads set cache and download headers", async () => {
   vi.stubEnv("R2_ENDPOINT", "https://bucket.example.com");
   vi.stubEnv("R2_BUCKET", "embota-dev");

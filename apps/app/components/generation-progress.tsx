@@ -170,6 +170,13 @@ export function GenerationProgress({ story }: { story: Story }) {
           <PageProgress story={story} />
         </div>
       </div>
+      {story.inLine && (
+        <p>
+          {t(
+            "The illustration service is busy. Your book is in line and will continue automatically.",
+          )}
+        </p>
+      )}
       <ul
         className="creative-team generation-team"
         aria-label={t("Team activity")}

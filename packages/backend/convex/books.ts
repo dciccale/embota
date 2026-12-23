@@ -120,8 +120,15 @@ export const get = query({
     const pending = story.book.pendingOrder
       ? await ctx.db.get("orders", story.book.pendingOrder)
       : null;
+    const pictures = await ctx.db
+      .query("pictures")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .take(50);
     return {
       ...story,
+      // Every open picture is waiting for the image service.
+      inLine:
+        pictures.length > 0 && pictures.every((p) => p.refused || !p.startedAt),
       pages: story.pages.map((page) => ({
         ...page,
         version: page.version && publicVersion(page.version),
@@ -200,6 +207,7 @@ export const create = mutation({
         keepNarration: a.keepNarration,
         finishing: a.finishing,
         reviewStoryboard: a.reviewStoryboard,
+        queued: true,
       },
       { context, onComplete: internal.jobs.finish, startAsync: true },
     );
@@ -630,7 +638,7 @@ export const run = mutation({
         ? await workflow.start(
             ctx,
             internal.jobs.regenerateCoverWorkflow,
-            context,
+            { ...context, queued: true },
             opts,
           )
         : action.kind === "export"
@@ -644,7 +652,12 @@ export const run = mutation({
             ? await workflow.start(
                 ctx,
                 internal.jobs.regeneratePageWorkflow,
-                { ...context, tier: action.tier, pageId: action.pageId },
+                {
+                  ...context,
+                  tier: action.tier,
+                  pageId: action.pageId,
+                  queued: true,
+                },
                 opts,
               )
             : await workflow.start(
@@ -652,6 +665,7 @@ export const run = mutation({
                 internal.jobs.editPageWorkflow,
                 {
                   ...context,
+                  queued: true,
                   pageId: action.pageId,
                   instruction: valid(
                     characterSchema.shape.description,

@@ -11,14 +11,21 @@ export type BookRenderSpec = {
   bleed?: number;
   cover?: Art;
   coverText?: string;
-  pages: { art: Art; page?: Page }[];
+  // Panels in lowCaptions show their caption at the bottom.
+  pages: { art: Art; page?: Page; lowCaptions?: number[] }[];
   backCover?: Art;
 };
+// A4 for landscape and portrait, in points.
 export const trims = {
-  landscape: [792, 612],
+  landscape: [841.89, 595.28],
   square: [612, 612],
   portrait: [595.28, 841.89],
 } as const;
+const shapes = {
+  landscape: 4 / 3,
+  square: 1,
+  portrait: 3 / 4,
+} satisfies Record<Brief["aspectRatio"], number>;
 const ink = rgb(0.13, 0.15, 0.25),
   paper = rgb(1, 0.995, 0.96);
 
@@ -85,36 +92,62 @@ function fitText(
   }
   throw new Error("Shorten the caption to fit its panel.");
 }
-function caption(
-  sheet: PDFPage,
+type Box = { x: number; y: number; w: number; h: number };
+// Find the caption's place. PDF coordinates start at the bottom, and box.y is the upper edge.
+function place(
   font: PDFFont,
   text: string,
-  box: { x: number; y: number; w: number; h: number },
+  { x, y, w, h }: Box,
   position: "left" | "center" | "right" | null,
-  title = false,
+  { title = false, low = false } = {},
 ) {
-  if (!text.trim()) return;
-  const { x, y, w, h } = box;
-  const { lines, size, width, height } = fitText(
+  const fitted = fitText(
     text,
     font,
-    box,
+    { w, h },
     title ? Math.min(w * 0.08, 48) : Math.min(w * 0.08, h * 0.055, 26),
   );
   const left =
     x +
-    (w - width) *
+    (w - fitted.width) *
       (position === "left" ? 0.14 : position === "right" ? 0.86 : 0.5);
-  const top = y - h * 0.05,
-    r = Math.min(height * 0.38, 24);
+  const top = low ? y - h * 0.95 + fitted.height : y - h * 0.05;
+  return { ...fitted, left, top };
+}
+function caption(
+  sheet: PDFPage,
+  font: PDFFont,
+  text: string,
+  box: Box,
+  position: "left" | "center" | "right" | null,
+  options: { title?: boolean; low?: boolean } = {},
+) {
+  if (!text.trim()) return;
+  const { lines, size, width, height, left, top } = place(
+    font,
+    text,
+    box,
+    position,
+    options,
+  );
+  const r = Math.min(height * 0.38, 24);
   const tail =
     position === "left"
       ? width * 0.3
       : position === "right"
         ? width * 0.7
         : width * 0.5;
-  const path = `M ${r} 0 H ${width - r} Q ${width} 0 ${width} ${r} V ${height - r} Q ${width} ${height} ${width - r} ${height}
- ${position ? `H ${tail + size * 0.45} L ${tail - size * 0.22} ${height + size * 0.77} L ${tail - size * 0.4} ${height}` : ""}
+  // The tail points into the picture.
+  const above =
+    position && options.low
+      ? `H ${tail - size * 0.4} L ${tail - size * 0.22} ${-size * 0.77} L ${tail + size * 0.45} 0`
+      : "";
+  const below =
+    position && !options.low
+      ? `H ${tail + size * 0.45} L ${tail - size * 0.22} ${height + size * 0.77} L ${tail - size * 0.4} ${height}`
+      : "";
+  const path = `M ${r} 0 ${above} H ${width - r} Q ${width} 0 ${width} ${r} V ${height - r} Q ${width} ${height} ${width - r} ${height}
+ ${below}
  H ${r} Q 0 ${height} 0 ${height - r} V ${r} Q 0 0 ${r} 0 Z`;
   sheet.drawSvgPath(path.replace(/\s+/g, " "), {
     x: left,
@@ -133,46 +166,106 @@ function caption(
     });
   });
 }
+const speakerSide = (v: Page["vignettes"][number]) =>
+  v.speaker ? (v.bubblePosition ?? "center") : null;
+// Fill the sheet without stretching the art. The overflow is outside the page.
+function frame(aspectRatio: Brief["aspectRatio"], b = 0) {
+  const [w, h] = trims[aspectRatio];
+  const sheetWidth = w + 2 * b,
+    sheetHeight = h + 2 * b;
+  const width = Math.max(sheetWidth, sheetHeight * shapes[aspectRatio]);
+  const height = width / shapes[aspectRatio];
+  const left = (sheetWidth - width) / 2,
+    bottom = (sheetHeight - height) / 2;
+  return {
+    w,
+    h,
+    sheetWidth,
+    sheetHeight,
+    art: { x: left, y: bottom, width, height },
+    // The part of a panel that stays visible after trimming.
+    visible(page: Page, index: number): Box {
+      const panel = geometry(page.layout, index);
+      const x = Math.max(b, left + width * panel.x),
+        y = Math.min(b + h, bottom + height * (1 - panel.y));
+      return {
+        x,
+        y,
+        w: Math.min(b + w, left + width * (panel.x + panel.w)) - x,
+        h: y - Math.max(b, bottom + height * (1 - panel.y - panel.h)),
+      };
+    },
+  };
+}
+async function embedFont(doc: PDFDocument) {
+  doc.registerFontkit(fontkit);
+  return doc.embedFont(nunito, { subset: true });
+}
+// The two places for each caption, in fractions of the art from its top left corner.
+export async function captionAreas(
+  page: Page,
+  aspectRatio: Brief["aspectRatio"],
+) {
+  const font = await embedFont(await PDFDocument.create());
+  const { art, visible } = frame(aspectRatio);
+  return page.vignettes.flatMap((v, panel) => {
+    if (!v.bubbleText.trim()) return [];
+    const area = (low: boolean): Box => {
+      const { left, top, width, height } = place(
+        font,
+        v.bubbleText,
+        visible(page, panel),
+        speakerSide(v),
+        { low },
+      );
+      return {
+        x: (left - art.x) / art.width,
+        y: 1 - (top - art.y) / art.height,
+        w: width / art.width,
+        h: height / art.height,
+      };
+    };
+    return [{ panel, high: area(false), low: area(true) }];
+  });
+}
 export async function renderBookPdf(spec: BookRenderSpec) {
   if (!spec.pages.length) throw new Error("No interior pages");
   const doc = await PDFDocument.create();
   doc.setTitle(spec.title);
   doc.setAuthor(spec.author ?? "Embota");
   doc.setCreator("Embota");
-  doc.registerFontkit(fontkit);
-  const font = await doc.embedFont(nunito, { subset: true });
-  const [w, h] = trims[spec.aspectRatio],
-    b = spec.bleed ?? 0;
-  async function add(art: Art, page?: Page, title?: string) {
-    const bytes = typeof art === "function" ? await art() : art;
+  const font = await embedFont(doc);
+  const b = spec.bleed ?? 0;
+  const { w, h, sheetWidth, sheetHeight, art, visible } = frame(
+    spec.aspectRatio,
+    b,
+  );
+  async function add(
+    source: Art,
+    { page, low, title }: { page?: Page; low?: number[]; title?: string } = {},
+  ) {
+    const bytes = typeof source === "function" ? await source() : source;
     const image =
       bytes[0] === 255 ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
-    const sheet = doc.addPage([w + 2 * b, h + 2 * b]);
+    const sheet = doc.addPage([sheetWidth, sheetHeight]);
     sheet.setTrimBox(b, b, w, h);
-    sheet.drawImage(image, { width: w + 2 * b, height: h + 2 * b });
+    sheet.drawImage(image, art);
     // Flush each image before decoding the next large PNG.
     await image.embed();
     if (title)
-      caption(sheet, font, title, { x: b, y: b + h, w, h }, null, true);
+      caption(sheet, font, title, { x: b, y: b + h, w, h }, null, {
+        title: true,
+      });
     if (page)
       page.vignettes.forEach((v, i) => {
-        const panel = geometry(page.layout, i);
-        caption(
-          sheet,
-          font,
-          v.bubbleText,
-          {
-            x: b + w * panel.x,
-            y: b + h * (1 - panel.y),
-            w: w * panel.w,
-            h: h * panel.h,
-          },
-          v.speaker ? (v.bubblePosition ?? "center") : null,
-        );
+        caption(sheet, font, v.bubbleText, visible(page, i), speakerSide(v), {
+          low: low?.includes(i),
+        });
       });
   }
-  if (spec.cover) await add(spec.cover, undefined, spec.coverText);
-  for (const p of spec.pages) await add(p.art, p.page);
+  if (spec.cover) await add(spec.cover, { title: spec.coverText });
+  for (const p of spec.pages)
+    await add(p.art, { page: p.page, low: p.lowCaptions });
   if (spec.backCover) await add(spec.backCover);
   return doc.save();
 }

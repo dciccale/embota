@@ -4,6 +4,7 @@ import {
   type Bible,
   briefSchema,
   type Page,
+  storyboardSchema,
   wordingChanges,
 } from "./index";
 
@@ -117,12 +118,98 @@ test("the writer, editor and designer all receive the author's title and page no
         })),
       },
       usage,
-    });
+    })
+    .mockResolvedValueOnce({ output: { characters: [] }, usage });
   const { value } = await narrate(brief, undefined, notes);
   await design(brief, value, notes);
-  expect(generateText).toHaveBeenCalledTimes(4);
+  expect(generateText).toHaveBeenCalledTimes(5);
   for (const [{ prompt }] of generateText.mock.calls)
     expect(prompt).toContain(notes);
+});
+describe("complete cast", () => {
+  const brief = briefSchema.parse({
+    userPrompt: "A fox meets an owl",
+    keepNarration: true,
+    ageGroup: 4,
+    language: "en",
+    targetPageCount: 1,
+    aspectRatio: "square",
+    artStylePreset: "Ink",
+  });
+  const usage = { inputTokens: 1, outputTokens: 1 };
+  const owl = { ...bible.characters[0], slug: "owl", name: "Owl" };
+  const designed = (...extra: unknown[]) => ({
+    output: {
+      ...bible,
+      characters: [...bible.characters, ...extra].map((c) => ({
+        ...(c as object),
+        anatomy: "Two eyes",
+      })),
+    },
+    usage,
+  });
+  const present = (...cast: [string, string | null][]) => ({
+    output: {
+      characters: cast.map(([name, castSlug]) => ({ name, castSlug })),
+    },
+    usage,
+  });
+  test("a speaker missing from the design is added before the sheet is drawn", async () => {
+    generateText
+      .mockResolvedValueOnce(designed())
+      .mockResolvedValueOnce(present(["Pip", "pip"], ["Owl", null]))
+      .mockResolvedValueOnce(designed(owl))
+      .mockResolvedValueOnce(present(["Pip", "pip"], ["Owl", "owl"]));
+    const { value, usage: total } = await design(brief, "Hoo, says Owl.");
+    expect(value.characters.map((c) => c.slug)).toEqual(["pip", "owl"]);
+    expect(total.inputTokens).toBe(4);
+    expect(generateText.mock.calls[2]?.[0].prompt).toContain('["Owl"]');
+  });
+  test("the design continues without its check and stops after three tries", async () => {
+    generateText
+      .mockResolvedValueOnce(designed())
+      .mockRejectedValueOnce(Error("503"));
+    expect((await design(brief, "Hi")).value.characters).toHaveLength(1);
+    generateText.mockReset();
+    for (let i = 0; i < 3; i++)
+      generateText
+        .mockResolvedValueOnce(designed())
+        // An invented slug is not a cast member either.
+        .mockResolvedValueOnce(present(["Owl", "owl"]));
+    expect((await design(brief, "Hi")).value.characters).toHaveLength(1);
+    expect(generateText).toHaveBeenCalledTimes(6);
+  });
+  test("a board with an unknown speaker is corrected, then narrated", async () => {
+    const [panel] = page.vignettes;
+    if (!panel) throw Error("Missing test panel");
+    const spoken: Page = {
+      ...page,
+      vignettes: [
+        {
+          ...panel,
+          bubbleText: "A fox meets an owl",
+          speaker: "owl",
+          charactersPresent: ["pip", "owl"],
+          bubblePosition: "left",
+        },
+      ],
+    };
+    generateText.mockResolvedValue({ output: { pages: [spoken] }, usage });
+    const { value } = await storyboard(brief, brief.userPrompt, bible);
+    expect(generateText).toHaveBeenCalledTimes(2);
+    expect(generateText.mock.calls[1]?.[0].prompt).toContain(
+      '{"notInCast":["owl"],"cast":["pip"]}',
+    );
+    expect(value[0]?.vignettes[0]).toMatchObject({
+      bubbleText: "A fox meets an owl",
+      speaker: null,
+      bubblePosition: null,
+      charactersPresent: ["pip"],
+    });
+    expect(storyboardSchema(bible, 1).safeParse({ pages: value }).success).toBe(
+      true,
+    );
+  });
 });
 describe("kept wording", () => {
   const manuscript =
