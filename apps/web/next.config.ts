@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  allowedDevOrigins: process.env.EMBOTA_DEV_HOST
+    ? [process.env.EMBOTA_DEV_HOST]
+    : [],
   transpilePackages: ["@embota/ui"],
   async redirects() {
     // A stale Clerk session can send the browser to the marketing site
