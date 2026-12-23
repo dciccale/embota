@@ -180,11 +180,7 @@ export function Review({ story }: { story: Story }) {
         sampleRedrawn={redrawsUsed}
         samples={pages.map((p) =>
           p.version
-            ? {
-                image: asset(p.version.imageKey),
-                issues: p.version.qaIssues,
-                lowCaptions: p.version.lowCaptions,
-              }
+            ? { image: asset(p.version.imageKey), version: p.version }
             : null,
         )}
         updatePage={(i, p) =>

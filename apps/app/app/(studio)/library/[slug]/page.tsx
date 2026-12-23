@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { useMutation, usePaginatedQuery } from "convex/react";
+import { useConvex, useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { LoaderCircle, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -25,6 +25,7 @@ function Card({
   book: FunctionReturnType<typeof api.books.list>["page"][number];
 }) {
   const { t, label } = useLanguage();
+  const convex = useConvex();
   const asset = useAssets(book._id, [book.coverKey]);
   const remove = useMutation(api.assets.remove);
   const ask = useConfirmation();
@@ -32,9 +33,15 @@ function Card({
   const stage = generationStage(book);
   const progress = stage && stages[stage];
   const statusLabel = label(book.status.replaceAll("_", " "));
+  const href = `/books/${book._id}`;
+  // Keep the shelf balance available and fetch the book as the route opens.
+  function openBook() {
+    convex.prewarmQuery({ query: api.billing.options, args: {} });
+    convex.prewarmQuery({ query: api.books.get, args: { bookId: book._id } });
+  }
   return (
     <article className="card library-book">
-      <Link href={"/books/" + book._id}>
+      <Link href={href} onNavigate={openBook}>
         <div className="library-cover">
           {book.coverKey ? (
             <Art image={asset(book.coverKey, "small")} alt={book.title} />
@@ -69,7 +76,7 @@ function Card({
         </p>
       </Link>
       <div className="row">
-        <Link className="edit-link" href={"/books/" + book._id}>
+        <Link className="edit-link" href={href} onNavigate={openBook}>
           {!book.canEdit
             ? t("Read book")
             : progress

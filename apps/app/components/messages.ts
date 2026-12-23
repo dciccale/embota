@@ -3,6 +3,8 @@ import type { Language } from "@embota/ui/lib/language";
 const spanish = {
   "Book studio": "Estudio de libros",
   "Opening your book…": "Abriendo tu libro…",
+  "Loading illustration…": "Cargando ilustración…",
+  "Illustration unavailable.": "Ilustración no disponible.",
   "Illustrated proof": "Prueba ilustrada",
   "Story review · Free": "Revisión del cuento · Gratis",
   "Illustrated sample · Free": "Muestra ilustrada · Gratis",

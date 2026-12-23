@@ -182,10 +182,14 @@ export function Art({
   image,
   alt,
   loading = "lazy",
+  fetchPriority,
+  onResult,
 }: {
   image?: Asset;
   alt: string;
   loading?: "eager" | "lazy";
+  fetchPriority?: "high" | "low";
+  onResult?: (status: "loaded" | "failed") => void;
 }) {
   const [missing, setMissing] = useState<string>();
   // Signed media must be fetched directly. Proxy optimization would outlive the signature.
@@ -195,7 +199,17 @@ export function Art({
       src={missing === image.url ? image.fallback : image.url}
       alt={alt}
       loading={loading}
-      onError={() => setMissing(image.url)}
+      fetchPriority={fetchPriority}
+      onLoad={() => onResult?.("loaded")}
+      onError={() => {
+        if (
+          image.fallback &&
+          image.fallback !== image.url &&
+          missing !== image.url
+        )
+          setMissing(image.url);
+        else onResult?.("failed");
+      }}
     />
   ) : (
     <div className="placeholder">

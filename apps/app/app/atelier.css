@@ -444,6 +444,10 @@ dialog {
   padding-bottom: 22px;
   border-bottom: 1px solid var(--rule);
 }
+.tools .button[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: wait;
+}
 .segmented {
   background: #f0ecdf;
   padding: 5px;
@@ -689,22 +693,33 @@ dialog {
     0 18px 28px -8px #47310d25;
   overflow: hidden;
 }
-.proof img {
-  max-height: 56vh;
-  object-fit: contain;
-}
 .proof {
   width: fit-content;
   position: relative;
 }
-.proof .art {
-  width: fit-content;
-  max-width: 100%;
-  container-type: normal;
-}
-.proof img {
+.proof > img {
+  max-height: 56vh;
+  object-fit: contain;
   width: auto;
   max-width: 100%;
+}
+.proof .art,
+.proof .art img {
+  height: 100%;
+}
+.art:has(.art-status) img {
+  visibility: hidden;
+}
+.art-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
+  background: var(--paper);
+  color: var(--secondary);
+  font-size: 14px;
 }
 .proof.marked:after {
   position: absolute;
@@ -1173,9 +1188,6 @@ button:hover:enabled,
 .loading-shelf .book-title-line {
   height: 21px;
   margin-top: 24px;
-}
-.opening-stage {
-  min-height: clamp(260px, 42vh, 500px);
 }
 .opening-book {
   display: grid;

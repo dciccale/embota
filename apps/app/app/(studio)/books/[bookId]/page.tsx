@@ -15,26 +15,6 @@ import { Review } from "@/components/review";
 import { SharedBook } from "@/components/shared-book";
 import { Spreads } from "@/components/spreads";
 import { type Story, Studio } from "@/components/studio";
-import { TeamStrip } from "@/components/team-desk";
-
-function BookLoading() {
-  const { t } = useLanguage();
-  return (
-    <section className="workshop">
-      <div className="work-title" aria-hidden="true">
-        <div>
-          <span className="kicker">{t("Book studio")}</span>
-          <div className="skeleton book-title-line" />
-          <div className="skeleton book-meta-line" />
-        </div>
-      </div>
-      <TeamStrip />
-      <div className="stage opening-stage">
-        <OpeningBook>{t("Opening your book…")}</OpeningBook>
-      </div>
-    </section>
-  );
-}
 
 function Book({ story }: { story: Story }) {
   const { t, label } = useLanguage();
@@ -137,10 +117,11 @@ export default function Page() {
   const { isAuthenticated } = useConvexAuth();
   // Start the book query with the page, once Convex verifies the session.
   const story = useQuery(api.books.get, isAuthenticated ? { bookId } : "skip");
+  const loading = <OpeningBook>{t("Opening your book…")}</OpeningBook>;
   return (
-    <Studio fallback={<BookLoading />}>
+    <Studio fallback={loading}>
       {story === undefined ? (
-        <BookLoading />
+        loading
       ) : story === null ? (
         <p className="heading">{t("Book unavailable.")}</p>
       ) : (

@@ -29,26 +29,33 @@ import {
 } from "./studio";
 import { Wireframe } from "./wireframe";
 
-export function Preview({
+function Preview({
   scene,
   image,
   lowCaptions,
-  loading,
+  priority,
 }: {
   scene: Page;
   image?: Asset;
   lowCaptions?: number[];
-  loading?: "eager" | "lazy";
+  priority?: boolean;
 }) {
   const { t } = useLanguage();
+  const [status, setStatus] = useState<"loading" | "loaded" | "failed">(
+    "loading",
+  );
   return (
-    <span className="art">
-      <Art
-        image={image}
-        alt={t("Page ") + scene.pageNumber}
-        loading={loading}
-      />
-      {image &&
+    <span className="art" aria-busy={status === "loading"}>
+      {image && (
+        <Art
+          image={image}
+          alt={t("Page ") + scene.pageNumber}
+          loading="eager"
+          fetchPriority={priority ? "high" : undefined}
+          onResult={setStatus}
+        />
+      )}
+      {status === "loaded" ? (
         scene.vignettes.map((v, i) => {
           const box = geometry(scene.layout, i);
           return v.bubbleText ? (
@@ -77,7 +84,15 @@ export function Preview({
               </span>
             </span>
           ) : null;
-        })}
+        })
+      ) : (
+        <span className="art-status" role="status">
+          <BookOpen size={32} aria-hidden="true" />
+          {status === "failed"
+            ? t("Illustration unavailable.")
+            : t("Loading illustration…")}
+        </span>
+      )}
     </span>
   );
 }
@@ -134,29 +149,37 @@ function Versions({
     </details>
   );
 }
-function Proof({
+
+export type Illustration = NonNullable<Story["pages"][number]["version"]>;
+
+export function Proof({
   scene,
   image,
-  lowCaptions,
-  story,
+  version,
+  marked,
 }: {
-  scene: Scene;
+  scene: Page;
   image?: Asset;
-  lowCaptions?: number[];
-  story: Story;
+  version: Illustration;
+  marked?: boolean;
 }) {
-  if (image)
-    return (
-      <div className="proof">
-        <Preview scene={scene} image={image} lowCaptions={lowCaptions} />
-      </div>
-    );
+  const { t } = useLanguage();
+  // The saved dimensions are available before the signed image URL.
+  const ratio = version.width / version.height;
   return (
-    <Wireframe
-      page={scene}
-      cast={story.characters}
-      ratio={story.book.aspectRatio}
-    />
+    <div
+      className={marked ? "proof marked" : "proof"}
+      data-preview={marked ? t("Preview") : undefined}
+      style={{ aspectRatio: ratio, width: `min(100%, ${56 * ratio}vh)` }}
+    >
+      <Preview
+        key={version.imageKey}
+        scene={scene}
+        image={image}
+        lowCaptions={version.lowCaptions}
+        priority
+      />
+    </div>
   );
 }
 
@@ -211,10 +234,10 @@ export function Reader({
               id: s.id,
               content: version ? (
                 <Preview
+                  key={version.imageKey}
                   scene={s}
                   image={asset(version.imageKey)}
                   lowCaptions={version.lowCaptions}
-                  loading="eager"
                 />
               ) : (
                 <Wireframe
@@ -277,10 +300,8 @@ export function Spreads(story: Story) {
     item.vignettes.some((v) => !v.imageryPrompt.trim()),
   );
   const blocked = locked || stale || !!empty;
-  const link =
-    latest?.pdfKey && latest.revision === book.revision
-      ? asset(latest.pdfKey)?.url
-      : undefined;
+  const pdfKey = latest?.revision === book.revision ? latest.pdfKey : undefined;
+  const link = asset(pdfKey)?.url;
   const hasFinal = pages.every((p) => p.version?.tier === "final");
   useUnsavedChanges(!!edits);
   if (!scene || !page) return null;
@@ -414,8 +435,13 @@ export function Spreads(story: Story) {
               {t("Approve & create final art")}
             </button>
           )}
-          {ready && link && !edits && (
-            <a className="button primary" href={link} download>
+          {ready && pdfKey && !edits && (
+            <a
+              className="button primary"
+              href={link}
+              download
+              aria-disabled={!link}
+            >
               <Download size={17} />{" "}
               {t(
                 latest?.format === "digital"
@@ -556,12 +582,19 @@ export function Spreads(story: Story) {
                   <ChevronRight />
                 </button>
               </div>
-              <Proof
-                scene={scene}
-                image={asset(page.version?.imageKey)}
-                lowCaptions={page.version?.lowCaptions}
-                story={story}
-              />
+              {page.version ? (
+                <Proof
+                  scene={scene}
+                  image={asset(page.version.imageKey)}
+                  version={page.version}
+                />
+              ) : (
+                <Wireframe
+                  page={scene}
+                  cast={story.characters}
+                  ratio={book.aspectRatio}
+                />
+              )}
               <p className="hint">
                 {page.version
                   ? t("Edit the text to see it on the page.")

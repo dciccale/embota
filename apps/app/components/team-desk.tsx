@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useLanguage } from "@/components/language";
 import { Fields } from "./board";
 import { LayoutIcon } from "./composition";
-import { Preview } from "./spreads";
+import { type Illustration, Proof } from "./spreads";
 import { Art, type Asset } from "./studio";
 import { Figure, hasScarf, scarfColor, Wireframe } from "./wireframe";
 
@@ -73,11 +73,7 @@ type Props = {
   narration?: string;
   sheet?: Asset;
   sampleRedrawn?: boolean;
-  samples?: ({
-    image?: Asset;
-    issues: string[];
-    lowCaptions?: number[];
-  } | null)[];
+  samples?: ({ image?: Asset; version: Illustration } | null)[];
   locked?: boolean;
   updatePage: (i: number, page: Page) => void;
   updateNote: (slug: string, note: string) => void;
@@ -157,7 +153,6 @@ export function TeamDesk({
   const frame = Math.min(panel, page.vignettes.length - 1);
   const active = page.vignettes[frame];
   const sample = samples?.[at];
-  const photo = sample?.image;
   const isSample = !!sample;
   const name = (slug: string | null) =>
     cast.find((c) => c.slug === slug)?.name ?? t("Narrator");
@@ -470,16 +465,15 @@ export function TeamDesk({
           <div className="canvas">
             <div className="stage">
               {pager}
-              {photo && !sketch ? (
+              {sample && !sketch ? (
                 <>
-                  <div className="proof marked" data-preview={t("Preview")}>
-                    <Preview
-                      scene={page}
-                      image={photo}
-                      lowCaptions={sample.lowCaptions}
-                    />
-                  </div>
-                  <SampleNotice issues={sample.issues} />
+                  <Proof
+                    scene={page}
+                    image={sample.image}
+                    version={sample.version}
+                    marked
+                  />
+                  <SampleNotice issues={sample.version.qaIssues} />
                 </>
               ) : (
                 <Wireframe
@@ -490,13 +484,13 @@ export function TeamDesk({
                   pick={setPanel}
                 />
               )}
-              {photo && (
+              {sample && (
                 <button type="button" onClick={() => showSketch(!sketch)}>
                   {sketch ? t("Show sample artwork") : t("Show rough layout")}
                 </button>
               )}
               <small className="hint">
-                {photo && !sketch
+                {sample && !sketch
                   ? sampleRedrawn
                     ? t(
                         "Text updates immediately. Further picture changes apply to the paid book.",
