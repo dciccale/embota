@@ -172,6 +172,7 @@ const spanish = {
   "Tax included. You can print any PDF at home. We don’t send a printed book.":
     "Impuestos incluidos. Puedes imprimir cualquier PDF en casa. No enviamos libros en papel.",
   "Includes a print-shop PDF.": "Incluye un PDF para imprenta.",
+  Redraws: "Redibujos",
   "Redraw packs": "Packs de redibujos",
   "Redraws from packs": "Redibujos de tus packs",
   "Only you can use these redraws, on any paid book you can edit. They never expire. We use the book’s redraws first.":

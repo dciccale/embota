@@ -342,7 +342,7 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
         disabled={disabled}
         onClick={() => modal.current?.showModal()}
       >
-        {title} · {options.packBalance}
+        {t("Redraws")}: {options.packBalance}
       </button>
       <dialog ref={modal} className="purchase-dialog" aria-label={title}>
         <div className="row">
