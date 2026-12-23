@@ -1,0 +1,112 @@
+.style-picker {
+  container-type: inline-size;
+  padding: 0;
+  border: 0;
+  gap: 8px;
+}
+.brief-details > .style-picker {
+  margin-top: 20px;
+}
+.style-picker legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+.style-options {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+.style-options label {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  gap: 0;
+  line-height: 1.25;
+  font-size: 14px;
+}
+.style-options label:hover {
+  border-color: var(--green);
+}
+.style-options label:has(:checked) {
+  outline: 2px solid var(--green);
+  outline-offset: -1px;
+  background: #e8f4ef;
+  color: var(--green);
+}
+.style-options label:has(:focus-visible) {
+  box-shadow: 0 0 0 4px #26958d66;
+}
+.style-options input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+}
+.style-options svg {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  color: white;
+  padding: 2px;
+  background: var(--green);
+  border: 2px solid white;
+  border-radius: 50%;
+}
+.style-options img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.style-options span {
+  margin: auto;
+  padding: 9px 5px;
+  text-align: center;
+  text-wrap: balance;
+}
+.style-enlarge {
+  justify-self: end;
+  font-size: 14px;
+  padding: 6px 10px;
+  color: var(--green);
+  border: none;
+  gap: 6px;
+}
+.style-picker dialog {
+  width: min(680px, 94vw);
+  padding: 14px;
+}
+.style-picker dialog .row {
+  margin: 0 0 12px 6px;
+}
+.style-picker dialog button {
+  padding: 10px;
+}
+.style-picker dialog img {
+  border-radius: 14px;
+  max-height: 68dvh;
+  object-fit: contain;
+}
+@container (width < 530px) {
+  .style-options {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .style-options label {
+    flex-direction: row;
+    align-items: center;
+    padding-right: 36px;
+  }
+  .style-options svg {
+    top: auto;
+    right: 12px;
+  }
+  .style-options img {
+    width: min(38%, 114px);
+  }
+  .style-options span {
+    text-align: left;
+    padding: 8px 12px;
+    margin: 0;
+  }
+}

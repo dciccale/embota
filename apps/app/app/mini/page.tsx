@@ -8,12 +8,13 @@ import { useEffect, useState } from "react";
 import { websiteHome } from "@/auth-navigation";
 import { LanguageSwitcher, useLanguage } from "@/components/language";
 import { useTask } from "@/components/studio";
+import { StylePicker } from "@/components/style-picker";
 import "./mini.css";
 
 const storageKey = "embota.mini";
 const mini = offers.mini;
 export default function Mini() {
-  const { lang, label, t } = useLanguage();
+  const { lang, t } = useLanguage();
   const es = lang === "es";
   const { isLoading, isAuthenticated } = useConvexAuth();
   const options = useQuery(api.billing.options, isAuthenticated ? {} : "skip");
@@ -212,7 +213,7 @@ export default function Mini() {
               ? "5. ¿En qué idioma y con qué estilo?"
               : "5. Which language and art style?"}
           </h2>
-          <div className="fields">
+          <div className="stack">
             <label>
               {t("Book language")}
               <select {...field("language")}>
@@ -231,22 +232,10 @@ export default function Mini() {
                 ))}
               </select>
             </label>
-            <label>
-              {t("Illustration style")}
-              <select {...field("style")}>
-                {[
-                  "Gouache",
-                  "Watercolor",
-                  "Paper cutout",
-                  "Colored pencil",
-                  "Vintage comic",
-                ].map((v) => (
-                  <option key={v} value={v}>
-                    {label(v)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <StylePicker
+              value={answers.style}
+              onChange={(style) => setAnswers({ ...answers, style })}
+            />
           </div>
         </div>
         <p>

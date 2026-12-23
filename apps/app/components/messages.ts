@@ -45,6 +45,7 @@ const spanish = {
   Square: "Cuadrado",
   "Portrait · A4": "Vertical · A4",
   "Illustration style": "Estilo de ilustración",
+  "View larger": "Ampliar imagen",
   Gouache: "Gouache",
   Watercolor: "Acuarela",
   "Paper cutout": "Papel recortado",

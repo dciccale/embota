@@ -4,14 +4,17 @@ import { offers } from "@embota/backend/catalog";
 import { briefSchema } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { CompositionPicker } from "@/components/composition";
 import { useLanguage } from "@/components/language";
 import { type Library, LibraryPage } from "@/components/library";
 import { BriefHeading, BriefLoading } from "@/components/new-book";
 import { useTask } from "@/components/studio";
+import { StylePicker } from "@/components/style-picker";
 
 function BookForm({ library }: { library: Library }) {
-  const { t, lang, label } = useLanguage();
+  const { t, lang } = useLanguage();
+  const [style, setStyle] = useState("Gouache");
   const billing = useQuery(api.billing.options, {});
   const create = useMutation(api.books.create),
     router = useRouter();
@@ -112,23 +115,8 @@ function BookForm({ library }: { library: Library }) {
                 <option value="portrait">{t("Portrait · A4")}</option>
               </select>
             </label>
-            <label>
-              {t("Illustration style")}
-              <select name="artStylePreset">
-                {[
-                  "Gouache",
-                  "Watercolor",
-                  "Paper cutout",
-                  "Colored pencil",
-                  "Vintage comic",
-                ].map((s) => (
-                  <option key={s} value={s}>
-                    {label(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
+          <StylePicker value={style} onChange={setStyle} />
           <CompositionPicker />
         </details>
         {billing.enabled ? (

@@ -27,6 +27,7 @@ import { Billing } from "./billing";
 import { useConfirmation } from "./confirmation";
 import { ManuscriptCaptions } from "./manuscript-captions";
 import { type Story, useTask, useUnsavedChanges } from "./studio";
+import { StylePicker } from "./style-picker";
 import { TeamStrip } from "./team-desk";
 
 type Plan = { caption: string; scene: string };
@@ -490,25 +491,10 @@ function EditableDraft({ story }: { story: Story }) {
                 <h3>
                   <Settings2 size={21} /> {t("Book settings")}
                 </h3>
-                <label>
-                  {t("Illustration style")}
-                  <select
-                    value={data.artStylePreset}
-                    onChange={(e) => change({ artStylePreset: e.target.value })}
-                  >
-                    {[
-                      "Gouache",
-                      "Watercolor",
-                      "Paper cutout",
-                      "Colored pencil",
-                      "Vintage comic",
-                    ].map((v) => (
-                      <option key={v} value={v}>
-                        {label(v)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <StylePicker
+                  value={data.artStylePreset}
+                  onChange={(artStylePreset) => change({ artStylePreset })}
+                />
                 <label>
                   {t("Composition")}
                   <select
