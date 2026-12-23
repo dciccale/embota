@@ -361,7 +361,7 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
         disabled={disabled || !!pending}
         onClick={() => modal.current?.showModal()}
       >
-        {t("Redraws")}: {options.packBalance}
+        {t("Additional redraws")}: {options.packBalance}
       </button>
       <dialog
         ref={modal}
