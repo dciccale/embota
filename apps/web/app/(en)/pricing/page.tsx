@@ -2,7 +2,7 @@ import { Pricing } from "@/components/pricing";
 export const metadata = {
   title: "Pricing · Embota",
   description:
-    "See two illustrated pages for free. Choose a digital storybook or review every illustration before printing.",
+    "Try a free illustrated sample. Compare Plus and Pro, PDF formats and redraw packs. One payment per book. No subscription.",
   alternates: { languages: { en: "/pricing", es: "/es/precios" } },
 };
 export default function Page() {

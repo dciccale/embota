@@ -2,7 +2,7 @@ import { Pricing } from "@/components/pricing";
 export const metadata = {
   title: "Precios · Embota",
   description:
-    "Prueba dos páginas ilustradas gratis. Elige tu cuento digital o revisa todas las ilustraciones antes de imprimir.",
+    "Prueba una muestra ilustrada gratis. Compara Plus y Pro, los formatos PDF y los packs de redibujos. Un pago por cuento. Sin suscripción.",
   alternates: { languages: { en: "/pricing", es: "/es/precios" } },
 };
 export default function Page() {

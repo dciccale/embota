@@ -1,8 +1,10 @@
+import { offers, price } from "@embota/backend/catalog";
+
 const en = {
   meta: {
     title: "Embota · Create a children’s picture book",
     description:
-      "Turn an idea or a manuscript into an illustrated story for ages 1–8. Design the characters, edit each scene and download a PDF to read or print.",
+      "Try a free illustrated sample. Choose Plus or Pro for a complete children’s book in PDF. One payment per book. No subscription.",
   },
   home: "/",
   pricing: "/pricing",
@@ -25,7 +27,7 @@ const en = {
   into: "into a ",
   emphasis: "storybook.",
   intro:
-    "Bring a bedtime idea or a story you’ve written. Our AI team helps you create a picture book to read together, on screen or in print.",
+    "Bring a bedtime idea or a story you’ve written. Try a free illustrated sample, then choose Plus or Pro to finish your book.",
   heroAlt: "Dandy the blue dragon and Molly share a book under a willow tree.",
   teamTitle: "Meet your creative team",
   teamIntro:
@@ -103,16 +105,20 @@ const en = {
       "Yes. Paste your manuscript and choose “Use my manuscript” to preserve your words. You can review the shorter captions and dialogue before the illustrations are drawn.",
     ],
     [
+      "How much does a book cost?",
+      `One payment per book. No subscription. Plus costs ${price("plus")} for up to ${offers.plus.pages} pages. Pro costs ${price("pro")} for up to ${offers.pro.pages} pages. Both include the cover and tax.`,
+    ],
+    [
       "Who can I make a book for?",
-      "Choose a reading age from 1 to 8. Try a few simple scenes for a toddler or a longer adventure for an older child. Each book can have 1 to 20 pages plus a cover.",
+      "Choose a reading age from 1 to 8. Try a few simple scenes for a toddler or a longer adventure for an older child.",
     ],
     [
       "Can I change just one illustration?",
-      "Yes. Open the page, describe what you want to change and compare the result with earlier versions. You can also edit dialogue or move a page without redrawing the pictures.",
+      "Yes. Use a redraw to replace one picture. You can buy extra redraws for any paid book you can edit. You can also edit dialogue or move a page without redrawing the pictures.",
     ],
     [
       "How do I print my book?",
-      "Choose the print PDF for a cover and pages with extra space around the edges for trimming. For a tablet or a laptop, choose the digital PDF.",
+      "You can print every PDF at home. Pro also includes a print-shop PDF with room for trimming. We don’t send a printed book.",
     ],
   ] satisfies [string, string][],
   closing: "What happens in your story?",
@@ -123,7 +129,7 @@ const es: typeof en = {
   meta: {
     title: "Embota · Crea un cuento ilustrado para niños",
     description:
-      "Convierte una idea o un manuscrito en un cuento ilustrado para niños de 1 a 8 años. Diseña los personajes, edita cada escena y descarga el PDF para leerlo o imprimirlo.",
+      "Prueba una muestra ilustrada gratis. Elige Plus o Pro para descargar tu cuento infantil en PDF. Un pago por cuento. Sin suscripción.",
   },
   home: "/es",
   pricing: "/es/precios",
@@ -146,7 +152,7 @@ const es: typeof en = {
   into: "en un ",
   emphasis: "cuento.",
   intro:
-    "Cuéntanos tu idea o trae una historia que ya hayas escrito. Nuestro equipo de IA te ayuda a crear un libro ilustrado para leer en familia, en pantalla o en papel.",
+    "Cuéntanos tu idea o trae una historia que ya hayas escrito. Prueba una muestra ilustrada gratis y elige Plus o Pro para terminar tu cuento.",
   heroAlt: "Dandy, el dragón azul, y Molly leen juntos bajo un sauce.",
   teamTitle: "Conoce a tu equipo creativo",
   teamIntro:
@@ -225,16 +231,20 @@ const es: typeof en = {
       "Sí. Pega tu texto y selecciona «Usar mi manuscrito» para conservar tus palabras. Puedes revisar los diálogos y los textos breves de las viñetas antes de que se dibujen las ilustraciones.",
     ],
     [
+      "¿Cuánto cuesta un cuento?",
+      `Un pago por cuento. Sin suscripción. Plus cuesta ${price("plus", "es")} e incluye hasta ${offers.plus.pages} páginas. Pro cuesta ${price("pro", "es")} e incluye hasta ${offers.pro.pages} páginas. Ambos incluyen la portada y los impuestos.`,
+    ],
+    [
       "¿Para qué edades puedo crear un libro?",
-      "Elige una edad de 1 a 8 años. Prueba con unas pocas escenas sencillas para los más pequeños o con una aventura más larga para los mayores. Cada libro puede tener entre 1 y 20 páginas, además de la portada.",
+      "Elige una edad de 1 a 8 años. Prueba con unas pocas escenas sencillas para los más pequeños o con una aventura más larga para los mayores.",
     ],
     [
       "¿Puedo cambiar una sola ilustración?",
-      "Sí. Abre la página, describe el cambio que quieres y compara el resultado con las versiones anteriores. También puedes editar los diálogos o mover una página sin volver a dibujar las ilustraciones.",
+      "Sí. Usa un redibujo para cambiar una ilustración. Puedes comprar más redibujos y usarlos en cualquier cuento de pago que puedas editar. También puedes editar los diálogos o mover una página sin volver a dibujar las ilustraciones.",
     ],
     [
       "¿Cómo imprimo mi cuento?",
-      "Elige el PDF para imprimir. Incluye la portada y deja espacio de sobra en los bordes para recortar las páginas. Para leer en una tableta o en el ordenador, elige el PDF digital.",
+      "Puedes imprimir cualquier PDF en casa. Pro incluye además un PDF con margen de corte para la imprenta. No enviamos libros en papel.",
     ],
   ],
   closing: "¿Qué pasa en tu cuento?",

@@ -45,6 +45,9 @@
 }
 .editions img {
   display: block;
+  width: 154px;
+  height: 154px;
+  object-fit: contain;
   margin: -68px auto 6px;
 }
 .editions h2 {
@@ -56,6 +59,7 @@
   margin: 8px 0;
 }
 .editions p {
+  min-height: 3em;
   text-wrap: balance;
 }
 .editions ul {
@@ -105,4 +109,25 @@
   .price-action {
     flex-direction: column;
   }
+}
+
+.pack-prices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin-top: 20px;
+}
+.pack-prices li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: #f7ecd9;
+}
+.pack-prices strong {
+  color: var(--teal);
+  white-space: nowrap;
 }

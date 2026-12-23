@@ -1,4 +1,10 @@
-import { type Offer, offers, price } from "@embota/backend/catalog";
+import {
+  type Offer,
+  offers,
+  packs,
+  price,
+  sample,
+} from "@embota/backend/catalog";
 import { ArrowRight, Check } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
@@ -12,63 +18,58 @@ export function Pricing({ lang }: { lang: Locale }) {
   const plans = [
     {
       art: "rabbit",
-      title: es ? "Primer vistazo" : "First look",
-      amount: es ? "Gratis" : "Free",
+      title: es ? "Gratis" : "Free",
+      amount: es ? "0 €" : "€0",
       intro: es
-        ? "Conoce a tu protagonista antes de decidir."
-        : "Meet your hero before you decide.",
+        ? "Conoce a tus personajes antes de decidir."
+        : "Meet your characters before you decide.",
       items: es
         ? [
-            "Escribe, edita y ordena las páginas gratis",
-            "Una ficha de personajes y hasta dos páginas ilustradas",
+            "Escribe y corrige el texto de tu cuento",
+            `Ficha de personajes y hasta ${sample.pages} páginas ilustradas`,
+            `${sample.corrections} corrección de la muestra`,
             "Una muestra por cuenta verificada, sin tarjeta",
           ]
         : [
-            "Write, edit and reorder pages for free",
-            "A character sheet and up to two illustrated pages",
-            "Once per verified account, no card needed",
+            "Write and edit your story",
+            `Character sheet and up to ${sample.pages} illustrated pages`,
+            `${sample.corrections} sample correction`,
+            "One sample per verified account, no card needed",
           ],
     },
-    {
-      art: "fox",
-      title: "Storybook",
-      amount: amount("storybook"),
-      intro: es
-        ? "Un cuento para leer esta noche y guardar para siempre."
-        : "A book to read tonight and keep for years.",
-      items: es
-        ? [
-            "Portada y hasta 20 páginas ilustradas",
-            "Aprueba los personajes y el guion gráfico",
-            offers.storybook.redraws +
-              " redibujos para las ilustraciones que quieras cambiar",
-          ]
-        : [
-            "A cover and up to 20 illustrated pages",
-            "Approve your characters and storyboard",
-            offers.storybook.redraws +
-              " redraws for pictures you want to change",
-          ],
-    },
-    {
-      art: "owl",
-      title: "Studio",
-      amount: amount("studio"),
-      intro: es
-        ? "Revisa cada escena antes de dar el visto bueno."
-        : "See every scene before you give the go-ahead.",
-      items: es
-        ? [
-            "Todo lo que incluye Storybook",
-            "Un borrador ilustrado del libro completo",
-            offers.studio.redraws + " redibujos en total",
-          ]
-        : [
-            "Everything in Storybook",
-            "An illustrated draft of the entire book",
-            offers.studio.redraws + " redraws in total",
-          ],
-    },
+    ...(["plus", "pro"] as const).map((id) => {
+      const plan = offers[id];
+      return {
+        art: id === "plus" ? "fox" : "owl",
+        title: plan.name,
+        amount: amount(id),
+        intro:
+          id === "plus"
+            ? es
+              ? "Para leer juntos antes de dormir."
+              : "For bedtime stories you read together."
+            : es
+              ? "Para regalar y guardar siempre."
+              : "To give as a gift and keep forever.",
+        items: es
+          ? [
+              `Portada y hasta ${plan.pages} páginas ilustradas`,
+              "Revisa los personajes y el guion gráfico",
+              `${plan.redraws} redibujos incluidos`,
+              plan.print
+                ? "PDF para casa y otro para imprenta"
+                : "PDF para leer e imprimir en casa",
+            ]
+          : [
+              `Cover and up to ${plan.pages} illustrated pages`,
+              "Review the characters and storyboard",
+              `${plan.redraws} redraws included`,
+              plan.print
+                ? "Home PDF and a separate print-shop PDF"
+                : "PDF for reading and printing at home",
+            ],
+      };
+    }),
   ];
   return (
     <>
@@ -81,20 +82,12 @@ export function Pricing({ lang }: { lang: Locale }) {
       </header>
       <main className="prices wrap">
         <section className="price-intro">
+          <p>{es ? "Precios con impuestos incluidos" : "Prices include tax"}</p>
+          <h1>{es ? "Elige tu cuento" : "Choose your book"}</h1>
           <p>
             {es
-              ? "Un pago por cuento · Sin suscripción"
-              : "One payment per book · No subscription"}
-          </p>
-          <h1>
-            {es
-              ? "Crea tu cuento antes de pagar."
-              : "Write first. Pay when you’re ready."}
-          </h1>
-          <p>
-            {es
-              ? "Empieza con una idea o con tu propio texto. Revisa cada página y prueba las ilustraciones. Si te gusta el resultado, elige una edición y sigue trabajando en el mismo cuento."
-              : "Start with an idea or your own manuscript. Read through the pages and try an illustrated preview. When you’re ready, choose an edition and keep editing the same book."}
+              ? "Un pago por cuento. Sin suscripción."
+              : "One payment per book. No subscription."}
           </p>
         </section>
         <div className="editions">
@@ -131,34 +124,36 @@ export function Pricing({ lang }: { lang: Locale }) {
           </ArrowLink>
         </div>
         <section className="purchase-notes">
-          <h2>{es ? "¿Qué me llevo?" : "What do I get to keep?"}</h2>
+          <h2>{es ? "¿Puedo imprimir mi cuento?" : "Can I print my book?"}</h2>
           <p>
             {es
-              ? "Con Storybook y Studio recibes un PDF para leer y otro para imprimir, sin marcas de agua. Ambas ediciones incluyen los mismos estilos, personajes coherentes y la misma calidad de imagen. La impresión y el envío no están incluidos."
-              : "Storybook and Studio both include a reading PDF and a print-ready PDF, free of watermarks. You get the same styles, consistent characters and the same final image quality with either edition. Printing and shipping are separate."}
+              ? "Sí. Puedes imprimir en casa cualquier PDF. Con Plus y Pro te descargas el cuento sin marcas de agua. Pro incluye además un PDF con margen de corte para la imprenta. No enviamos libros en papel."
+              : "Yes. You can print any PDF at home. Plus and Pro include a watermark-free PDF. Pro also includes a print-shop PDF with extra room for trimming. We don’t send a printed book."}
+          </p>
+          <h2>{es ? "¿Qué es un redibujo?" : "What is a redraw?"}</h2>
+          <p>
+            {es
+              ? "Con un redibujo puedes cambiar la ilustración de una página, la portada o la ficha de personajes. Editar el texto y las correcciones automáticas son gratis."
+              : "One redraw replaces a page illustration, the cover or the character sheet. Text edits and automatic corrections are free."}
           </p>
           <h2>
             {es
-              ? "¿Y si quiero cambiar una ilustración?"
-              : "What if I want to change a picture?"}
+              ? "¿Y si necesito más redibujos?"
+              : "What if I need more redraws?"}
           </h2>
           <p>
             {es
-              ? "Cada redibujo sustituye una página, la portada o la ficha de personajes. Los cambios de texto y las correcciones automáticas son gratis. Si agotas los redibujos incluidos, puedes comprar diez más para ese cuento por "
-              : "One redraw replaces a page, the cover or a character sheet. Text edits and automatic corrections are free. If you run out, ten more redraws for that book cost "}
-            {amount("redraws")}.
+              ? "Puedes comprar un pack cuando quieras. Los redibujos no caducan y solo tú puedes usarlos en los cuentos de pago que puedas editar. Primero se usan los que incluye cada cuento."
+              : "Buy a pack at any time. Your redraws never expire. Only you can use them, on any paid book you can edit. Each book’s included redraws go first."}
           </p>
-          <h2>
-            {es
-              ? "¿Puedo pasar a Studio más tarde?"
-              : "Can I switch to Studio later?"}
-          </h2>
-          <p>
-            {es
-              ? "Sí. Al revisar el guion gráfico, antes de crear las ilustraciones finales, puedes pagar solo la diferencia de "
-              : "Yes. When you review the storyboard, before final illustrations begin, you can upgrade for the difference of "}
-            {amount("upgrade")}.
-          </p>
+          <ul className="pack-prices">
+            {packs.map((id) => (
+              <li key={id}>
+                {offers[id].redraws} {es ? "redibujos" : "redraws"}{" "}
+                <strong>{amount(id)}</strong>
+              </li>
+            ))}
+          </ul>
         </section>
       </main>
       <footer>
