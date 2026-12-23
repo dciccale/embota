@@ -1,12 +1,13 @@
 import { spawnSync } from "node:child_process";
 import type Stripe from "stripe";
-import { lookupKey, type Offer, offers } from "../catalog";
+import { catalog, lookupKey, offers } from "../catalog";
 import {
   connect,
   developmentSite,
   findPrice,
   productionSite,
   stripeConfig,
+  stripeMetadata,
 } from "../stripe";
 
 const mode = process.argv[2];
@@ -45,8 +46,14 @@ async function setup() {
   if (live)
     process.env.STRIPE_ACCOUNT_ID = convex(["get", "STRIPE_ACCOUNT_ID"]);
   const config = stripeConfig();
-  if (!config || config.live !== live)
+  if (
+    !config ||
+    config.live !== live ||
+    (live && config.account !== "acct_1UomPoKmWGt1YAsW")
+  )
     throw Error("Check the Stripe account and key mode.");
+  if (live && convex(["get", "STRIPE_LIVE_ENABLED"]) !== "false")
+    throw Error("Pause live checkout before provisioning.");
   const runtime = await connect(config);
   const provisioningKey = process.env.STRIPE_PROVISIONING_KEY;
   if (live && !provisioningKey?.startsWith("rk_live_"))
@@ -74,14 +81,9 @@ async function setup() {
       events.some((e) => !endpoint.enabled_events.includes(e)))
   )
     throw Error("Check the existing webhook configuration.");
-  for (const plan of Object.keys(offers) as Offer[]) {
-    const { name, cents, redraws } = offers[plan];
-    const metadata = {
-      app: "embota",
-      version: "1",
-      plan,
-      redraws: String(redraws),
-    };
+  for (const plan of catalog) {
+    const { name, cents } = offers[plan];
+    const metadata = stripeMetadata(plan);
     const lookup_key = lookupKey(plan);
     if (!(await findPrice(stripe, plan, { live, configure: true }))) {
       const { data } = await stripe.products.search({
@@ -92,8 +94,10 @@ async function setup() {
         (data[0] &&
           (data[0].livemode !== live ||
             !data[0].active ||
-            data[0].metadata.version !== "1" ||
-            data[0].metadata.redraws !== metadata.redraws))
+            data[0].name !== name ||
+            Object.entries(metadata).some(
+              ([k, v]) => data[0].metadata[k] !== v,
+            )))
       )
         throw Error("Review existing " + plan + " product.");
       const product =
@@ -118,7 +122,14 @@ async function setup() {
     }
     if (!(await findPrice(runtime, plan, { live })))
       throw Error("Price verification failed.");
-    console.log("Verified", lookup_key);
+    console.log(
+      "Verified",
+      lookup_key,
+      name,
+      cents,
+      "EUR cents, inclusive, one-time",
+      metadata,
+    );
   }
   if (!endpoint) {
     const created = await stripe.webhookEndpoints.create(

@@ -1,4 +1,5 @@
 import { ConvexError } from "convex/values";
+import { isPaid, offers } from "../catalog";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 export type BookScope = {
@@ -58,7 +59,7 @@ export async function load(ctx: QueryCtx, { workspaceId, bookId }: BookScope) {
   const pages = await ctx.db
     .query("pages")
     .withIndex("by_bookId_pageNumber", (q) => q.eq("bookId", bookId))
-    .take(20);
+    .take(offers.pro.pages);
   const latest = await ctx.db
     .query("bookExports")
     .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
@@ -83,4 +84,12 @@ export async function load(ctx: QueryCtx, { workspaceId, bookId }: BookScope) {
     }),
     latest,
   };
+}
+
+export function checkPageLimit(book: Doc<"books">, count: number) {
+  if (
+    isPaid(book.edition) &&
+    Math.max(book.targetPageCount, count) > offers[book.edition].pages
+  )
+    throw new ConvexError("Your story exceeds the page limit for this plan.");
 }

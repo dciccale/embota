@@ -2,6 +2,7 @@ import { registerRoutes } from "@convex-dev/stripe";
 import { httpRouter } from "convex/server";
 import { Webhook } from "svix";
 import { z } from "zod";
+import { isOffer } from "../catalog";
 import { stripeConfig } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -37,7 +38,6 @@ registerRoutes(http, components.stripe, {
           m?.app !== "embota" ||
           !m.orderId ||
           !m.orgId ||
-          !m.bookId ||
           s.client_reference_id !== m.orderId
         )
           return;
@@ -46,13 +46,7 @@ registerRoutes(http, components.stripe, {
           event.type === "checkout.session.async_payment_failed";
         if (!failed && s.payment_status !== "paid") return;
         const plan = m.plan;
-        if (
-          plan !== "storybook" &&
-          plan !== "studio" &&
-          plan !== "upgrade" &&
-          plan !== "redraws"
-        )
-          throw Error("Invalid offer");
+        if (!plan || !isOffer(plan)) throw Error("Invalid offer");
         await ctx.runMutation(internal.billing.settle, {
           orderId: m.orderId as Id<"orders">,
           sessionId: s.id,

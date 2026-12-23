@@ -42,11 +42,19 @@ Transfer ownership before leaving a workspace. The former owner becomes an admin
 
 The studio and digital PDFs use smaller copies of each picture. Print PDFs re-encode the original at full resolution, and image models use the original. After you upgrade an installation with existing books, run `bunx convex run render:addMissingCopies` once from `packages/backend`. The studio and digital PDFs fall back to the original when a copy is missing.
 
+## Book plans and redraws
+
+The catalog in `catalog.ts` controls checkout, page limits, included redraws and print-shop PDFs. A verified account can try one free sample with up to two illustrated pages and one correction. Plus includes up to ten pages and two redraws. Pro includes up to twenty pages, three redraws and a print-shop PDF. The cover is separate from the page count. Every PDF can be printed at home. Mini and Another language are provisioned but unavailable. Retired purchases keep their original rights.
+
+The library offers packs of 5, 15 and 40 redraws. A pack order has no book. Its workspace ID identifies the buyer’s personal account even when a shared library is selected. Signed payment events settle the order and grant the pack once. A redraw uses the book allowance first, then the editor’s pack balance. Pack redraws never expire. The server reserves a redraw before work starts and completes it when it saves the image. A retry keeps the reservation. A terminal failure or book deletion releases it.
+
+Deleting the buyer’s account closes pending pack checkouts and removes access to the balance. No other member inherits it. The balance component retains its transaction history under the former personal account ID. Payments received after account deletion require a refund.
+
 ## Checkout and deletion
 
 Run `bun run stripe:sandbox` in the backend workspace for development. The sandbox accepts test keys only. A deployment without a supported Stripe configuration cannot open a checkout.
 
-For production, set `APP_ORIGIN`, `STRIPE_ACCOUNT_ID` and a restricted live `STRIPE_SECRET_KEY` in Convex production. The runtime key needs to read the account, prices and products, and to read and write Checkout Sessions. Use a separate restricted provisioning key with account read access and write access to products, prices and webhook endpoints. Supply it as `STRIPE_PROVISIONING_KEY` only to `bun run stripe:production`. The command checks the account, configures the four EUR prices, registers the Checkout events at `/stripe/webhook` and stores the signing secret in Convex. It leaves payments off on a new installation.
+For production, set `APP_ORIGIN`, `STRIPE_ACCOUNT_ID` and a restricted live `STRIPE_SECRET_KEY` in Convex production. The runtime key needs to read the account, prices and products, and to read and write Checkout Sessions. Use a separate restricted provisioning key with account read access and write access to products, prices and webhook endpoints. Supply it as `STRIPE_PROVISIONING_KEY` only to `bun run stripe:production`. The command checks the account, checks that live payments are off, configures the seven one-time, tax-inclusive EUR prices, registers the Checkout events at `/stripe/webhook` and stores the signing secret in Convex. It leaves payments off on a new installation.
 
 Verify model access, private storage, the prices, and webhook delivery before setting `STRIPE_LIVE_ENABLED=true` in Convex production. Clear that flag to stop new checkouts. Signed Stripe events can still settle existing orders. When generation credentials are missing, users can save drafts without using a free preview.
 

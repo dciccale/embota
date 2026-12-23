@@ -136,6 +136,13 @@ export const failedPicture = v.union(
   v.object({ kind: v.literal("page"), pageId: v.id("pages") }),
 );
 export const plan = v.union(
+  v.literal("mini"),
+  v.literal("plus"),
+  v.literal("pro"),
+  v.literal("redraws_5"),
+  v.literal("redraws_15"),
+  v.literal("redraws_40"),
+  v.literal("language"),
   v.literal("storybook"),
   v.literal("studio"),
   v.literal("upgrade"),
@@ -147,6 +154,7 @@ export default defineSchema({
   ]),
   orders: defineTable({
     ...workflowScope,
+    bookId: v.optional(v.id("books")),
     plan,
     cents: n,
     status: v.union(
@@ -158,6 +166,7 @@ export default defineSchema({
     ),
     sessionId: v.optional(s),
   })
+    .index("by_buyer_plan_status", ["actorId", "plan", "status"])
     .index("by_book", ["bookId"])
     .index("by_workspaceId_status", ["workspaceId", "status"]),
   workspaceAccounts: defineTable({
@@ -226,6 +235,9 @@ export default defineSchema({
     pagePlan: v.optional(v.array(v.object({ caption: s, scene: s }))),
     edition: v.optional(
       v.union(
+        v.literal("mini"),
+        v.literal("plus"),
+        v.literal("pro"),
         v.literal("unpaid"),
         v.literal("preview"),
         v.literal("storybook"),
@@ -234,6 +246,7 @@ export default defineSchema({
     ),
     redraws: v.optional(n),
     pendingRedraw: v.optional(b),
+    packChargeId: v.optional(s),
     pendingOrder: v.optional(v.id("orders")),
   })
     .index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"])

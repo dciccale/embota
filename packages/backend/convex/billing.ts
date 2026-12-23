@@ -1,7 +1,7 @@
 import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { manuscriptTooLong } from "@embota/story-engine";
 import { ConvexError, v } from "convex/values";
-import { offers } from "../catalog";
+import { isPack, offers } from "../catalog";
 import { checkoutMode, developmentSite, generationReady } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -14,8 +14,9 @@ import {
 } from "./_generated/server";
 import { owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
+import { packBalance, packs } from "./redraws";
 import { plan } from "./schema";
-import { requireWorkspace } from "./workspaces";
+import { ensureWorkspace, requireWorkspace } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
   previews: { kind: "fixed window", rate: 100, period: DAY },
@@ -43,6 +44,7 @@ export const options = query({
   handler: async (ctx) => {
     const { actorId, role } = await requireWorkspace(ctx);
     return {
+      packBalance: await packBalance(ctx, actorId),
       enabled: billingEnabled(),
       generationReady: generationReady(),
       checkout: checkoutMode(),
@@ -178,16 +180,11 @@ export const illustrateSample = mutation({
     });
   },
 });
-export async function reserveRedraw(ctx: MutationCtx, book: Doc<"books">) {
-  if (!book.edition) return;
-  if (!book.redraws || book.redraws < 1)
-    throw new ConvexError("No redraws left for this book.");
-  await ctx.db.patch("books", book._id, { pendingRedraw: true });
-}
 // Only for orders without a session. Nobody has their payment link yet.
 async function expire(ctx: MutationCtx, order: Doc<"orders">) {
   await ctx.db.patch("orders", order._id, { status: "expired" });
-  await ctx.db.patch("books", order.bookId, { pendingOrder: undefined });
+  if (order.bookId)
+    await ctx.db.patch("books", order.bookId, { pendingOrder: undefined });
 }
 // Stop the checkout of a book that is being deleted.
 export async function closeCheckout(ctx: MutationCtx, book: Doc<"books">) {
@@ -201,8 +198,8 @@ export async function closeCheckout(ctx: MutationCtx, book: Doc<"books">) {
     });
   else await expire(ctx, order);
 }
-export const purchase = { bookId: v.id("books"), plan };
-// Returns false when Stripe must cancel the checkout first.
+export const purchase = { bookId: v.optional(v.id("books")), plan };
+// Return the bound order for Stripe cancellation, including retired offers.
 export const abandon = internalMutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
@@ -213,41 +210,70 @@ export const abandon = internalMutation({
     const order = book.pendingOrder
       ? await ctx.db.get("orders", book.pendingOrder)
       : null;
-    if (order?.sessionId) return false;
+    if (order?.sessionId) return order;
     if (order) await expire(ctx, order);
-    return true;
+    return null;
   },
 });
 export const reserve = internalMutation({
   args: purchase,
   handler: async (ctx, { bookId, plan }) => {
-    const { workspaceId, actorId, role } = await requireWorkspace(ctx);
-    if (role !== "owner")
+    if (!offers[plan].onSale)
+      throw new ConvexError("This plan is not on sale.");
+    const pack = isPack(plan);
+    const account = pack
+      ? await ensureWorkspace(ctx)
+      : await requireWorkspace(ctx);
+    const { workspaceId, actorId } = account;
+    if (!pack && (!("role" in account) || account.role !== "owner"))
       throw new ConvexError("Only the workspace owner can purchase.");
-    const b = owned(await ctx.db.get("books", bookId), workspaceId);
-    if (b.pendingOrder) {
-      const existing = await ctx.db.get("orders", b.pendingOrder);
-      if (existing?.plan !== plan || existing.status !== "pending")
+    if (pack ? bookId !== undefined : !bookId)
+      throw new ConvexError("Invalid purchase.");
+    const book = bookId
+      ? owned(await ctx.db.get("books", bookId), workspaceId)
+      : null;
+    const existing = book
+      ? book.pendingOrder
+        ? await ctx.db.get("orders", book.pendingOrder)
+        : null
+      : await ctx.db
+          .query("orders")
+          .withIndex("by_buyer_plan_status", (q) =>
+            q.eq("actorId", actorId).eq("plan", plan).eq("status", "pending"),
+          )
+          .unique();
+    if (existing) {
+      if (
+        existing.plan !== plan ||
+        existing.status !== "pending" ||
+        existing.actorId !== actorId
+      )
         throw new ConvexError("Finish or cancel the current checkout first.");
-      // Stripe remembers a request for 24 hours. Start a new order before then.
-      const stale = Date.now() - existing._creationTime > 23 * HOUR;
-      if (existing.sessionId || !stale) return existing;
+      // Stripe remembers a request for 24 hours.
+      if (
+        existing.sessionId ||
+        Date.now() - existing._creationTime <= 23 * HOUR
+      )
+        return existing;
       await expire(ctx, existing);
     }
-    const valid =
-      plan === "upgrade"
-        ? b.edition === "storybook" &&
-          b.status === "awaiting_storyboard_approval"
-        : plan === "redraws"
-          ? (b.edition === "storybook" || b.edition === "studio") &&
-            !b.redraws &&
-            ["ready", "awaiting_character_approval"].includes(b.status)
-          : (b.edition === "unpaid" && b.status === "draft") ||
-            (b.edition === "preview" &&
-              (b.status === "plan_ready" || b.status === "preview_ready"));
-    if (!valid)
-      throw new ConvexError("This purchase is unavailable for this book.");
-    if (b.status === "draft") requireFit(b);
+    if (book) {
+      const offer = offers[plan];
+      if (
+        !("pages" in offer) ||
+        !(
+          (book.edition === "unpaid" && book.status === "draft") ||
+          (book.edition === "preview" &&
+            (book.status === "plan_ready" || book.status === "preview_ready"))
+        )
+      )
+        throw new ConvexError("This purchase is unavailable for this book.");
+      if (book.targetPageCount > offer.pages)
+        throw new ConvexError(
+          "Your story exceeds the page limit for this plan.",
+        );
+      if (book.status === "draft") requireFit(book);
+    }
     const orderId = await ctx.db.insert("orders", {
       workspaceId,
       bookId,
@@ -256,7 +282,7 @@ export const reserve = internalMutation({
       cents: offers[plan].cents,
       status: "pending",
     });
-    await ctx.db.patch("books", bookId, { pendingOrder: orderId });
+    if (bookId) await ctx.db.patch("books", bookId, { pendingOrder: orderId });
     const order = await ctx.db.get("orders", orderId);
     if (!order) throw Error("Order creation failed.");
     return order;
@@ -283,7 +309,7 @@ export const settle = internalMutation({
     cents: v.number(),
     currency: v.string(),
     orgId: v.string(),
-    bookId: v.string(),
+    bookId: v.optional(v.string()),
     plan,
   },
   handler: async (ctx, a): Promise<void> => {
@@ -299,12 +325,32 @@ export const settle = internalMutation({
       a.cents !== order.cents
     )
       throw Error("Checkout does not match order.");
+    const account = await ctx.db.get("workspaceAccounts", workspaceId);
+    if (isPack(plan)) {
+      if (
+        bookId ||
+        (account &&
+          (account.kind.type !== "personal" || account.kind.userId !== actorId))
+      )
+        throw Error("Invalid pack owner.");
+      if (a.paid && account)
+        await packs.grant(ctx, {
+          owner: account._id,
+          amount: offers[plan].redraws,
+          key: "order:" + order._id,
+          reference: order._id,
+          reason: "Redraw pack",
+        });
+      if (a.paid && !account)
+        console.error("Refund needed: deleted buyer", { orderId: order._id });
+      await ctx.db.patch("orders", order._id, {
+        status: !a.paid ? "expired" : account ? "paid" : "refund_due",
+      });
+      return;
+    }
+    if (!bookId || plan === "language") throw Error("Invalid book order.");
     const target = await ctx.db.get("books", bookId);
-    if (
-      !target ||
-      target.status === "deleting" ||
-      !(await ctx.db.get("workspaceAccounts", workspaceId))
-    ) {
+    if (!target || target.status === "deleting" || !account) {
       if (a.paid)
         console.error("Refund needed: payment for a deleted book", {
           orderId: order._id,

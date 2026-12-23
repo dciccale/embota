@@ -7,29 +7,39 @@ import { appOrigin } from "./access";
 import { plan } from "./schema";
 
 export const open = action({
-  args: { bookId: v.id("books"), plan, cancel: v.optional(v.boolean()) },
+  args: {
+    bookId: v.optional(v.id("books")),
+    plan,
+    cancel: v.optional(v.boolean()),
+  },
   handler: async (ctx, { bookId, plan, cancel }): Promise<string | null> => {
     if (!(await ctx.auth.getUserIdentity()))
       throw new ConvexError("Sign in first.");
-    if (cancel && (await ctx.runMutation(internal.billing.abandon, { bookId })))
-      return null;
+    if (cancel && !bookId) throw new ConvexError("Book required.");
+    const pending =
+      cancel && bookId
+        ? await ctx.runMutation(internal.billing.abandon, { bookId })
+        : null;
+    if (cancel && !pending) return null;
     const config = stripeConfig();
     if (!config || (!cancel && checkoutMode() === "unavailable"))
       throw new ConvexError("Checkout is temporarily unavailable.");
-    const order = await ctx.runMutation(internal.billing.reserve, {
-      bookId,
-      plan,
-    });
+    const order =
+      pending ??
+      (await ctx.runMutation(internal.billing.reserve, { bookId, plan }));
+    if (cancel && !order.sessionId)
+      throw new ConvexError("Checkout no longer available.");
     const stripe = await connect(config);
     const metadata = {
       app: "embota",
       orgId: order.workspaceId,
-      bookId,
+      ...(bookId ? { bookId } : {}),
       orderId: order._id,
       plan,
     };
     const returnUrl =
-      (appOrigin() ?? "http://localhost:3000") + "/app/books/" + bookId;
+      (appOrigin() ?? "http://localhost:3000") +
+      (bookId ? "/app/books/" + bookId : "/app");
     const create = async () => {
       const price = await findPrice(stripe, plan, { live: config.live });
       if (!price) throw new ConvexError("Price unavailable.");
@@ -69,7 +79,7 @@ export const open = action({
     });
     if (session.status === "complete")
       throw new ConvexError(
-        "Payment is processing. The book will update automatically.",
+        "Payment is processing. Your purchase will update automatically.",
       );
     if (cancel || session.status === "expired") {
       if (session.status !== "expired")
@@ -78,7 +88,7 @@ export const open = action({
         orgId: order.workspaceId,
         bookId,
         orderId: order._id,
-        plan,
+        plan: order.plan,
         sessionId: session.id,
         cents: order.cents,
         currency: "eur",

@@ -12,6 +12,7 @@ import {
 import { acceptsPhotos, deletionBlock, owned } from "./access";
 import { closeCheckout } from "./billing";
 import { workflow } from "./jobs";
+import { packBalance, settleRedraw } from "./redraws";
 import { bookScope } from "./schema";
 import { fileName, prefix, storage, validateKey } from "./storage";
 import { requireWorkspace } from "./workspaces";
@@ -91,7 +92,12 @@ export const checkCharacter = internalMutation({
       throw Error("Review closed");
     // A new photo needs a new sheet. Without a redraw the book would be stuck.
     // A failed sheet is drawn again at no extra cost.
-    if (book.status !== "failed" && book.edition && !book.redraws)
+    if (
+      book.status !== "failed" &&
+      book.edition &&
+      !book.redraws &&
+      !(await packBalance(ctx, actorId))
+    )
       throw new ConvexError("You need a redraw to use a new photo.");
     if (a.key) {
       await ctx.db.patch("books", book._id, {
@@ -138,6 +144,7 @@ export const artwork = internalQuery({
 async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
   if (book.status === "deleting") return;
   await closeCheckout(ctx, book);
+  await settleRedraw(ctx, book, false);
   if (book.activeWorkflowId) {
     if (book.status !== "failed")
       await workflow.cancel(ctx, book.activeWorkflowId);

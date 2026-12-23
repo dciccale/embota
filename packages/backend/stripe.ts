@@ -64,6 +64,20 @@ export async function connect(
     throw Error("Unexpected or inactive Stripe account.");
   return stripe;
 }
+export function stripeMetadata(plan: Offer): Record<string, string> {
+  const product = offers[plan];
+  return {
+    app: "embota",
+    version: "1",
+    plan,
+    redraws: String(product.redraws),
+    ...("pages" in product
+      ? { pages: String(product.pages), print: String(product.print) }
+      : {}),
+    ...("nameEs" in product ? { name_es: product.nameEs } : {}),
+  };
+}
+
 export async function findPrice(
   stripe: Stripe,
   plan: Offer,
@@ -77,6 +91,7 @@ export async function findPrice(
   });
   if (!p) return null;
   const product = p.product;
+  const entries = Object.entries(stripeMetadata(plan));
   if (
     p.livemode !== live ||
     !p.active ||
@@ -89,24 +104,19 @@ export async function findPrice(
     product.deleted ||
     !product.active ||
     product.livemode !== live ||
-    product.metadata.app !== "embota" ||
-    product.metadata.plan !== plan ||
-    product.metadata.redraws !== String(offers[plan].redraws) ||
-    product.metadata.version !== "1"
+    product.name !== offers[plan].name ||
+    entries.some(([key, value]) => product.metadata[key] !== value) ||
+    (!configure && entries.some(([key, value]) => p.metadata[key] !== value))
   )
     throw Error("Unexpected Stripe price for " + plan);
   if (
     configure &&
-    (p.tax_behavior === "unspecified" || p.metadata.app !== "embota")
+    (p.tax_behavior === "unspecified" ||
+      entries.some(([key, value]) => p.metadata[key] !== value))
   ) {
     await stripe.prices.update(p.id, {
       tax_behavior: "inclusive",
-      metadata: {
-        app: "embota",
-        version: "1",
-        plan,
-        redraws: String(offers[plan].redraws),
-      },
+      metadata: stripeMetadata(plan),
     });
     return findPrice(stripe, plan, { live });
   }

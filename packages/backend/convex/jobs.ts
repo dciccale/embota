@@ -8,6 +8,7 @@ import {
 import { type Infer, v } from "convex/values";
 import { z } from "zod";
 import { sideBands } from "../artwork";
+import { sample as freeSample } from "../catalog";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -16,7 +17,8 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
-import { load, owned, type WorkflowScope } from "./access";
+import { checkPageLimit, load, owned, type WorkflowScope } from "./access";
+import { settleRedraw } from "./redraws";
 import {
   activity,
   character,
@@ -200,6 +202,8 @@ export const save = internalMutation({
       activity: undefined,
       updatedAt: now,
     });
+    if (r.kind === "sheet" || r.kind === "page" || r.kind === "cover")
+      await settleRedraw(ctx, book, true);
     switch (r.kind) {
       case "narrate":
         return ctx.db.patch("books", bookId, {
@@ -235,6 +239,15 @@ export const save = internalMutation({
         });
       }
       case "storyboard":
+        checkPageLimit(book, r.pages.length);
+        if (
+          r.pages.length !== book.targetPageCount ||
+          (await ctx.db
+            .query("pages")
+            .withIndex("by_bookId_pageNumber", (q) => q.eq("bookId", bookId))
+            .first())
+        )
+          throw Error("Invalid storyboard length");
         for (const page of r.pages)
           await ctx.db.insert("pages", {
             ...id,
@@ -332,12 +345,6 @@ export const save = internalMutation({
     }
   },
 });
-// A failed job that can only be retried keeps its reservation. The same workflow settles it once.
-function completeRedraw(book: { pendingRedraw?: boolean; redraws?: number }) {
-  if (!book.pendingRedraw) return {};
-  if (!book.redraws) throw Error("Missing redraw allowance");
-  return { pendingRedraw: undefined, redraws: book.redraws - 1 };
-}
 export const transition = internalMutation({
   args: { ...run, status, pageId: v.optional(v.id("pages")) },
   handler: async (ctx, a) => {
@@ -347,9 +354,6 @@ export const transition = internalMutation({
     await ctx.db.patch("books", book._id, {
       status: a.status,
       activity: undefined,
-      ...(a.status === "awaiting_character_approval"
-        ? completeRedraw(book)
-        : {}),
       updatedAt: Date.now(),
     });
     if (a.status === "generating_drafts" || a.status === "generating_finals") {
@@ -358,7 +362,7 @@ export const transition = internalMutation({
           ? pages
           : book.sampleRedrawn
             ? pages.filter((p) => p.activeVersionId)
-            : pages.slice(0, 2);
+            : pages.slice(0, freeSample.pages);
       for (const p of targets)
         if (!a.pageId || p._id === a.pageId)
           await ctx.db.patch("pages", p._id, { status: "generating" });
@@ -418,7 +422,6 @@ export const finish = internalMutation({
       await ctx.db.patch("books", bookId, {
         status: "ready",
         activity: undefined,
-        ...completeRedraw(book),
         activeWorkflowId: undefined,
         errorMessage: undefined,
         updatedAt: now,
@@ -436,6 +439,8 @@ export const finish = internalMutation({
     const complete =
       !!book.coverKey && pages.every((p) => p.version?.tier === "final");
     const usable = a.context.finished || complete;
+    // A retry resumes the same reservation. A terminal failure returns it.
+    if (usable) await settleRedraw(ctx, book, false);
     const failedPictures = usable
       ? []
       : await findFailedPictures(ctx, a.workflowId, pages);
@@ -456,7 +461,6 @@ export const finish = internalMutation({
         ? {
             status: "ready" as const,
             activeWorkflowId: undefined,
-            pendingRedraw: undefined,
           }
         : {
             status: "failed" as const,
@@ -582,7 +586,7 @@ export const createBookWorkflow = workflow
       if (sample) {
         const ids = await change("generating_drafts");
         // Keep the original page IDs even if the author reorders the book.
-        const sampleIds = ids.slice(0, 2);
+        const sampleIds = ids.slice(0, freeSample.pages);
         async function drawSample(pass: string) {
           await all(
             sampleIds.map(async (pageId) => {

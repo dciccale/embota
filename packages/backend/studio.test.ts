@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+import credits from "@clipin/convex-credits/test";
 import { TeamsClient } from "@clipin/convex-teams";
 import teams from "@clipin/convex-teams/test";
 import limiter from "@convex-dev/rate-limiter/test";
@@ -22,6 +23,7 @@ import {
 } from "vitest";
 import { copyKey, coveredFace, sideBands, sizes } from "./artwork";
 import { hasSideBands } from "./borders";
+import { offers } from "./catalog";
 import { api, components, internal } from "./convex/_generated/api";
 import type { Id } from "./convex/_generated/dataModel";
 import { workflow as bookWorkflow } from "./convex/jobs";
@@ -122,6 +124,7 @@ async function savedVersions(
 function setup() {
   const t = convexTest(schema, modules);
   teams.register(t);
+  credits.register(t);
   workflow.register(t);
   stripeTest.register(t);
   limiter.register(t);
@@ -315,7 +318,7 @@ describe("Book studio", () => {
     });
     await expect(remove()).rejects.toThrow("already being deleted");
     await expect(
-      owner.mutation(internal.billing.reserve, { bookId, plan: "storybook" }),
+      owner.mutation(internal.billing.reserve, { bookId, plan: "pro" }),
     ).rejects.toThrow();
     await flush();
     expect(await card()).toBeUndefined();
@@ -370,7 +373,7 @@ describe("Book studio", () => {
     ).toBe("¡Luz!");
     const order = await owner.mutation(internal.billing.reserve, {
       bookId,
-      plan: "storybook",
+      plan: "pro",
     });
     expect(
       (await owner.query(api.books.list, { paginationOpts })).page[0]
@@ -391,7 +394,7 @@ describe("Book studio", () => {
       ...ids,
       bookId,
       paid: true,
-      plan: "storybook",
+      plan: "pro",
       currency: "eur",
       cents: 999,
       orgId: order.workspaceId,
@@ -461,7 +464,7 @@ describe("Book studio", () => {
     expect(calls.illustrate).toHaveBeenCalledTimes(3);
     const order = await owner.mutation(internal.billing.reserve, {
       bookId,
-      plan: "storybook",
+      plan: "pro",
     });
     const ids = { orderId: order._id, sessionId: "cs_test_update" };
     await t.mutation(internal.billing.bind, ids);
@@ -469,7 +472,7 @@ describe("Book studio", () => {
       ...ids,
       bookId,
       paid: true,
-      plan: "storybook",
+      plan: "pro",
       currency: "eur",
       cents: 999,
       orgId: order.workspaceId,
@@ -724,7 +727,7 @@ describe("Book studio", () => {
     ).toBe(true);
     for (const version of await savedVersions(t, updated.pages))
       expect(version?.referenceKeys).toEqual([sheet]);
-    const plan = "storybook" as const;
+    const plan = "pro" as const;
     const order = await owner.mutation(internal.billing.reserve, {
       bookId,
       plan,
@@ -803,7 +806,7 @@ describe("Book studio", () => {
     await expect(
       owner.mutation(api.books.run, { bookId, action: { kind: "cover" } }),
     ).rejects.toThrow();
-    const plan = "storybook" as const;
+    const plan = "pro" as const;
     const order = await owner.mutation(internal.billing.reserve, {
       bookId,
       plan,
@@ -812,7 +815,7 @@ describe("Book studio", () => {
       (await owner.mutation(internal.billing.reserve, { bookId, plan }))._id,
     ).toBe(order._id);
     await expect(
-      owner.mutation(internal.billing.reserve, { bookId, plan: "studio" }),
+      owner.mutation(internal.billing.reserve, { bookId, plan: "plus" }),
     ).rejects.toThrow();
     const ids = { orderId: order._id, sessionId: "cs_test_session" };
     await t.mutation(internal.billing.bind, ids);
@@ -838,7 +841,7 @@ describe("Book studio", () => {
     expect(calls.illustrate).toHaveBeenCalledTimes(3);
     expect((await get())?.book).toMatchObject({
       status: "awaiting_character_approval",
-      edition: "storybook",
+      edition: "pro",
       redraws: 3,
     });
     await owner.mutation(api.books.characters, {
@@ -857,30 +860,112 @@ describe("Book studio", () => {
         stage: "storyboard",
         drafts: true,
       }),
-    ).rejects.toThrow("Studio");
-    const upgrade = await owner.mutation(internal.billing.reserve, {
+    ).rejects.toThrow("unavailable");
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId, plan: "upgrade" }),
+    ).rejects.toThrow("not on sale");
+  });
+  test.each([
+    "mini",
+    "language",
+    "studio",
+    "storybook",
+    "redraws",
+    "upgrade",
+  ] as const)("rejects %s before opening checkout", async (plan) => {
+    const { owner } = checkout();
+    const bookId = await owner.mutation(api.books.create, brief);
+    await expect(
+      owner.action(api.checkout.open, { bookId, plan }),
+    ).rejects.toThrow("not on sale");
+    expect(stripeApi.create).not.toHaveBeenCalled();
+  });
+  test.each(["mini", "plus", "pro"] as const)(
+    "checks %s page limits on purchase and after payment",
+    async (plan) => {
+      const { owner, t } = checkout();
+      const count = offers[plan].pages;
+      const bookId = await owner.mutation(api.books.create, {
+        ...brief,
+        targetPageCount: count,
+      });
+      const reserve = () =>
+        owner.mutation(internal.billing.reserve, { bookId, plan });
+      if (offers[plan].onSale) {
+        await t.run((ctx) =>
+          ctx.db.patch("books", bookId, { targetPageCount: count + 1 }),
+        );
+        await expect(reserve()).rejects.toThrow("page limit");
+        await t.run((ctx) =>
+          ctx.db.patch("books", bookId, { targetPageCount: count }),
+        );
+        expect((await reserve()).cents).toBe(offers[plan].cents);
+      }
+      await t.run((ctx) =>
+        ctx.db.patch("books", bookId, {
+          edition: plan,
+          status: "ready",
+          pendingOrder: undefined,
+        }),
+      );
+      const print = () =>
+        owner.mutation(api.books.run, {
+          bookId,
+          action: { kind: "export", format: "print" },
+        });
+      if (!offers[plan].print)
+        await expect(print()).rejects.toThrow("requires Pro");
+      const workspaceId = await owner.mutation(api.workspaces.ensure, {});
+      const id = await t.run((ctx) =>
+        ctx.db.insert("pages", {
+          ...pages[0],
+          bookId,
+          workspaceId,
+          createdBy: "user_ana",
+          versionCount: 0,
+          status: "pending",
+          updatedAt: Date.now(),
+        }),
+      );
+      await expect(
+        owner.mutation(api.books.savePages, {
+          bookId,
+          revision: 0,
+          pages: Array.from({ length: count + 1 }, (_, i) => ({
+            ...pages[0],
+            id,
+            pageNumber: i + 1,
+          })),
+        }),
+      ).rejects.toThrow("page limit");
+    },
+  );
+  test("old Studio books still permit illustrated drafts", async () => {
+    const { user, t, flush } = setup();
+    const bookId = await user.mutation(api.books.create, brief);
+    await flush();
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "studio", redraws: 10 }),
+    );
+    await user.mutation(api.books.characters, {
       bookId,
-      plan: "upgrade",
+      approve: true,
+      descriptions: cast.map(({ slug, description }) => ({
+        slug,
+        description,
+      })),
     });
-    const upgradeIds = { orderId: upgrade._id, sessionId: "cs_test_upgrade" };
-    await t.mutation(internal.billing.bind, upgradeIds);
-    await t.mutation(internal.billing.settle, {
-      ...payment,
-      ...upgradeIds,
-      plan: "upgrade",
-      cents: 500,
-    });
-    expect((await get())?.book).toMatchObject({
-      edition: "studio",
-      redraws: 10,
-    });
-    await owner.mutation(api.books.approve, {
+    await flush();
+    await user.mutation(api.books.approve, {
       bookId,
       stage: "storyboard",
       drafts: true,
     });
     await flush();
-    expect((await get())?.book.status).toBe("reviewing_drafts");
+    expect((await user.query(api.books.get, { bookId }))?.book).toMatchObject({
+      status: "reviewing_drafts",
+      redraws: 10,
+    });
   });
   function production() {
     vi.stubEnv("CONVEX_SITE_URL", productionSite);
@@ -909,7 +994,7 @@ describe("Book studio", () => {
       owner.mutation(api.billing.preview, { bookId }),
     ).rejects.toThrow("unavailable");
     await expect(
-      owner.action(api.checkout.open, { bookId, plan: "studio" }),
+      owner.action(api.checkout.open, { bookId, plan: "plus" }),
     ).rejects.toThrow("unavailable");
     expect(await owner.query(api.billing.options, {})).toMatchObject({
       used: false,
@@ -949,7 +1034,7 @@ describe("Book studio", () => {
       vi.stubEnv("STRIPE_WEBHOOK_SECRET", secret);
       const { owner, t, flush } = group();
       const bookId = await owner.mutation(api.books.create, brief);
-      const plan = "studio" as const;
+      const plan = "pro" as const;
       const order = await owner.mutation(internal.billing.reserve, {
         bookId,
         plan,
@@ -980,7 +1065,7 @@ describe("Book studio", () => {
               mode: "payment",
               payment_status: paid ? "paid" : "unpaid",
               client_reference_id: order._id,
-              amount_total: 1499,
+              amount_total: 999,
               currency: "eur",
               livemode: mode,
               metadata: {
@@ -1017,8 +1102,8 @@ describe("Book studio", () => {
       expect(
         (await owner.query(api.books.get, { bookId }))?.book,
       ).toMatchObject({
-        edition: "studio",
-        redraws: 10,
+        edition: "pro",
+        redraws: 3,
         status: "awaiting_character_approval",
       });
       expect(calls.illustrate).toHaveBeenCalledTimes(1);
@@ -1037,7 +1122,7 @@ describe("Book studio", () => {
         (await owner.query(api.books.get, { bookId }))?.book,
       ).toMatchObject({
         status: "failed",
-        redraws: 10,
+        redraws: 3,
       });
       await owner.mutation(api.books.run, {
         bookId,
@@ -1048,21 +1133,73 @@ describe("Book studio", () => {
         (await owner.query(api.books.get, { bookId }))?.book,
       ).toMatchObject({
         status: "awaiting_character_approval",
-        redraws: 9,
+        redraws: 2,
       });
     },
   );
+  test("a signed pack checkout without a book grants once, even on replay", async () => {
+    const { owner, orders, t } = checkout();
+    stripeApi.create.mockImplementationOnce(async (input) => ({
+      id: "cs_pack",
+      livemode: false,
+      metadata: input.metadata,
+      amount_total: 99,
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/test",
+    }));
+    await owner.action(api.checkout.open, { plan: "redraws_5" });
+    const [order] = await orders();
+    expect(order.bookId).toBeUndefined();
+    const metadata = stripeApi.create.mock.lastCall?.[0].metadata;
+    const payload = JSON.stringify({
+      id: "evt_pack",
+      type: "checkout.session.completed",
+      livemode: false,
+      object: "event",
+      created: Math.floor(Date.now() / 1000),
+      data: {
+        object: {
+          id: order.sessionId,
+          object: "checkout.session",
+          mode: "payment",
+          payment_status: "paid",
+          client_reference_id: order._id,
+          amount_total: 99,
+          currency: "eur",
+          livemode: false,
+          metadata,
+        },
+      },
+    });
+    const signature = new Stripe(
+      "sk_test_offline",
+    ).webhooks.generateTestHeaderString({ payload, secret: "whsec_offline" });
+    for (let i = 0; i < 2; i++)
+      expect(
+        (
+          await t.fetch("/stripe/webhook", {
+            method: "POST",
+            headers: { "stripe-signature": signature },
+            body: payload,
+          })
+        ).status,
+      ).toBe(200);
+    expect((await orders())[0].status).toBe("paid");
+    expect((await owner.query(api.billing.options, {})).packBalance).toBe(5);
+    expect(await t.run((ctx) => ctx.db.query("books").first())).toBeNull();
+  });
   function checkout() {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_offline");
     const people = group();
     const { owner, t } = people;
-    const plan = "studio" as const;
+    const plan = "pro" as const;
     stripeApi.create.mockImplementation(async (input) => ({
       id: "cs_" + input.client_reference_id,
       livemode: false,
       metadata: input.metadata,
-      amount_total: 1499,
+      amount_total: 999,
       currency: "eur",
       status: "open",
       url: "https://checkout.stripe.com/test",
@@ -1086,6 +1223,54 @@ describe("Book studio", () => {
     };
     return { ...people, open, orders, pay };
   }
+  test.each(["upgrade", "redraws"] as const)(
+    "keeps a legacy %s order readable and settles it once",
+    async (plan) => {
+      const { owner, t } = checkout();
+      const bookId = await owner.mutation(api.books.create, brief);
+      const workspaceId = await owner.mutation(api.workspaces.ensure, {});
+      const sessionId = "cs_legacy";
+      const cents = offers[plan].cents;
+      const orderId = await t.run(async (ctx) => {
+        const id = await ctx.db.insert("orders", {
+          workspaceId,
+          actorId: "user_ana",
+          bookId,
+          plan,
+          status: "pending",
+          cents,
+          sessionId,
+        });
+        await ctx.db.patch("books", bookId, {
+          edition: "storybook",
+          redraws: 0,
+          pendingOrder: id,
+        });
+        return id;
+      });
+      expect((await owner.query(api.books.get, { bookId }))?.pendingPlan).toBe(
+        plan,
+      );
+      for (let i = 0; i < 2; i++)
+        await t.mutation(internal.billing.settle, {
+          orderId,
+          sessionId,
+          orgId: workspaceId,
+          bookId,
+          plan,
+          cents,
+          currency: "eur",
+          paid: true,
+        });
+      expect(
+        (await owner.query(api.books.get, { bookId }))?.book,
+      ).toMatchObject({
+        edition: plan === "upgrade" ? "studio" : "storybook",
+        redraws: offers[plan].redraws,
+      });
+      expect((await owner.query(api.billing.options, {})).packBalance).toBe(0);
+    },
+  );
   test("an interrupted checkout can be canceled or restarted at any time", async () => {
     vi.stubEnv("APP_ORIGIN", "https://example.com/ignored");
     const { owner, open, orders } = checkout();
@@ -1093,7 +1278,7 @@ describe("Book studio", () => {
     stripeApi.create.mockRejectedValueOnce(Error("Stripe is down"));
     await expect(open(bookId)).rejects.toThrow("Stripe is down");
     expect((await owner.query(api.books.get, { bookId }))?.pendingPlan).toBe(
-      "studio",
+      "pro",
     );
     expect(await open(bookId, true)).toBeNull();
     expect(await open(bookId, true)).toBeNull();
@@ -2220,7 +2405,7 @@ describe("Book studio", () => {
     const start = () => owner.mutation(api.billing.preview, { bookId });
     await expect(start()).rejects.toThrow("fit in this book");
     await expect(
-      owner.mutation(internal.billing.reserve, { bookId, plan: "storybook" }),
+      owner.mutation(internal.billing.reserve, { bookId, plan: "pro" }),
     ).rejects.toThrow("fit in this book");
     const { reviewStoryboard: _review, ...draft } = long;
     await owner.mutation(api.books.saveDraft, {
@@ -2283,6 +2468,153 @@ describe("Book studio", () => {
     ).rejects.toThrow("need a redraw");
     expect(images.size).toBe(stored);
     expect((await get())?.characters[0]?.sheetImageKey).toBeTruthy();
+  });
+  async function buyPack(
+    t: ReturnType<typeof setup>["t"],
+    buyer: ReturnType<typeof setup>["user"],
+  ) {
+    const order = await buyer.mutation(internal.billing.reserve, {
+      plan: "redraws_5",
+    });
+    const ids = { orderId: order._id, sessionId: "cs_pack" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      orgId: order.workspaceId,
+      plan: "redraws_5",
+      cents: 99,
+      currency: "eur",
+      paid: true,
+    });
+    return async () => (await buyer.query(api.billing.options, {})).packBalance;
+  }
+  test("uses included redraws before packs, completes on save and releases on terminal failure", async () => {
+    const { t, user, bookId, get, flush } = await finished();
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "plus", redraws: 1 }),
+    );
+    const balance = await buyPack(t, user);
+    const redraw = () =>
+      user.mutation(api.books.run, { bookId, action: { kind: "cover" } });
+    await redraw();
+    expect(await balance()).toBe(5);
+    await flush();
+    expect((await get()).book.redraws).toBe(0);
+    await redraw();
+    expect(await balance()).toBe(4);
+    await flush();
+    expect(await balance()).toBe(4);
+    expect((await get()).book.packChargeId).toBeUndefined();
+    calls.illustrate.mockRejectedValue(Error("SAFETY"));
+    await redraw();
+    expect(await balance()).toBe(3);
+    await flush();
+    expect(await balance()).toBe(4);
+  });
+  test("one remaining redraw can only be reserved on one of two books", async () => {
+    const { t, user, bookId, get, flush } = await finished();
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "plus", redraws: 0 }),
+    );
+    const balance = await buyPack(t, user);
+    const redraw = (id: Id<"books">) =>
+      user.mutation(api.books.run, { bookId: id, action: { kind: "cover" } });
+    for (let i = 0; i < 4; i++) {
+      await redraw(bookId);
+      await flush();
+    }
+    expect(await balance()).toBe(1);
+    const { _id, _creationTime, ...copy } = (await get()).book;
+    const second = await t.run((ctx) => ctx.db.insert("books", copy));
+    const results = await Promise.allSettled([redraw(bookId), redraw(second)]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await balance()).toBe(0);
+    await flush();
+  });
+  test("another member cannot spend a pack and a free sample cannot use it", async () => {
+    const { owner, t, member } = checkout();
+    await owner.mutation(api.workspaces.ensure, {});
+    const workspaceId = await owner.mutation(api.workspaces.create, {
+      name: "Shared",
+    });
+    const { token } = await owner.action(api.invitations.invite, {
+      workspaceId,
+      request: { email: "sam@example.com", role: "member" },
+      sendEmail: false,
+    });
+    await member.mutation(api.invitations.accept, { token });
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    const balance = await buyPack(t, owner);
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, {
+        edition: "plus",
+        status: "ready",
+        redraws: 0,
+      }),
+    );
+    const action = { kind: "cover" } as const;
+    await expect(
+      member.mutation(api.books.run, { bookId, action }),
+    ).rejects.toThrow("No redraws");
+    expect((await member.query(api.billing.options, {})).packBalance).toBe(0);
+    await t.run((ctx) => ctx.db.patch("books", bookId, { edition: "preview" }));
+    await expect(
+      owner.mutation(api.books.run, { bookId, action }),
+    ).rejects.toThrow("unavailable");
+    expect(await balance()).toBe(5);
+  });
+  test("a retryable sheet failure holds the pack redraw until deletion", async () => {
+    const { t, user, flush } = setup();
+    const bookId = await user.mutation(api.books.create, brief);
+    await flush();
+    await t.run((ctx) =>
+      ctx.db.patch("books", bookId, { edition: "plus", redraws: 0 }),
+    );
+    const balance = await buyPack(t, user);
+    calls.illustrate.mockRejectedValue(Error("SAFETY"));
+    await user.mutation(api.books.characters, {
+      bookId,
+      approve: false,
+      descriptions: cast.map(({ slug, description }) => ({
+        slug,
+        description,
+      })),
+    });
+    await flush();
+    expect((await user.query(api.books.get, { bookId }))?.book).toMatchObject({
+      status: "failed",
+      pendingRedraw: true,
+    });
+    expect(await balance()).toBe(4);
+    await user.mutation(api.assets.remove, { bookId });
+    expect(await balance()).toBe(5);
+    await flush();
+  });
+  test("deleting the buyer blocks access and flags a late pack payment", async () => {
+    const { owner, t } = checkout();
+    const balance = await buyPack(t, owner);
+    expect(await balance()).toBe(5);
+    const order = await owner.mutation(internal.billing.reserve, {
+      plan: "redraws_15",
+    });
+    const ids = { orderId: order._id, sessionId: "cs_late_pack" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_ana" });
+    await expect(balance()).rejects.toThrow("unavailable");
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      orgId: order.workspaceId,
+      plan: order.plan,
+      cents: order.cents,
+      currency: "eur",
+      paid: true,
+    });
+    expect(
+      (await t.run((ctx) => ctx.db.get("orders", order._id)))?.status,
+    ).toBe("refund_due");
   });
   test("a rejected edit keeps the finished book usable and returns the redraw", async () => {
     const { t, user, flush, bookId, get } = await finished();

@@ -32,6 +32,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@clipin/convex-credits": "1.1.0",
     "@clipin/convex-teams": "1.1.0",
     "@convex-dev/rate-limiter": "0.5.0",
     "@convex-dev/stripe": "0.2.0",

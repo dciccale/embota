@@ -10,6 +10,7 @@ import {
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { z } from "zod";
+import { canPrint, canUseDrafts } from "../catalog";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -18,9 +19,10 @@ import {
   mutation,
   query,
 } from "./_generated/server";
-import { deletionBlock, load, owned } from "./access";
-import { billingEnabled, requireFit, reserveRedraw } from "./billing";
+import { checkPageLimit, deletionBlock, load, owned } from "./access";
+import { billingEnabled, requireFit } from "./billing";
 import { failedSteps, finishing, workflow } from "./jobs";
+import { packBalance, reserveRedraw } from "./redraws";
 import { brief, format, scene, tier } from "./schema";
 
 import {
@@ -133,6 +135,7 @@ export const get = query({
         ...page,
         version: page.version && publicVersion(page.version),
       })),
+      packBalance: await packBalance(ctx, current.actorId),
       pendingPlan: pending?.plan,
       creator: story.book.createdBy === current.actorId,
     };
@@ -302,7 +305,7 @@ export const characters = mutation({
     if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
     if (!a.approve) {
       await limit(ctx, actorId);
-      await reserveRedraw(ctx, book);
+      await reserveRedraw(ctx, book, actorId);
     }
     // Adding a photo clears the character's sheet.
     let changed = characters.some((c) => !c.sheetImageKey);
@@ -360,6 +363,7 @@ export const savePages = mutation({
       a.revision !== book.revision
     )
       throw new ConvexError("Book changed. Reload before editing.");
+    checkPageLimit(book, a.pages.length);
     const bible = bibleSchema.parse({ ...book, characters });
     const checked = valid(
       storyboardSchema(bible, book.targetPageCount),
@@ -429,8 +433,10 @@ export const approve = mutation({
     const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
     const board = a.stage === "storyboard";
     if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
-    if (board && a.drafts && book.edition === "storybook")
-      throw new ConvexError("Illustrated drafts require Studio.");
+    if (board && a.drafts && !canUseDrafts(book.edition))
+      throw new ConvexError(
+        "Illustrated drafts are unavailable for this plan.",
+      );
     if (
       !book.activeWorkflowId ||
       book.status !==
@@ -620,7 +626,14 @@ export const run = mutation({
     }
     if (book.status !== "ready" || book.activeWorkflowId)
       throw new ConvexError("Wait for the current operation.");
-    if (action.kind !== "export") await reserveRedraw(ctx, book);
+    if (
+      action.kind === "export" &&
+      action.format === "print" &&
+      !canPrint(book.edition)
+    )
+      throw new ConvexError("The print-shop PDF requires Pro.");
+    checkPageLimit(book, pages.length);
+    if (action.kind !== "export") await reserveRedraw(ctx, book, actorId);
     const opts = {
       context: { ...context, finished: true },
       onComplete: internal.jobs.finish,

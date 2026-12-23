@@ -2,6 +2,7 @@ import { TeamsClient } from "@clipin/convex-teams";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
+import { packs } from "../catalog";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -14,7 +15,7 @@ import {
 
 export const teams = new TeamsClient(components.teams);
 
-async function personalAccount(ctx: QueryCtx, userId: string) {
+export async function personalAccount(ctx: QueryCtx, userId: string) {
   return ctx.db
     .query("workspaceAccounts")
     .withIndex("by_personalOwner", (q) => q.eq("kind.userId", userId))
@@ -141,6 +142,21 @@ export const deleteAccount = internalMutation({
     await ctx.db.insert("deletedAccounts", { userId });
     const account = await personalAccount(ctx, userId);
     if (account) {
+      // Each buyer can have at most one pending checkout per pack size.
+      for (const plan of packs) {
+        const order = await ctx.db
+          .query("orders")
+          .withIndex("by_buyer_plan_status", (q) =>
+            q.eq("actorId", userId).eq("plan", plan).eq("status", "pending"),
+          )
+          .unique();
+        if (order?.sessionId)
+          await ctx.scheduler.runAfter(0, internal.checkout.expire, {
+            sessionId: order.sessionId,
+          });
+        else if (order)
+          await ctx.db.patch("orders", order._id, { status: "expired" });
+      }
       const state = await teams.getTeamState(ctx, account.teamPublicId);
       if (state) await teams.deleteTeam(ctx, userId, account.teamPublicId);
       await ctx.db.delete("workspaceAccounts", account._id);

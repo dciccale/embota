@@ -1,12 +1,16 @@
 import { vWorkflowId } from "@convex-dev/workflow";
 import { v } from "convex/values";
+import { canPrint } from "../catalog";
 import { internalMutation } from "./_generated/server";
-import { load, owned } from "./access";
+import { checkPageLimit, load, owned } from "./access";
 import { format, workflowScope } from "./schema";
 export const begin = internalMutation({
   args: { ...workflowScope, workflowId: vWorkflowId, format },
   handler: async (ctx, a) => {
     const { book, pages, latest } = await load(ctx, a);
+    checkPageLimit(book, pages.length);
+    if (a.format === "print" && !canPrint(book.edition))
+      throw Error("Print-shop PDF unavailable");
     if (
       book.activeWorkflowId !== a.workflowId ||
       !book.coverKey ||
