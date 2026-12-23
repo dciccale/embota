@@ -126,11 +126,92 @@ textarea {
 button:focus-visible,
 a:focus-visible,
 summary:focus-visible,
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
+:is(input, textarea, select):focus-visible {
   outline: 3px solid #26958d80;
   outline-offset: 3px;
+}
+:is(
+  input:where(:not([type]), [type="text"], [type="number"], [type="email"]),
+  textarea,
+  select
+):where(:not(.account *)) {
+  min-height: 48px;
+  padding: 12px 16px;
+  border-color: #becac9;
+  border-radius: 13px;
+  box-shadow: 0 2px 3px #19374b08;
+  caret-color: var(--green);
+
+  &::placeholder {
+    color: #647782;
+    opacity: 1;
+  }
+  &:where(:enabled):hover {
+    border-color: #759994;
+  }
+  &:focus {
+    outline: 2px solid transparent;
+    border-color: var(--green);
+    box-shadow:
+      0 0 0 1px var(--green),
+      0 0 0 5px #26958d24;
+  }
+  &:disabled {
+    background-color: #f3f4f1;
+    color: var(--secondary);
+    cursor: not-allowed;
+  }
+}
+select:where(:not([multiple], .account *)) {
+  cursor: pointer;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-weight: 700;
+  @media (forced-colors: none) {
+    appearance: none;
+    padding-right: 48px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23185e59' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");
+    background-position: right 14px center;
+    background-size: 22px;
+    background-repeat: no-repeat;
+  }
+}
+/* Keep the system picker on touch devices. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  @supports (appearance: base-select) {
+    select:where(:not([multiple], .account *)) {
+      appearance: base-select;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      &::picker-icon {
+        display: none;
+      }
+      &::picker(select) {
+        appearance: base-select;
+        margin-block: 6px;
+        padding: 5px;
+        border: 1px solid var(--rule);
+        border-radius: 16px;
+        color: var(--ink);
+        box-shadow: 0 8px 26px #19374b24;
+      }
+      option {
+        padding: 10px 12px;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      option:checked {
+        background: #e8f4ef;
+        color: var(--green);
+        font-weight: 800;
+      }
+      option:is(:hover, :focus-visible) {
+        background: #f6f1e7;
+      }
+    }
+  }
 }
 small,
 .hint,
