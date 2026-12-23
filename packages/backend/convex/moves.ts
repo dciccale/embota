@@ -131,6 +131,7 @@ export const finish = internalMutation({
       workspaceId,
       coverKey: moveAny(book.coverKey),
       authorOnly: target.personal ? undefined : true,
+      editors: undefined,
       updatedAt: now,
     });
     return target.slug;

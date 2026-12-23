@@ -99,7 +99,7 @@ export function MoveBook({
             </p>
             <p>
               {t(
-                "Only you can edit it, delete it or move it back to your personal library.",
+                "At first, only you can edit it. You can add editors on the book page. Only you can delete it or move it back to your personal library.",
               )}
             </p>
             <p>

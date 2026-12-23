@@ -103,23 +103,42 @@ export async function requireBook(ctx: QueryCtx, bookId: Id<"books">) {
   return found;
 }
 
-// Only the author edits a book that moved from a personal library. The library
+type Member = { actorId: string; role: string; slug: string };
+type Moved = Pick<Doc<"books">, "authorOnly" | "editors" | "createdBy">;
+
+// The author controls a book that moved from a personal library. The library
 // owner takes over when the author no longer belongs to the library.
-export async function canEdit(
+export async function controls(
   ctx: QueryCtx,
-  { actorId, role, slug }: { actorId: string; role: string; slug: string },
-  book: Pick<Doc<"books">, "authorOnly" | "createdBy">,
+  { actorId, role, slug }: Member,
+  { createdBy }: Pick<Moved, "createdBy">,
 ) {
-  if (!book.authorOnly || book.createdBy === actorId) return true;
   return (
-    role === "owner" && !(await teams.getTeamBySlug(ctx, book.createdBy, slug))
+    createdBy === actorId ||
+    (role === "owner" && !(await teams.getTeamBySlug(ctx, createdBy, slug)))
   );
+}
+
+export async function canEdit(ctx: QueryCtx, member: Member, book: Moved) {
+  return (
+    !book.authorOnly ||
+    book.editors === "everyone" ||
+    !!book.editors?.includes(member.actorId) ||
+    controls(ctx, member, book)
+  );
+}
+
+// Editors of a moved book cannot delete it, even when they manage the library.
+export async function canDelete(ctx: QueryCtx, member: Member, book: Moved) {
+  return book.authorOnly
+    ? controls(ctx, member, book)
+    : member.role !== "member" || book.createdBy === member.actorId;
 }
 
 export async function requireEdit(ctx: QueryCtx, bookId: Id<"books">) {
   const found = await requireBook(ctx, bookId);
   if (!(await canEdit(ctx, found, found.book)))
-    throw new ConvexError("Only the author can change this book.");
+    throw new ConvexError("Ask the author for permission to edit this book.");
   return found;
 }
 

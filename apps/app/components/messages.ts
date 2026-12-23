@@ -124,7 +124,7 @@ const spanish = {
   "Create library": "Crear biblioteca",
   People: "Personas",
   "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. A book that someone moved here from a personal library stays under its author’s control. Only the owner can assign roles, transfer ownership or delete the library.":
-    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca, comprar planes para ellos y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Si alguien trae un libro de su biblioteca personal, solo esa persona lo controla. Solo el propietario puede asignar roles, transferir la propiedad o eliminar la biblioteca.",
+    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca, comprar planes para ellos y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Si alguien trae un libro de su biblioteca personal, solo esa persona decide quién lo edita. Solo el propietario puede asignar roles, transferir la propiedad o eliminar la biblioteca.",
   " (you)": " (tú)",
   "Role for ": "Rol de ",
   Member: "Miembro",
@@ -206,8 +206,8 @@ const spanish = {
     "Todas las personas de esa biblioteca, ahora y en el futuro, podrán abrir este libro.",
   "They can read it, download its latest PDF and see its characters and reference photos.":
     "Podrán leerlo, descargar su último PDF y ver sus personajes y fotos de referencia.",
-  "Only you can edit it, delete it or move it back to your personal library.":
-    "Solo tú podrás editarlo, eliminarlo o devolverlo a tu biblioteca personal.",
+  "At first, only you can edit it. You can add editors on the book page. Only you can delete it or move it back to your personal library.":
+    "Al principio, solo tú podrás editarlo. Puedes añadir editores en la página del libro. Solo tú podrás eliminarlo o devolverlo a tu biblioteca personal.",
   "If you leave the library, the book stays there and its owner can edit it. If the owner deletes the library, the book is deleted too.":
     "Si sales de la biblioteca, el libro se queda allí y su propietario podrá editarlo. Si el propietario elimina la biblioteca, también se elimina el libro.",
   "You need a shared library first. It’s free.":
@@ -216,8 +216,27 @@ const spanish = {
   "Make it private": "Hacerlo privado",
   "Shared book": "Libro compartido",
   "Read book": "Leer el libro",
-  "Only the author can change this book.":
-    "Solo su autor puede cambiar este libro.",
+  "You can read this book. Its author chooses who can edit it.":
+    "Puedes leer este libro. Su autor elige quién puede editarlo.",
+  "Ask the author for permission to edit this book.":
+    "Pide permiso al autor para editar este libro.",
+  "Only the author can delete this book.":
+    "Solo su autor puede eliminar este libro.",
+  "Only the author can choose who edits this book.":
+    "Solo su autor puede elegir quién edita este libro.",
+  "Choose people who belong to this library.":
+    "Elige a personas que pertenezcan a esta biblioteca.",
+  "Who can edit": "Quién puede editar",
+  "Who can edit this book?": "¿Quién puede editar este libro?",
+  "Only me": "Solo yo",
+  "People I choose": "Las personas que elija",
+  "Everyone in this library": "Todas las personas de esta biblioteca",
+  "There is nobody else in this library yet.":
+    "Todavía no hay nadie más en esta biblioteca.",
+  "Editors can change the text and pictures and create PDFs. A new picture uses this book’s redraws first, then the editor’s own pack.":
+    "Los editores pueden cambiar el texto y las ilustraciones y crear PDF. Una ilustración nueva gasta primero los redibujos de este libro y después los del pack de quien edita.",
+  "They can’t delete the book, move it or choose editors.":
+    "No pueden eliminar el libro, moverlo ni elegir editores.",
   "Only the author can move this book.":
     "Solo su autor puede mover este libro.",
   "This book can’t move to that library.":

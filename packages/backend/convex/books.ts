@@ -23,17 +23,20 @@ import { checkPageLimit, deletionBlock, load, owned } from "./access";
 import { billingEnabled, requireFit } from "./billing";
 import { failedSteps, finishing, workflow } from "./jobs";
 import { packBalance, reserveRedraw } from "./redraws";
-import { brief, format, scene, tier } from "./schema";
+import { brief, editors, format, scene, tier } from "./schema";
 
 import {
   actor,
   bookAccess,
+  canDelete,
   canEdit,
+  controls,
   ensureWorkspace,
   requireBook,
   requireEdit,
   requireWorkspace,
   summary,
+  teams,
   workspaceAccess,
   workspaceArg,
 } from "./workspaces";
@@ -69,11 +72,12 @@ export const list = query({
       result.page.map(async (book) => ({
         book,
         canEdit: await canEdit(ctx, current, book),
+        canDelete: await canDelete(ctx, current, book),
       })),
     );
     return {
       ...result,
-      page: page.map(({ book, canEdit }) => {
+      page: page.map(({ book, canEdit, canDelete }) => {
         const {
           _id,
           createdBy,
@@ -99,10 +103,7 @@ export const list = query({
             status === "ready" &&
             !pendingOrder &&
             (current.personal || !!authorOnly),
-          canDelete:
-            canEdit &&
-            (current.role !== "member" || createdBy === current.actorId) &&
-            !deletionBlock({ status, pendingOrder }),
+          canDelete: canDelete && !deletionBlock({ status, pendingOrder }),
           title,
           status,
           activity,
@@ -152,6 +153,8 @@ export const get = query({
       ...story,
       book: book.edition === "mini" ? { ...book, coverIssues: [] } : book,
       canEdit: await canEdit(ctx, current, book),
+      canChooseEditors:
+        !!book.authorOnly && (await controls(ctx, current, book)),
       library: summary(current),
       // Every open picture is waiting for the image service.
       inLine:
@@ -194,6 +197,29 @@ export const history = query({
         publicVersion(item, book.edition === "mini"),
       ),
     };
+  },
+});
+export const setEditors = mutation({
+  args: { ...id, editors },
+  handler: async (ctx, { bookId, editors }) => {
+    const found = await requireBook(ctx, bookId);
+    const { book, actorId, slug } = found;
+    if (!book.authorOnly || !(await controls(ctx, found, book)))
+      throw new ConvexError("Only the author can choose who edits this book.");
+    if (editors === "everyone") {
+      await ctx.db.patch("books", bookId, { editors });
+      return;
+    }
+    const people = [...new Set(editors)].filter(
+      (userId) => userId !== book.createdBy && userId !== actorId,
+    );
+    if (people.length > 100) throw new ConvexError("Choose fewer people.");
+    for (const userId of people)
+      if (!(await teams.getTeamBySlug(ctx, userId, slug)))
+        throw new ConvexError("Choose people who belong to this library.");
+    await ctx.db.patch("books", bookId, {
+      editors: people.length ? people : undefined,
+    });
   },
 });
 export const check = internalQuery({

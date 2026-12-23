@@ -14,6 +14,7 @@ import Stripe from "stripe";
 import { Webhook } from "svix";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -229,6 +230,10 @@ describe("Book studio", () => {
       height: 1,
       usage: estimate(models.final, 0, 0, 1),
     });
+  });
+  // Every test uses the same IDs. Drop the jobs that a failed test left behind.
+  afterEach(() => {
+    vi.clearAllTimers();
   });
   afterAll(() => {
     vi.unstubAllEnvs();
@@ -2163,7 +2168,7 @@ describe("Book studio", () => {
     });
     const recolor = (who: typeof owner) =>
       who.mutation(api.books.run, { bookId, action: { kind: "cover" } });
-    await expect(recolor(owner)).rejects.toThrow("Only the author");
+    await expect(recolor(owner)).rejects.toThrow("Ask the author");
     await expect(owner.mutation(api.assets.remove, { bookId })).rejects.toThrow(
       "Only the author",
     );
@@ -2185,6 +2190,87 @@ describe("Book studio", () => {
       files().every((k) => k.startsWith(prefix({ workspaceId: home }))),
     ).toBe(true);
     expect(files().length).toBeGreaterThanOrEqual(original.length);
+  });
+  test("the author chooses who edits a moved book and keeps control of it", async () => {
+    const {
+      owner,
+      admin,
+      member,
+      person,
+      bookId,
+      workspaceId,
+      home,
+      move,
+      flush,
+    } = await movable();
+    const guest = person("eva");
+    for (const [who, email, role] of [
+      [admin, "leo@example.com", "admin"],
+      [guest, "eva@example.com", "member"],
+    ] as const) {
+      const { token } = await owner.action(api.invitations.invite, {
+        workspaceId,
+        request: { email, role },
+        sendEmail: false,
+      });
+      await who.mutation(api.invitations.accept, { token });
+    }
+    const choose = (who: typeof owner, editors: "everyone" | string[]) =>
+      who.mutation(api.books.setEditors, { bookId, editors });
+    const edits = (who: typeof owner) =>
+      who
+        .query(api.books.get, { bookId })
+        .then((story) => [story?.canEdit, story?.canChooseEditors]);
+    await expect(choose(member, "everyone")).rejects.toThrow("Only the author");
+    await move(member, workspaceId);
+    expect(await edits(member)).toEqual([true, true]);
+    expect(await edits(admin)).toEqual([false, false]);
+    await expect(choose(owner, "everyone")).rejects.toThrow("Only the author");
+    await expect(choose(member, ["user_stranger"])).rejects.toThrow(
+      "belong to this library",
+    );
+
+    // A chosen admin edits, but does not control the book.
+    await choose(member, ["user_leo", "user_leo", "user_sam"]);
+    expect(await edits(admin)).toEqual([true, false]);
+    expect(await edits(guest)).toEqual([false, false]);
+    expect(await edits(owner)).toEqual([false, false]);
+    const card = (
+      await admin.query(api.books.list, { workspaceId, paginationOpts })
+    ).page[0];
+    expect(card).toMatchObject({
+      canEdit: true,
+      canDelete: false,
+      canMove: false,
+    });
+    await expect(admin.mutation(api.assets.remove, { bookId })).rejects.toThrow(
+      "Only the author can delete",
+    );
+    await expect(move(admin, home)).rejects.toThrow("Library unavailable");
+    await expect(choose(admin, [])).rejects.toThrow("Only the author");
+    await admin.mutation(api.books.run, { bookId, action: { kind: "cover" } });
+    await flush();
+
+    await choose(member, "everyone");
+    expect(await edits(guest)).toEqual([true, false]);
+    await choose(member, []);
+    expect(await edits(guest)).toEqual([false, false]);
+    await expect(
+      guest.mutation(api.books.run, { bookId, action: { kind: "cover" } }),
+    ).rejects.toThrow("Ask the author");
+
+    // Sharing again starts with the author only.
+    await choose(member, "everyone");
+    await move(member, home);
+    await move(member, workspaceId);
+    expect(await edits(guest)).toEqual([false, false]);
+
+    // The owner takes over the setting when the author leaves.
+    await member.mutation(api.workspaces.leave, { workspaceId });
+    expect(await edits(owner)).toEqual([true, true]);
+    await choose(owner, ["user_eva"]);
+    expect(await edits(guest)).toEqual([true, false]);
+    await flush();
   });
   test("a failed or interrupted move leaves the book and its files in place", async () => {
     const { member, bookId, workspaceId, home, files, move, flush, t } =

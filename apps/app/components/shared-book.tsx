@@ -5,7 +5,7 @@ import { scenes } from "./board";
 import { Reader } from "./spreads";
 import { type Story, useAssets } from "./studio";
 
-// Only its author can change this book. Other members read it here.
+// Members who cannot edit a moved book read it here.
 export function SharedBook({ story }: { story: Story }) {
   const { t } = useLanguage();
   const { book, pages, characters, latest } = story;
@@ -18,7 +18,9 @@ export function SharedBook({ story }: { story: Story }) {
   return (
     <>
       <div className="row">
-        <p>{t("Only the author can change this book.")}</p>
+        <p>
+          {t("You can read this book. Its author chooses who can edit it.")}
+        </p>
         {link && (
           <a className="button primary" href={link} download>
             <Download size={17} />{" "}

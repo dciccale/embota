@@ -462,6 +462,35 @@ body:has(dialog[open]) {
   font-family: Georgia, serif;
   font-weight: bold;
 }
+.editor-choices {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+  padding: 0;
+  border: 0;
+}
+.editor-choices label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.editor-choices input {
+  accent-color: var(--green);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.editor-choices ~ p + p {
+  margin-top: 10px;
+}
+.editor-people {
+  display: grid;
+  gap: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 2px 0 2px 28px;
+}
 .compact {
   justify-content: start;
   gap: 8px;

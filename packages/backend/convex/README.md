@@ -42,7 +42,7 @@ Shared libraries are free. An account can own three of them and join any number.
 
 Any member can pay for a book in a shared library. Only the buyer can return to an open checkout. The buyer or the library owner can cancel it.
 
-The author can move a finished book from the personal library to a shared one and back. Everyone in the shared library can then read it, download its latest PDF and see its characters and reference photos. Only the author can change, delete or return it. If the author leaves the library, its owner takes over. A book that starts in a shared library stays there, because every member works on it.
+The author can move a finished book from the personal library to a shared one and back. Everyone in the shared library can then read it, download its latest PDF and see its characters and reference photos. At first, only the author can edit it. The author can add chosen members or everyone as editors. Editors change text and pictures and create PDFs. Only the author can delete the book, return it or choose editors. If the author leaves the library, its owner takes over. A book that starts in a shared library stays there, because every member works on it.
 
 A move copies the stored files to the new library, then switches the book in one transaction. If the copy fails, the book stays where it was. A scheduled job deletes the old files after 75 minutes, when no signed link can still use them.
 

@@ -15,7 +15,7 @@ import { workflow } from "./jobs";
 import { packBalance, settleRedraw } from "./redraws";
 import { bookScope } from "./schema";
 import { fileName, prefix, storage, validateKey } from "./storage";
-import { requireEdit } from "./workspaces";
+import { canDelete, requireBook, requireEdit } from "./workspaces";
 export const sign = action({
   args: { bookId: v.id("books"), keys: v.array(v.string()) },
   handler: async (ctx, { bookId, keys }): Promise<Record<string, string>> => {
@@ -162,10 +162,13 @@ async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
-    const { workspaceId, actorId, role, book } = await requireEdit(ctx, bookId);
-    if (role === "member" && book.createdBy !== actorId)
+    const found = await requireBook(ctx, bookId);
+    const { workspaceId, book } = found;
+    if (!(await canDelete(ctx, found, book)))
       throw new ConvexError(
-        "Only the author or a library manager can delete this book.",
+        book.authorOnly
+          ? "Only the author can delete this book."
+          : "Only the author or a library manager can delete this book.",
       );
     const reason = deletionBlock(book);
     if (reason) throw new ConvexError(reason);

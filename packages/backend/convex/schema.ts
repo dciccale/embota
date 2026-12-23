@@ -153,6 +153,7 @@ export const purchase = {
   plan,
   locale: v.optional(v.union(v.literal("es"), v.literal("en"))),
 };
+export const editors = v.union(v.literal("everyone"), v.array(s));
 export default defineSchema({
   trials: defineTable({ actorId: s, bookId: v.id("books") }).index("by_actor", [
     "actorId",
@@ -224,8 +225,10 @@ export default defineSchema({
     createdBy: s,
     updatedBy: s,
     title: s,
-    // Moved from a personal library. Other members can read it.
+    // Moved from a personal library. Its author controls it.
     authorOnly: v.optional(b),
+    // The members who can also edit a moved book.
+    editors: v.optional(editors),
     // Copies in other libraries that a scheduled job deletes after a move.
     leftovers: v.optional(
       v.object({

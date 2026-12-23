@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
 import { Characters } from "@/components/characters";
 import { Draft } from "@/components/draft";
+import { Editors } from "@/components/editors";
 import { GenerationProgress } from "@/components/generation-progress";
 import { useLanguage } from "@/components/language";
 import { OpeningBook } from "@/components/opening-book";
@@ -89,6 +90,7 @@ function Book({ story }: { story: Story }) {
             {label(book.artStylePreset)} · {book.language.toUpperCase()}
           </p>
         </div>
+        {story.canChooseEditors && <Editors story={story} />}
         {isPaid(book.edition) && book.redraws !== undefined && (
           <div className="balance">
             <strong>{offers[book.edition].name}</strong>
