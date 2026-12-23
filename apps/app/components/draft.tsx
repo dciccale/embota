@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { offers } from "@embota/backend/catalog";
 import {
   type Brief,
   compositionLabels,
@@ -82,7 +83,7 @@ export function Draft({ story }: { story: Story }) {
     pick(next);
   }
   async function resize(n: number) {
-    if (n < 1 || n > 20) return;
+    if (n < 1 || n > offers.pro.pages) return;
     if (
       n < plan.length &&
       plan.slice(n).some((p) => p.caption || p.scene) &&
@@ -211,7 +212,7 @@ export function Draft({ story }: { story: Story }) {
                       )
                     : options.used
                       ? t(
-                          "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.",
+                          "You’ve used your free preview. Keep editing for free, or choose a paid plan to start this book.",
                         )
                       : t(
                           "You can keep editing for free. The book’s creator can request a preview if they have one available.",
@@ -483,7 +484,7 @@ export function Draft({ story }: { story: Story }) {
                       value={plan.length}
                       onChange={(e) => resize(Number(e.target.value))}
                     >
-                      {Array.from({ length: 20 }, (_, i) => (
+                      {Array.from({ length: offers.pro.pages }, (_, i) => (
                         <option key={String(i + 1)}>{i + 1}</option>
                       ))}
                     </select>
@@ -634,7 +635,7 @@ export function Draft({ story }: { story: Story }) {
                 </div>
                 <button
                   type="button"
-                  disabled={plan.length >= 20}
+                  disabled={plan.length >= offers.pro.pages}
                   onClick={() => {
                     resize(plan.length + 1);
                     pick(plan.length);

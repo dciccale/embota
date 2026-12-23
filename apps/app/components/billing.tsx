@@ -1,6 +1,13 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { type Offer, offers, price } from "@embota/backend/catalog";
+import {
+  bookPlans,
+  isPaid,
+  type Offer,
+  offers,
+  packs,
+  price,
+} from "@embota/backend/catalog";
 import { compositionLabels } from "@embota/story-engine";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
@@ -22,7 +29,7 @@ export function Billing({
   const illustrate = useMutation(api.billing.illustrateSample);
   const modal = useRef<HTMLDialogElement>(null);
   const previewDialog = useRef<HTMLDialogElement>(null);
-  const [dialog, setDialog] = useState<"editions" | "preview" | null>(null);
+  const [dialog, setDialog] = useState<"plans" | "preview" | null>(null);
   const { busy, notice, run } = useTask();
   const { book, pendingPlan } = story;
   const { edition, status, _id: bookId } = book;
@@ -31,12 +38,8 @@ export function Billing({
   const draft = status === "draft" && !pendingPlan;
   const available =
     edition === "unpaid" || planned || status === "preview_ready";
-  const upgrade =
-    edition === "storybook" && status === "awaiting_storyboard_approval";
-  const extras =
-    book.redraws === 0 &&
-    ["ready", "awaiting_character_approval"].includes(status);
-  if (!available && !extras && !upgrade && !pendingPlan) return null;
+  if (isPaid(edition) && !pendingPlan) return <PackShop disabled={disabled} />;
+  if (!available && !pendingPlan) return null;
   if (!options.generationReady && !pendingPlan)
     return (
       <p role="status">
@@ -52,32 +55,8 @@ export function Billing({
     (planned || (edition === "unpaid" && !options.used));
   const plans: Offer[] = pendingPlan
     ? [pendingPlan]
-    : upgrade
-      ? ["upgrade"]
-      : extras
-        ? ["redraws"]
-        : ["storybook", "studio"];
-  const title = pendingPlan
-    ? t("Finish checkout")
-    : upgrade
-      ? t("Review the whole book first")
-      : extras
-        ? t("More redraws")
-        : t("Choose your edition");
-  const description = {
-    storybook: t(
-      "A cover, all illustrated pages and both PDFs. Includes three redraws.",
-    ),
-    studio: t(
-      "Everything in Storybook, plus a full illustrated draft to approve and ten redraws in total.",
-    ),
-    upgrade: t(
-      "Review a full illustrated draft before final rendering. Get seven extra redraws on this book.",
-    ),
-    redraws: t(
-      "Ten more illustration changes for this book. Text edits stay free.",
-    ),
-  };
+    : bookPlans.filter((id) => offers[id].onSale);
+  const title = pendingPlan ? t("Finish checkout") : t("Choose your plan");
   function checkout(plan: Offer, cancel = false) {
     run(async () => {
       const url = await open({ bookId, plan, cancel });
@@ -109,15 +88,11 @@ export function Billing({
           className={trial && options.verified ? "edition-link" : "primary"}
           disabled={busy || disabled}
           onClick={() => {
-            setDialog("editions");
+            setDialog("plans");
             modal.current?.showModal();
           }}
         >
-          {upgrade
-            ? t("Upgrade to Studio")
-            : draft
-              ? t("See paid editions")
-              : title}
+          {draft ? t("See paid plans") : title}
           <ArrowRight size={16} />
         </button>
       ) : (
@@ -234,18 +209,21 @@ export function Billing({
         onClose={() => setDialog(null)}
       >
         <div className="row">
-          <span className="kicker">{t("One book · One payment")}</span>
+          <span className="kicker">{t("Book plans")}</span>
           <button
             className="icon-btn"
             type="button"
             disabled={busy}
-            aria-label={t("Close editions")}
+            aria-label={t("Close plans")}
             onClick={() => modal.current?.close()}
           >
             <X size={18} />
           </button>
         </div>
         <h2>{title}</h2>
+        <p>
+          <strong>{t("One payment per book. No subscription.")}</strong>
+        </p>
         {draft && (
           <p>
             {trial &&
@@ -254,7 +232,7 @@ export function Billing({
                 "You can close this window and plan your book for free first. ",
               )}
             {t(
-              "Selecting an edition opens Stripe checkout. You pay only when you confirm there.",
+              "Selecting a plan opens Stripe checkout. You pay only when you confirm there.",
             )}
           </p>
         )}
@@ -274,25 +252,43 @@ export function Billing({
             )}
           </p>
         )}
-        {plans.map((plan) => (
-          <button
-            type="button"
-            className="offer"
-            disabled={busy || !canPay}
-            key={plan}
-            onClick={() => checkout(plan)}
-          >
-            <span>
-              <strong>{t(offers[plan].name)}</strong>
-              <small>{description[plan]}</small>
-            </span>
-            <b>{price(plan, lang)}</b>
-            <ArrowRight size={18} />
-          </button>
-        ))}
+        {plans.map((plan) => {
+          const offer = offers[plan];
+          if (!offer.onSale || !("pages" in offer)) return null;
+          const tooLong = book.targetPageCount > offer.pages;
+          const details =
+            lang === "es"
+              ? `Portada y hasta ${offer.pages} páginas · ${offer.redraws} redibujos`
+              : `Cover and up to ${offer.pages} pages · ${offer.redraws} redraws`;
+          return (
+            <button
+              type="button"
+              className="offer"
+              disabled={busy || !canPay || tooLong}
+              key={plan}
+              onClick={() => checkout(plan)}
+            >
+              <span>
+                <strong>{offer.name}</strong>
+                <small>
+                  {tooLong
+                    ? lang === "es"
+                      ? `Tu cuento tiene ${book.targetPageCount} páginas. ${offer.name} admite hasta ${offer.pages}.`
+                      : `Your story has ${book.targetPageCount} pages. ${offer.name} has up to ${offer.pages}.`
+                    : details}
+                </small>
+                {!tooLong && offer.print && (
+                  <small>{t("Includes a print-shop PDF.")}</small>
+                )}
+              </span>
+              <b>{price(plan, lang)}</b>
+              <ArrowRight size={18} />
+            </button>
+          );
+        })}
         <p>
           {t(
-            "Text edits and PDF downloads are free. A redraw changes one image. No subscription.",
+            "Tax included. You can print any PDF at home. We don’t send a printed book.",
           )}
         </p>
         {pendingPlan && (
@@ -304,7 +300,7 @@ export function Billing({
             {t("Cancel checkout & keep editing")}
           </button>
         )}
-        {dialog === "editions" && notice}
+        {dialog === "plans" && notice}
         <small>
           {options.checkout === "sandbox" &&
             t("Stripe sandbox · Test payments only.")}{" "}
@@ -313,9 +309,90 @@ export function Billing({
             target="_blank"
             rel="noreferrer"
           >
-            {t("Compare editions ↗")}
+            {t("Compare plans ↗")}
           </a>
         </small>
+      </dialog>
+    </div>
+  );
+}
+
+export function redrawSummary(story: Story, lang: "es" | "en") {
+  const count = story.book.redraws ?? 0;
+  return lang === "es"
+    ? `Se usará un redibujo. Quedan ${count} en este cuento y ${story.packBalance} en tus packs. Primero se usan los del cuento.`
+    : `This uses one redraw. You have ${count} left in this book and ${story.packBalance} in your packs. We use the book’s redraws first.`;
+}
+
+export function PackShop({ disabled = false }: { disabled?: boolean }) {
+  const { lang, t } = useLanguage();
+  const options = useQuery(api.billing.options, {});
+  const modal = useRef<HTMLDialogElement>(null);
+  const open = useAction(api.checkout.open);
+  const { busy, notice, run } = useTask();
+  if (!options?.enabled) return null;
+  const title = t("Redraw packs");
+  return (
+    <div className="purchase-tools">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => modal.current?.showModal()}
+      >
+        {title} · {options.packBalance}
+      </button>
+      <dialog ref={modal} className="purchase-dialog" aria-label={title}>
+        <div className="row">
+          <h2>{title}</h2>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={t("Close")}
+            onClick={() => modal.current?.close()}
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <p>
+          <strong>
+            {t("Redraws from packs")} · {options.packBalance}
+          </strong>
+        </p>
+        <p>
+          {t(
+            "Only you can use these redraws, on any paid book you can edit. They never expire. We use the book’s redraws first.",
+          )}
+        </p>
+        {packs.map((plan) => (
+          <button
+            type="button"
+            className="offer"
+            disabled={busy || options.checkout === "unavailable"}
+            key={plan}
+            onClick={() =>
+              run(async () => {
+                const url = await open({ plan });
+                if (url) window.location.assign(url);
+              })
+            }
+          >
+            <span>
+              <strong>
+                {offers[plan].redraws} {lang === "es" ? "redibujos" : "redraws"}
+              </strong>
+            </span>
+            <b>{price(plan, lang)}</b>
+            <ArrowRight size={18} />
+          </button>
+        ))}
+        <p>{t("One payment. Tax included. No subscription.")}</p>
+        {options.checkout === "unavailable" && (
+          <small>{t("Checkout is temporarily unavailable.")}</small>
+        )}
+        {options.checkout === "sandbox" && (
+          <small>{t("Stripe sandbox · Test payments only.")}</small>
+        )}
+        {notice}
       </dialog>
     </div>
   );

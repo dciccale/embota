@@ -2,6 +2,8 @@
 import { api } from "@embota/backend/api";
 import { useAction, useMutation } from "convex/react";
 import { useLanguage } from "@/components/language";
+import { redrawSummary } from "./billing";
+import { useConfirmation } from "./confirmation";
 import { Art, type Story, useAssets, useTask } from "./studio";
 export function CharacterFields({
   story: { book, characters },
@@ -76,7 +78,9 @@ export function CharacterFields({
 }
 export function Characters(story: Story) {
   const { book, characters } = story;
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const ask = useConfirmation();
+  const unavailable = book.redraws === 0 && !story.packBalance;
   const act = useMutation(api.books.characters);
   const sheet = characters.find((c) => c.sheetImageKey)?.sheetImageKey;
   const asset = useAssets(book._id, [sheet]);
@@ -95,12 +99,22 @@ export function Characters(story: Story) {
       </div>
       <form
         className="stack card"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const inputs = new FormData(e.currentTarget);
           const approve =
             e.nativeEvent instanceof SubmitEvent &&
             e.nativeEvent.submitter?.getAttribute("name") === "approve";
+          if (
+            !approve &&
+            book.edition &&
+            !(await ask({
+              title: t("Redraw character sheet"),
+              description: redrawSummary(story, lang),
+              accept: t("Redraw character sheet"),
+            }))
+          )
+            return;
           run(() =>
             act({
               bookId: book._id,
@@ -118,7 +132,7 @@ export function Characters(story: Story) {
         <CharacterFields
           story={story}
           disabled={busy}
-          needsRedraw={book.redraws === 0}
+          needsRedraw={unavailable}
           run={run}
         />
         <small>
@@ -127,7 +141,7 @@ export function Characters(story: Story) {
           )}
         </small>
         {notice}
-        <button type="submit" disabled={busy || book.redraws === 0}>
+        <button type="submit" disabled={busy || unavailable}>
           {t("Redraw character sheet")} {book.edition ? t("· 1 redraw") : ""}
         </button>
         <button

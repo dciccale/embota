@@ -173,21 +173,27 @@ const spanish = {
   "On the computer running the Studio, use localhost.":
     "En el ordenador que ejecuta el estudio, usa localhost.",
   "Finish checkout": "Finalizar la compra",
-  "Review the whole book first": "Revisa primero el libro completo",
-  "More redraws": "Más redibujos",
-  "Choose your edition": "Elige tu edición",
-  "A cover, all illustrated pages and both PDFs. Includes three redraws.":
-    "Portada, todas las páginas ilustradas y ambos PDF. Incluye tres redibujos.",
-  "Everything in Storybook, plus a full illustrated draft to approve and ten redraws in total.":
-    "Todo lo que incluye Storybook, más un borrador ilustrado completo para revisar y diez redibujos en total.",
-  "Review a full illustrated draft before final rendering. Get seven extra redraws on this book.":
-    "Revisa un borrador ilustrado completo antes de generar las ilustraciones finales. Consigue siete redibujos más para este libro.",
-  "Ten more illustration changes for this book. Text edits stay free.":
-    "Diez cambios de ilustración más para este libro. Editar el texto sigue siendo gratis.",
+  "Choose your plan": "Elige tu plan",
+  "One payment per book. No subscription.":
+    "Un pago por cuento. Sin suscripción.",
+  "Book plans": "Planes para tu cuento",
+  "Tax included. You can print any PDF at home. We don’t send a printed book.":
+    "Impuestos incluidos. Puedes imprimir cualquier PDF en casa. No enviamos libros en papel.",
+  "Includes a print-shop PDF.": "Incluye un PDF para imprenta.",
+  "Redraw packs": "Packs de redibujos",
+  "Redraws from packs": "Redibujos de tus packs",
+  "Only you can use these redraws, on any paid book you can edit. They never expire. We use the book’s redraws first.":
+    "Solo tú puedes usar estos redibujos en los cuentos de pago que puedas editar. No caducan. Primero se usan los que incluye el cuento.",
+  "One payment. Tax included. No subscription.":
+    "Pago único. Impuestos incluidos. Sin suscripción.",
+  "No redraws left for this book.": "No te quedan redibujos para este cuento.",
+  "Your story exceeds the page limit for this plan.":
+    "Tu cuento supera el límite de páginas de este plan.",
+  "Payment is processing. Your purchase will update automatically.":
+    "Estamos procesando el pago. Tu compra se actualizará automáticamente.",
   "Illustrate my sample": "Ilustrar mi muestra",
   "Plan my book for free": "Planificar mi libro gratis",
-  "Upgrade to Studio": "Pasar a Studio",
-  "See paid editions": "Ver ediciones de pago",
+  "See paid plans": "Ver planes de pago",
   "Only the workspace owner can purchase.":
     "Solo el propietario del espacio puede comprar.",
   "Verify your email for an illustrated preview.":
@@ -221,12 +227,11 @@ const spanish = {
   "Keep editing": "Seguir editando",
   "Draw my sample": "Dibujar mi muestra",
   "Prepare my storyboard": "Preparar mi guion gráfico",
-  "One book · One payment": "Un libro · Un pago",
-  "Close editions": "Cerrar ediciones",
+  "Close plans": "Cerrar planes",
   "You can close this window and plan your book for free first. ":
     "Puedes cerrar esta ventana y planificar primero tu libro gratis. ",
-  "Selecting an edition opens Stripe checkout. You pay only when you confirm there.":
-    "Al elegir una edición se abrirá la página de pago de Stripe. Solo pagarás cuando confirmes allí.",
+  "Selecting a plan opens Stripe checkout. You pay only when you confirm there.":
+    "Al elegir un plan se abrirá la página de pago de Stripe. Solo pagarás cuando confirmes allí.",
   "After payment we’ll use your saved story, title and book settings to design the characters.":
     "Tras el pago, usaremos el cuento, el título y los ajustes guardados para diseñar los personajes.",
   "We’ll keep your page edits and draw the cast using your latest design notes.":
@@ -235,8 +240,6 @@ const spanish = {
     "Conservaremos tu ficha de personajes y los cambios en las páginas.",
   "You’ll review the characters and storyboard before we make the final illustrations.":
     "Podrás revisar los personajes y el guion gráfico antes de que creemos las ilustraciones finales.",
-  "Text edits and PDF downloads are free. A redraw changes one image. No subscription.":
-    "Editar el texto y descargar los PDF es gratis. Cada redibujo cambia una imagen. Sin suscripción.",
   "Cancel checkout & keep editing": "Cancelar la compra y seguir editando",
   "Book generation is temporarily unavailable. You can still edit your draft.":
     "La creación de libros no está disponible por el momento. Puedes seguir editando tu borrador.",
@@ -245,7 +248,7 @@ const spanish = {
   "Your draft": "Tu borrador",
   "Stripe sandbox · Test payments only.":
     "Entorno de pruebas de Stripe · Solo pagos de prueba.",
-  "Compare editions ↗": "Comparar ediciones ↗",
+  "Compare plans ↗": "Comparar planes ↗",
   "Change the page layout?": "¿Cambiar la distribución de la página?",
   "Keep layout": "Conservar distribución",
   "Change layout": "Cambiar distribución",
@@ -321,8 +324,8 @@ const spanish = {
     "Reanuda el pago o cancélalo para volver a editar este borrador.",
   "Page notes are optional. Review and edit the story, characters and layouts before requesting sample illustrations.":
     "Las notas por página son opcionales. Revisa y edita el cuento, los personajes y la distribución antes de pedir ilustraciones de muestra.",
-  "You’ve used your free preview. Keep editing for free, or choose a paid edition to start this book.":
-    "Ya has usado tu muestra gratuita. Sigue editando gratis o elige una edición de pago para empezar este libro.",
+  "You’ve used your free preview. Keep editing for free, or choose a paid plan to start this book.":
+    "Ya has usado tu muestra gratuita. Sigue editando gratis o elige un plan de pago para empezar este libro.",
   "You can keep editing for free. The book’s creator can request a preview if they have one available.":
     "Puedes seguir editando gratis. La persona que creó el libro puede pedir una muestra si aún la tiene disponible.",
   "You’ll confirm first. Your one free preview includes":
@@ -573,13 +576,14 @@ const spanish = {
   "Your book cover": "La portada de tu libro",
   "Take your book home": "Llévate tu libro a casa",
   "Download again at any time. Export after each edit to include your latest changes.":
-    "Puedes descargarlo de nuevo cuando quieras. Exporta después de cada edición para incluir los últimos cambios.",
+    "Puedes volver a descargarlo cuando quieras. Si editas el cuento, vuelve a exportarlo para incluir los cambios.",
   "Save your edits first.": "Guarda primero tus cambios.",
   "Choose a final illustration on every page before exporting.":
     "Elige una ilustración final para cada página antes de exportar.",
   "Digital PDF": "PDF digital",
-  "Print PDF": "PDF para imprimir",
-  "For reading on screen and sharing.": "Para leer en pantalla y compartir.",
+  "Print-shop PDF": "PDF para imprenta",
+  "For reading on screen and printing at home.":
+    "Para leer en pantalla e imprimir en casa.",
   "With extra space for trimming at the printer.":
     "Con margen adicional para el corte en imprenta.",
   "Previous page": "Página anterior",
@@ -698,10 +702,6 @@ const spanish = {
   square: "cuadrado",
   draft: "borrador",
   final: "final",
-  "Studio upgrade": "Pasar a Studio",
-  "10 redraws": "10 redibujos",
-  Storybook: "Storybook",
-  Studio: "Studio",
   Automatic: "Automática",
   "Full-page illustrations": "Ilustraciones a página completa",
   "Mixed vignettes": "Viñetas variadas",
@@ -731,9 +731,9 @@ const spanish = {
   failed: "error",
   deleting: "eliminando",
   "Export digital PDF": "Exportar PDF digital",
-  "Export print PDF": "Exportar PDF para imprimir",
+  "Export print-shop PDF": "Exportar PDF para imprenta",
   "Download digital PDF": "Descargar PDF digital",
-  "Download print PDF": "Descargar PDF para imprimir",
+  "Download print-shop PDF": "Descargar PDF para imprenta",
   "We couldn’t check this illustration automatically. Look it over before you export.":
     "No hemos podido comprobar esta ilustración automáticamente. Revísala antes de exportar.",
   "We couldn’t finish this step. Your progress is saved. Try again.":

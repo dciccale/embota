@@ -4,6 +4,7 @@ import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { BookOpen, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { PackShop } from "@/components/billing";
 import { useConfirmation } from "@/components/confirmation";
 import { generationStage, stages } from "@/components/generation-stage";
 import { useLanguage } from "@/components/language";
@@ -166,6 +167,7 @@ function Library() {
       <LibraryHeading
         sharedName={current?.personal ? undefined : current?.name}
       />
+      {current && <PackShop />}
       {status === "LoadingFirstPage" ? (
         <BooksLoading />
       ) : !results.length ? (

@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { canPrint, canUseDrafts } from "@embota/backend/catalog";
 import { geometry, type Page, ratios } from "@embota/story-engine";
 import { BookReader } from "@embota/ui/components/book-reader";
 import { useMutation, usePaginatedQuery } from "convex/react";
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/components/language";
-import { Billing } from "./billing";
+import { Billing, redrawSummary } from "./billing";
 import { Board, Fields, type Scene, scenes } from "./board";
 import { useConfirmation } from "./confirmation";
 import {
@@ -189,7 +190,7 @@ export function Spreads(story: Story) {
   const items = edits?.items ?? scenes(story);
   const scene = items[at],
     page = pages.find((p) => p._id === scene?.id);
-  const canRedraw = !book.edition || !!book.redraws;
+  const canRedraw = !book.edition || !!book.redraws || story.packBalance > 0;
   const locked = task.busy || !!story.pendingPlan;
   const stale = !!edits && edits.revision !== book.revision;
   const empty = items.find((item) =>
@@ -241,9 +242,7 @@ export function Spreads(story: Story) {
       !(await ask({
         title: message,
         description: book.edition
-          ? lang === "es"
-            ? `Se usará un redibujo. ${book.redraws === 1 ? "Te queda uno" : `Te quedan ${book.redraws}`}.`
-            : `This uses one redraw. You have ${book.redraws} left.`
+          ? redrawSummary(story, lang)
           : t("This starts a new illustration and can incur generation costs."),
         accept: kind === "cover" ? t("Replace cover") : t("Redraw page"),
       }))
@@ -317,7 +316,7 @@ export function Spreads(story: Story) {
           )}
           {saved && !edits && <small role="status">{t("Saved ✓")}</small>}
           <Billing story={story} disabled={!!edits || task.busy} />
-          {board && book.edition !== "storybook" && (
+          {board && canUseDrafts(book.edition) && (
             <button
               type="button"
               disabled={blocked}
@@ -342,7 +341,7 @@ export function Spreads(story: Story) {
               {t(
                 latest?.format === "digital"
                   ? "Download digital PDF"
-                  : "Download print PDF",
+                  : "Download print-shop PDF",
               )}
             </a>
           )}
@@ -462,44 +461,50 @@ export function Spreads(story: Story) {
                     )}
               </p>
             )}
-            {(["digital", "print"] as const).map((format) => (
-              <div key={format} className="export-option">
-                <h3>
-                  {format === "digital" ? t("Digital PDF") : t("Print PDF")}
-                </h3>
-                <p>
-                  {format === "digital"
-                    ? t("For reading on screen and sharing.")
-                    : t("With extra space for trimming at the printer.")}
-                </p>
-                {link && latest?.format === format && !edits ? (
-                  <a className="button primary" href={link} download>
-                    <Download size={16} />
-                    {t(
-                      format === "digital"
-                        ? "Download digital PDF"
-                        : "Download print PDF",
-                    )}
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={locked || !hasFinal || !!edits}
-                    onClick={() =>
-                      task.run(() =>
-                        run({ bookId, action: { kind: "export", format } }),
-                      )
-                    }
-                  >
-                    {t(
-                      format === "digital"
-                        ? "Export digital PDF"
-                        : "Export print PDF",
-                    )}
-                  </button>
-                )}
-              </div>
-            ))}
+            {(["digital", "print"] as const)
+              .filter(
+                (format) => format === "digital" || canPrint(book.edition),
+              )
+              .map((format) => (
+                <div key={format} className="export-option">
+                  <h3>
+                    {format === "digital"
+                      ? t("Digital PDF")
+                      : t("Print-shop PDF")}
+                  </h3>
+                  <p>
+                    {format === "digital"
+                      ? t("For reading on screen and printing at home.")
+                      : t("With extra space for trimming at the printer.")}
+                  </p>
+                  {link && latest?.format === format && !edits ? (
+                    <a className="button primary" href={link} download>
+                      <Download size={16} />
+                      {t(
+                        format === "digital"
+                          ? "Download digital PDF"
+                          : "Download print-shop PDF",
+                      )}
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={locked || !hasFinal || !!edits}
+                      onClick={() =>
+                        task.run(() =>
+                          run({ bookId, action: { kind: "export", format } }),
+                        )
+                      }
+                    >
+                      {t(
+                        format === "digital"
+                          ? "Export digital PDF"
+                          : "Export print-shop PDF",
+                      )}
+                    </button>
+                  )}
+                </div>
+              ))}
           </aside>
         </div>
       ) : (

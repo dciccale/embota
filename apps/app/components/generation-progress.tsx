@@ -1,3 +1,4 @@
+import { sample as freeSample } from "@embota/backend/catalog";
 import { Check, Sparkles } from "lucide-react";
 import Image from "next/image";
 import { useLanguage } from "@/components/language";
@@ -74,7 +75,7 @@ function PageProgress({ story }: { story: Story }) {
     ? pages
     : book.sampleRedrawn
       ? pages.filter((page) => page.activeVersionId)
-      : pages.slice(0, 2);
+      : pages.slice(0, freeSample.pages);
   if (
     !targets.length ||
     book.pendingRedraw ||

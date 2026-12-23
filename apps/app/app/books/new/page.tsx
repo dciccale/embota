@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { offers } from "@embota/backend/catalog";
 import { briefSchema } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
 import Link from "next/link";
@@ -137,9 +138,9 @@ function BookForm() {
                 type="number"
                 name="targetPageCount"
                 min={1}
-                max={20}
+                max={offers.pro.pages}
                 required
-                defaultValue={10}
+                defaultValue={offers.plus.pages}
               />
             </label>
             <label>

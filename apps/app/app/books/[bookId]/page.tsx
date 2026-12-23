@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { isPaid, offers } from "@embota/backend/catalog";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
@@ -75,11 +76,9 @@ function Book({ story }: { story: Story }) {
             {label(book.artStylePreset)} · {book.language.toUpperCase()}
           </p>
         </div>
-        {book.redraws !== undefined && (
+        {isPaid(book.edition) && book.redraws !== undefined && (
           <div className="balance">
-            <strong>
-              {book.edition === "studio" ? "Studio" : "Storybook"}
-            </strong>
+            <strong>{offers[book.edition].name}</strong>
             <span>
               {book.redraws}{" "}
               {book.redraws === 1 ? t("redraw left") : t("redraws left")}
