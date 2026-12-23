@@ -188,6 +188,16 @@ summary::-webkit-details-marker {
 .ctas {
   gap: 16px;
 }
+.mini-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  font-weight: 800;
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .hero-art {
   width: 113%;
   margin-left: -3%;

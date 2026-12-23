@@ -28,8 +28,9 @@ export default function Page() {
       </p>
       <p>
         We need an account to save your work. We use cookies and browser storage
-        for sign-in, preferences and invitation links. You can disconnect Embota
-        in your{" "}
+        for sign-in, preferences and invitation links. When you sign in to pay
+        for Mini, this tab keeps your answers until the draft is saved or the
+        tab closes. You can disconnect Embota in your{" "}
         <a href="https://myaccount.google.com/connections">Google Account</a>.
         This does not delete your Embota books.
       </p>
@@ -39,7 +40,9 @@ export default function Page() {
         Google. Clerk stores your linked account and profile. Clerk sends Embota
         a signed token with your user ID, name, email and verification status.
         Convex checks the token and stores your user ID, display name and
-        verified email to manage your libraries and invitations.
+        verified email to manage your libraries and invitations. We use Plunk to
+        send invitations and to email you a link when your paid book is ready.
+        The link opens your book after sign-in.
       </p>
       <p>
         We use HTTPS to encrypt data in transit. We check membership and

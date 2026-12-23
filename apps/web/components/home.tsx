@@ -1,3 +1,4 @@
+import { price } from "@embota/backend/catalog";
 import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
@@ -52,6 +53,10 @@ export function Home({ lang }: { lang: Locale }) {
                 {t.browse}
               </a>
             </div>
+            <a className="mini-link" href="/app/mini">
+              {lang === "es" ? "Crear un Mini" : "Create a Mini"} ·{" "}
+              {price("mini", lang)} <ArrowRight size={17} aria-hidden />
+            </a>
           </div>
           <Image
             src="/studio/reading.webp"

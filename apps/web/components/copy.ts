@@ -4,7 +4,7 @@ const en = {
   meta: {
     title: "Embota · Create a children’s picture book",
     description:
-      "Try a free illustrated sample. Choose Plus or Pro for a complete children’s book in PDF. One payment per book. No subscription.",
+      "Try a free illustrated sample. Choose Mini, Plus or Pro for a complete children’s book in PDF. One payment per book. No subscription.",
   },
   home: "/",
   pricing: "/pricing",
@@ -27,7 +27,7 @@ const en = {
   into: "into a ",
   emphasis: "storybook.",
   intro:
-    "Bring a bedtime idea or a story you’ve written. Try a free illustrated sample, then choose Plus or Pro to finish your book.",
+    "Answer five questions and let us create your Mini. Or try a free illustrated sample and shape every page with Plus or Pro.",
   heroAlt: "Dandy the blue dragon and Molly share a book under a willow tree.",
   teamTitle: "Meet your creative team",
   teamIntro:
@@ -43,16 +43,16 @@ const en = {
     ],
     rabbit: [
       "The Designer",
-      "The rabbit draws your cast from different angles. Change a detail, like Dandy’s scarf, before you approve the designs.",
+      "The rabbit draws your cast from different angles. With Plus and Pro you can change details like Dandy’s scarf.",
     ],
     bear: [
       "The Illustrator",
-      "The bear turns each scene into a full page or a series of panels, using your approved cast as a guide.",
+      "The bear turns each scene into a full page or a series of panels, using the character sheet as a guide.",
     ],
   } satisfies Record<string, [string, string]>,
   castTitle: "Your characters, the same on every page",
   castIntro:
-    "You approve how everyone in your story looks. Embota then checks each final illustration against your character sheet and flags any detail that doesn’t match.",
+    "Embota checks each illustration against the character sheet. Mini runs automatically. With Plus and Pro, you approve the designs before we draw the pages.",
   castExample: "An example from “Dandy the Dragon’s Big, Growly Tummy”",
   people: {
     dandy: [
@@ -102,11 +102,15 @@ const en = {
   answers: [
     [
       "Can I use a story I’ve already written?",
-      "Yes. Paste your manuscript and choose “Use my manuscript” to preserve your words. You can review the shorter captions and dialogue before the illustrations are drawn.",
+      "Yes. For Plus or Pro, paste your manuscript and choose “Use my manuscript” to preserve your words. You can review the shorter captions and dialogue before the illustrations are drawn.",
     ],
     [
       "How much does a book cost?",
-      `One payment per book. No subscription. Plus costs ${price("plus")} for up to ${offers.plus.pages} pages. Pro costs ${price("pro")} for up to ${offers.pro.pages} pages. Both include the cover and tax.`,
+      `One payment per book. No subscription. Mini costs ${price("mini")} for ${offers.mini.pages} pages. Plus costs ${price("plus")} for up to ${offers.plus.pages} pages. Pro costs ${price("pro")} for up to ${offers.pro.pages} pages. All prices include the cover and tax.`,
+    ],
+    [
+      "How does Mini work?",
+      "Tell us about the hero, their favourite toy or friend and the story you want. Choose the language and art style. Mini has no preview before payment. We’ll email you when the book is ready. You can then edit the text and redraw one picture.",
     ],
     [
       "Who can I make a book for?",
@@ -129,7 +133,7 @@ const es: typeof en = {
   meta: {
     title: "Embota · Crea un cuento ilustrado para niños",
     description:
-      "Prueba una muestra ilustrada gratis. Elige Plus o Pro para descargar tu cuento infantil en PDF. Un pago por cuento. Sin suscripción.",
+      "Prueba una muestra ilustrada gratis. Elige Mini, Plus o Pro para descargar tu cuento infantil en PDF. Un pago por cuento. Sin suscripción.",
   },
   home: "/es",
   pricing: "/es/precios",
@@ -152,7 +156,7 @@ const es: typeof en = {
   into: "en un ",
   emphasis: "cuento.",
   intro:
-    "Cuéntanos tu idea o trae una historia que ya hayas escrito. Prueba una muestra ilustrada gratis y elige Plus o Pro para terminar tu cuento.",
+    "Responde a cinco preguntas y creamos tu Mini. También puedes probar una muestra ilustrada gratis y decidir cómo será cada página con Plus o Pro.",
   heroAlt: "Dandy, el dragón azul, y Molly leen juntos bajo un sauce.",
   teamTitle: "Conoce a tu equipo creativo",
   teamIntro:
@@ -168,16 +172,16 @@ const es: typeof en = {
     ],
     rabbit: [
       "La diseñadora",
-      "La coneja dibuja a tus personajes desde varios ángulos. Puedes cambiar detalles, como el pañuelo de Dandy, antes de aprobar los diseños.",
+      "La coneja dibuja a tus personajes desde varios ángulos. Con Plus y Pro puedes cambiar detalles como el pañuelo de Dandy.",
     ],
     bear: [
       "El ilustrador",
-      "El oso convierte cada escena en una ilustración a toda página o en varias viñetas. Para dibujar a los personajes, se guía por los diseños que has aprobado.",
+      "El oso convierte cada escena en una ilustración a toda página o en varias viñetas. Para dibujar a los personajes, se guía por la ficha de personajes.",
     ],
   },
   castTitle: "Tus personajes, iguales en cada página",
   castIntro:
-    "Tú apruebas el aspecto de cada personaje de tu cuento. Después, Embota compara cada ilustración final con la ficha de personajes y te avisa si algún detalle no encaja.",
+    "Embota compara cada ilustración con la ficha de personajes. En Mini nos encargamos de todo. Con Plus y Pro, tú apruebas los diseños antes de que dibujemos las páginas.",
   castExample:
     "Un ejemplo del cuento «Dandy, el dragón al que le rugía la barriga»",
   people: {
@@ -228,11 +232,15 @@ const es: typeof en = {
   answers: [
     [
       "¿Puedo usar un cuento que ya he escrito?",
-      "Sí. Pega tu texto y selecciona «Usar mi manuscrito» para conservar tus palabras. Puedes revisar los diálogos y los textos breves de las viñetas antes de que se dibujen las ilustraciones.",
+      "Sí. Con Plus o Pro, pega tu texto y selecciona «Usar mi manuscrito» para conservar tus palabras. Puedes revisar los diálogos y los textos breves de las viñetas antes de que se dibujen las ilustraciones.",
     ],
     [
       "¿Cuánto cuesta un cuento?",
-      `Un pago por cuento. Sin suscripción. Plus cuesta ${price("plus", "es")} e incluye hasta ${offers.plus.pages} páginas. Pro cuesta ${price("pro", "es")} e incluye hasta ${offers.pro.pages} páginas. Ambos incluyen la portada y los impuestos.`,
+      `Un pago por cuento. Sin suscripción. Mini cuesta ${price("mini", "es")} e incluye ${offers.mini.pages} páginas. Plus cuesta ${price("plus", "es")} e incluye hasta ${offers.plus.pages} páginas. Pro cuesta ${price("pro", "es")} e incluye hasta ${offers.pro.pages} páginas. Todos los precios incluyen la portada y los impuestos.`,
+    ],
+    [
+      "¿Cómo funciona Mini?",
+      "Cuéntanos cómo es el protagonista, cuál es su juguete o amigo favorito y de qué va el cuento. Elige el idioma y el estilo. Mini no tiene vista previa antes de pagar. Te avisaremos por correo cuando esté listo. Después podrás corregir el texto y pedir un redibujo.",
     ],
     [
       "¿Para qué edades puedo crear un libro?",

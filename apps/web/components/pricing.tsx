@@ -18,6 +18,7 @@ export function Pricing({ lang }: { lang: Locale }) {
   const plans = [
     {
       art: "rabbit",
+      mini: false,
       title: es ? "Gratis" : "Free",
       amount: es ? "0 €" : "€0",
       intro: es
@@ -37,9 +38,32 @@ export function Pricing({ lang }: { lang: Locale }) {
             "One sample per verified account, no card needed",
           ],
     },
+    {
+      art: "bear",
+      mini: true,
+      title: offers.mini.name,
+      amount: amount("mini"),
+      intro: es
+        ? "Tú pones la idea. Nosotros hacemos el resto."
+        : "You bring the idea. We do the rest.",
+      items: es
+        ? [
+            `Portada y ${offers.mini.pages} páginas ilustradas`,
+            "Cinco preguntas, sin vista previa antes de pagar",
+            `Texto editable y ${offers.mini.redraws} redibujo al recibirlo`,
+            "PDF para leer e imprimir en casa",
+          ]
+        : [
+            `Cover and ${offers.mini.pages} illustrated pages`,
+            "Five questions, no preview before payment",
+            `Edit the text and use ${offers.mini.redraws} redraw after delivery`,
+            "PDF for reading and printing at home",
+          ],
+    },
     ...(["plus", "pro"] as const).map((id) => {
       const plan = offers[id];
       return {
+        mini: false,
         art: id === "plus" ? "fox" : "owl",
         title: plan.name,
         amount: amount(id),
@@ -91,7 +115,7 @@ export function Pricing({ lang }: { lang: Locale }) {
           </p>
         </section>
         <div className="editions">
-          {plans.map(({ art, title, amount, items, intro }) => (
+          {plans.map(({ art, title, amount, items, intro, mini }) => (
             <section key={art}>
               <Image
                 src={"/studio/" + art + ".webp"}
@@ -111,14 +135,28 @@ export function Pricing({ lang }: { lang: Locale }) {
                   </li>
                 ))}
               </ul>
+              <a
+                className="button"
+                href={mini ? "/app/mini" : "/app/books/new"}
+              >
+                {mini
+                  ? es
+                    ? "Crear un Mini"
+                    : "Create a Mini"
+                  : es
+                    ? "Crear un cuento"
+                    : "Start a story"}
+                <ArrowRight size={17} aria-hidden />
+              </a>
             </section>
           ))}
         </div>
         <div className="price-action">
-          <a className="button primary" href="/app/books/new">
-            {es ? "Empezar mi cuento" : "Start my story"}
-            <ArrowRight aria-hidden />
-          </a>
+          <p>
+            {es
+              ? "Te avisaremos por correo cuando tu cuento de pago esté listo."
+              : "We’ll email you when your paid book is ready."}
+          </p>
           <ArrowLink href={t.story}>
             {es ? "Leer un cuento de ejemplo" : "Read a sample book"}
           </ArrowLink>
@@ -127,8 +165,8 @@ export function Pricing({ lang }: { lang: Locale }) {
           <h2>{es ? "¿Puedo imprimir mi cuento?" : "Can I print my book?"}</h2>
           <p>
             {es
-              ? "Sí. Puedes imprimir en casa cualquier PDF. Con Plus y Pro te descargas el cuento sin marcas de agua. Pro incluye además un PDF con margen de corte para la imprenta. No enviamos libros en papel."
-              : "Yes. You can print any PDF at home. Plus and Pro include a watermark-free PDF. Pro also includes a print-shop PDF with extra room for trimming. We don’t send a printed book."}
+              ? "Sí. Puedes imprimir en casa cualquier PDF. Con Mini, Plus y Pro te descargas el cuento sin marcas de agua. Pro incluye además un PDF con margen de corte para la imprenta. No enviamos libros en papel."
+              : "Yes. You can print any PDF at home. Mini, Plus and Pro include a watermark-free PDF. Pro also includes a print-shop PDF with extra room for trimming. We don’t send a printed book."}
           </p>
           <h2>{es ? "¿Qué es un redibujo?" : "What is a redraw?"}</h2>
           <p>

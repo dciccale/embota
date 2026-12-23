@@ -29,7 +29,9 @@ export default function Page() {
       <p>
         Necesitas una cuenta para guardar tu trabajo. Usamos cookies y
         almacenamiento del navegador para la sesión, las preferencias y los
-        enlaces de invitación. Puedes desvincular Embota desde tu{" "}
+        enlaces de invitación. Si inicias sesión para pagar un Mini, esta
+        pestaña conserva tus respuestas hasta que se guarde el borrador o
+        cierres la pestaña. Puedes desvincular Embota desde tu{" "}
         <a href="https://myaccount.google.com/connections">cuenta de Google</a>.
         Esto no elimina tus libros de Embota.
       </p>
@@ -40,7 +42,9 @@ export default function Page() {
         Embota una credencial firmada con tu identificador de usuario, nombre,
         correo y estado de verificación. Convex comprueba la credencial y guarda
         tu identificador, nombre visible y correo verificado para gestionar tus
-        bibliotecas e invitaciones.
+        bibliotecas e invitaciones. Usamos Plunk para enviar invitaciones y
+        avisarte por correo cuando tu cuento de pago esté listo. El enlace del
+        correo abre tu cuento cuando inicias sesión.
       </p>
       <p>
         Usamos HTTPS para cifrar los datos en tránsito. Antes de mostrar los
