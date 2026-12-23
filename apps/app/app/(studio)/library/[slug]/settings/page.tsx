@@ -29,7 +29,7 @@ function Members({ library }: { library: Library }) {
       <h2>{t("People")}</h2>
       <p className="quiet">
         {t(
-          "Members can create, edit and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can buy plans for its books, assign roles, transfer ownership or delete the library.",
+          "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the library.",
         )}
       </p>
       {results.map((person) => {

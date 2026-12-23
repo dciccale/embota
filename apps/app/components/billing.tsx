@@ -31,7 +31,7 @@ export function Billing({
   const previewDialog = useRef<HTMLDialogElement>(null);
   const [dialog, setDialog] = useState<"plans" | "preview" | null>(null);
   const { busy, notice, run } = useTask();
-  const { book, pendingPlan } = story;
+  const { book, pendingPlan, buyer, canCancelCheckout } = story;
   const { edition, status, _id: bookId } = book;
   if (!options || !edition) return null;
   const planned = status === "plan_ready";
@@ -82,7 +82,7 @@ export function Billing({
       )}
       {!canPay && !pendingPlan ? (
         <small>{t("Checkout is temporarily unavailable.")}</small>
-      ) : story.library.role === "owner" ? (
+      ) : !pendingPlan || buyer || canCancelCheckout ? (
         <button
           type="button"
           className={trial && options.verified ? "edition-link" : "primary"}
@@ -96,7 +96,7 @@ export function Billing({
           <ArrowRight size={16} />
         </button>
       ) : (
-        <small>{t("Only the library owner can purchase.")}</small>
+        <small>{t("Another member started the checkout for this book.")}</small>
       )}
       {trial && !options.verified && (
         <small>{t("Verify your email for an illustrated preview.")}</small>
@@ -264,7 +264,7 @@ export function Billing({
             <button
               type="button"
               className="offer"
-              disabled={busy || !canPay || tooLong}
+              disabled={busy || !canPay || tooLong || (!!pendingPlan && !buyer)}
               key={plan}
               onClick={() => checkout(plan)}
             >
@@ -291,7 +291,10 @@ export function Billing({
             "Tax included. You can print any PDF at home. We don’t send a printed book.",
           )}
         </p>
-        {pendingPlan && (
+        {pendingPlan && !buyer && (
+          <p>{t("Another member started the checkout for this book.")}</p>
+        )}
+        {pendingPlan && canCancelCheckout && (
           <button
             type="button"
             disabled={busy}

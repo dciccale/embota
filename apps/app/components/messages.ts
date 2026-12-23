@@ -123,8 +123,8 @@ const spanish = {
   "The García family": "La familia García",
   "Create library": "Crear biblioteca",
   People: "Personas",
-  "Members can create, edit and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can buy plans for its books, assign roles, transfer ownership or delete the library.":
-    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Solo el propietario puede comprar planes para sus libros, asignar roles, transferir la propiedad o eliminar la biblioteca.",
+  "Members can create, edit, buy plans for and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the library.":
+    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca, comprar planes para ellos y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Solo el propietario puede asignar roles, transferir la propiedad o eliminar la biblioteca.",
   " (you)": " (tú)",
   "Role for ": "Rol de ",
   Member: "Miembro",
@@ -188,8 +188,20 @@ const spanish = {
   "Illustrate my sample": "Ilustrar mi muestra",
   "Plan my book for free": "Planificar mi libro gratis",
   "See paid plans": "Ver planes de pago",
-  "Only the library owner can purchase.":
-    "Solo el propietario de la biblioteca puede comprar.",
+  "Another member started the checkout for this book.":
+    "Otra persona de la biblioteca ha empezado la compra de este libro.",
+  "Only the person who started this checkout or the library owner can cancel it.":
+    "Solo puede cancelar esta compra quien la empezó o el propietario de la biblioteca.",
+  "You can own up to 3 shared libraries.":
+    "Puedes tener hasta 3 bibliotecas compartidas.",
+  "This person already owns 3 shared libraries.":
+    "Esta persona ya tiene 3 bibliotecas compartidas.",
+  "This library is full. It has room for 12 people.":
+    "Esta biblioteca está completa. Caben 12 personas.",
+  "This library is full. Remove someone or revoke an invitation to make room.":
+    "Esta biblioteca está completa. Quita a alguien o anula una invitación para hacer sitio.",
+  "Open invitations also count.":
+    "Las invitaciones pendientes también cuentan.",
   "Verify your email for an illustrated preview.":
     "Verifica tu correo para ver una muestra ilustrada.",
   "One free preview · No card needed": "Una muestra gratuita · Sin tarjeta",

@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { libraryLimits } from "@embota/backend/catalog";
 import { useMutation } from "convex/react";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import { useLanguage } from "@/components/language";
 import { Studio, useTask } from "@/components/studio";
 
 function NewLibrary() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const create = useMutation(api.workspaces.create);
   const router = useRouter();
   const task = useTask();
@@ -20,6 +21,11 @@ function NewLibrary() {
           {t(
             "A shared library is a shelf for your family or friends. Everyone you invite can read and edit its books. Your personal library stays private.",
           )}
+        </p>
+        <p>
+          {lang === "es"
+            ? `Es gratis. Puedes tener hasta ${libraryLimits.owned} bibliotecas compartidas, con un máximo de ${libraryLimits.people} personas en cada una.`
+            : `It’s free. You can own up to ${libraryLimits.owned} shared libraries, with up to ${libraryLimits.people} people in each.`}
         </p>
       </div>
       <form

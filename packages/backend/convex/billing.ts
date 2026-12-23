@@ -200,12 +200,14 @@ export const purchase = { bookId: v.optional(v.id("books")), plan };
 export const abandon = internalMutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
-    const { role, book } = await requireBook(ctx, bookId);
-    if (role !== "owner")
-      throw new ConvexError("Only the library owner can purchase.");
+    const { role, actorId, book } = await requireBook(ctx, bookId);
     const order = book.pendingOrder
       ? await ctx.db.get("orders", book.pendingOrder)
       : null;
+    if (order && order.actorId !== actorId && role !== "owner")
+      throw new ConvexError(
+        "Only the person who started this checkout or the library owner can cancel it.",
+      );
     if (order?.sessionId) return order;
     if (order) await expire(ctx, order);
     return null;
@@ -218,8 +220,6 @@ export const reserve = internalMutation({
       throw new ConvexError("This plan is not on sale.");
     if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
     const target = bookId ? await requireBook(ctx, bookId) : null;
-    if (target && target.role !== "owner")
-      throw new ConvexError("Only the library owner can purchase.");
     const personal = await ensureWorkspace(ctx);
     const { workspaceId, actorId } = target ?? personal;
     const book = target?.book;

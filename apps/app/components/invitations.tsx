@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { libraryLimits } from "@embota/backend/catalog";
 import type { Id } from "@embota/backend/dataModel";
 import {
   useAction,
@@ -33,6 +34,8 @@ export function Invitations({
     { workspaceId },
     { initialNumItems: 10 },
   );
+  const used = useQuery(api.invitations.usage, { workspaceId });
+  const full = !!used && used >= libraryLimits.people;
   const task = useTask();
   const [created, setCreated] = useState<Invite | null>(null);
   const [copied, setCopied] = useState(false);
@@ -52,12 +55,29 @@ export function Invitations({
   }
   return (
     <section className="card stack">
-      <h2>{t("Invite someone")}</h2>
+      <div className="row">
+        <h2>{t("Invite someone")}</h2>
+        {!!used && (
+          <span className="badge">
+            {lang === "es"
+              ? `${used} de ${libraryLimits.people} personas`
+              : `${used} of ${libraryLimits.people} people`}
+          </span>
+        )}
+      </div>
       <p className="quiet">
         {t(
           "Only the person who verifies the invited address can join. Share the link privately.",
-        )}
+        )}{" "}
+        {t("Open invitations also count.")}
       </p>
+      {full && (
+        <p role="status">
+          {t(
+            "This library is full. Remove someone or revoke an invitation to make room.",
+          )}
+        </p>
+      )}
       <form
         className="inline-form"
         onSubmit={(event) => {
@@ -95,7 +115,7 @@ export function Invitations({
         <button
           type="submit"
           className="primary"
-          disabled={task.busy || enabled === undefined}
+          disabled={task.busy || enabled === undefined || full}
         >
           <UserPlus size={16} />
           {sendEmail ? t("Send invite") : t("Create invite link")}

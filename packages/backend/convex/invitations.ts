@@ -2,6 +2,7 @@ import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { z } from "zod";
+import { libraryLimits } from "../catalog";
 import { components, internal } from "./_generated/api";
 import {
   action,
@@ -15,6 +16,7 @@ import {
   actor,
   deleted,
   ensureWorkspace,
+  places,
   role,
   sharedAccess,
   teams,
@@ -23,13 +25,14 @@ import {
 } from "./workspaces";
 
 const limiter = new RateLimiter(components.rateLimiter, {
-  invitations: { kind: "token bucket", period: HOUR, rate: 30, capacity: 10 },
+  invitations: { kind: "token bucket", period: HOUR, rate: 30, capacity: 12 },
 });
 const request = v.union(
   v.object({ email: v.string(), role }),
   v.object({ inviteId: v.string() }),
 );
 const invalid = "This invitation is unavailable. Ask for a new link.";
+const full = `This library is full. It has room for ${libraryLimits.people} people.`;
 
 async function digest(token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new ConvexError(invalid);
@@ -78,6 +81,15 @@ export const pending = query({
     };
   },
 });
+export const usage = query({
+  args: workspaceArg,
+  handler: async (ctx, { workspaceId }) => {
+    const active = await workspaceAccess(ctx, workspaceId);
+    if (!active || active.personal || active.role === "member") return null;
+    const { members, invites } = await places(ctx, active);
+    return members + invites.length;
+  },
+});
 export const issue = internalMutation({
   args: { ...workspaceArg, request },
   handler: async (ctx, { workspaceId, request }) => {
@@ -94,6 +106,11 @@ export const issue = internalMutation({
     const userId = access.actorId;
     const own = await verifiedEmail(ctx);
     await limiter.limit(ctx, "invitations", { key: userId, throws: true });
+    // Replacing an open invitation does not need another place.
+    const { members, invites } = await places(ctx, access);
+    const others = invites.filter((i) => i.inviteId !== prior?.inviteId);
+    if (members + others.length >= libraryLimits.people)
+      throw new ConvexError(full);
     const create = async (email: string, level: "admin" | "member") => {
       const address = email.toLowerCase().trim();
       if (!z.email().max(254).safeParse(address).success || address === own)
@@ -199,6 +216,11 @@ export const accept = mutation({
       (record.role === "admin" && sender.role !== "owner")
     )
       throw new ConvexError(invalid);
+    const { members } = await places(ctx, {
+      actorId: record.invitedBy,
+      slug: state.teamSlug,
+    });
+    if (members >= libraryLimits.people) throw new ConvexError(full);
     await ensureWorkspace(ctx);
     const result = await teams
       .acceptInvite(ctx, { userId, email, token })

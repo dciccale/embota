@@ -1303,6 +1303,62 @@ describe("Book studio", () => {
     });
     vi.stubEnv("APP_ORIGIN", undefined);
   });
+  test("any member can pay and only the buyer or the library owner can cancel", async () => {
+    const { owner, admin, member, orders, pay } = checkout();
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
+      name: "Family",
+    });
+    for (const [who, email, role] of [
+      [admin, "leo@example.com", "admin"],
+      [member, "sam@example.com", "member"],
+    ] as const) {
+      const { token } = await owner.action(api.invitations.invite, {
+        workspaceId,
+        request: { email, role },
+        sendEmail: false,
+      });
+      await who.mutation(api.invitations.accept, { token });
+    }
+    const bookId = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    const open = (who: typeof owner, cancel = false) =>
+      who.action(api.checkout.open, { bookId, plan: "pro", cancel });
+    const state = async (who: typeof owner) => {
+      const story = await who.query(api.books.get, { bookId });
+      return [story?.pendingPlan, story?.buyer, story?.canCancelCheckout];
+    };
+    await open(member);
+    expect(await state(member)).toEqual(["pro", true, true]);
+    expect(await state(admin)).toEqual(["pro", false, false]);
+    expect(await state(owner)).toEqual(["pro", false, true]);
+    await expect(open(owner)).rejects.toThrow("current checkout");
+    await expect(open(admin, true)).rejects.toThrow("started this checkout");
+    stripeApi.retrieve.mockImplementation(async (id: string) => {
+      const order = (await orders()).at(-1);
+      return {
+        id,
+        livemode: false,
+        metadata: { orderId: order?._id },
+        amount_total: 999,
+        currency: "eur",
+        status: "open",
+      };
+    });
+    await open(owner, true);
+    expect(stripeApi.expire).toHaveBeenCalledTimes(1);
+    await pay(false);
+    await open(member);
+    await pay();
+    expect((await orders()).map((o) => [o.actorId, o.status])).toEqual([
+      ["user_sam", "expired"],
+      ["user_sam", "paid"],
+    ]);
+    expect((await owner.query(api.books.get, { bookId }))?.book.edition).toBe(
+      "pro",
+    );
+  });
   test("a workspace stays open during checkout and closes after it is canceled", async () => {
     const { owner, open, pay } = checkout();
     const { workspaceId } = await owner.mutation(api.workspaces.create, {
@@ -1621,6 +1677,73 @@ describe("Book studio", () => {
     await flush();
     expect(await owner.query(api.books.get, { bookId })).toBeNull();
     expect(images.size).toBe(0);
+  });
+  test("an account owns up to three shared libraries and can join more", async () => {
+    const { owner, member } = group();
+    const create = (who: typeof owner, name: string) =>
+      who.mutation(api.workspaces.create, { name });
+    const { workspaceId } = await create(owner, "One");
+    await create(owner, "Two");
+    await create(owner, "Three");
+    await expect(create(owner, "Four")).rejects.toThrow("up to 3");
+    for (const name of ["A", "B", "C"]) await create(member, name);
+    const { token } = await owner.action(api.invitations.invite, {
+      workspaceId,
+      request: { email: "sam@example.com", role: "member" },
+      sendEmail: false,
+    });
+    await member.mutation(api.invitations.accept, { token });
+    await expect(
+      owner.mutation(api.workspaces.transfer, {
+        workspaceId,
+        targetUserId: "user_sam",
+      }),
+    ).rejects.toThrow("already owns 3");
+    await owner.mutation(api.workspaces.remove, {
+      workspaceId,
+      confirmation: "One",
+    });
+    await create(owner, "Four");
+  });
+  test("a library has room for twelve people, with open invitations", async () => {
+    const { owner, person } = group();
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
+      name: "Everyone",
+    });
+    const invite = (name: string) =>
+      owner.action(api.invitations.invite, {
+        workspaceId,
+        request: { email: name + "@example.com", role: "member" },
+        sendEmail: false,
+      });
+    const used = (who = owner) =>
+      who.query(api.invitations.usage, { workspaceId });
+    const { token } = await invite("p1");
+    const guest = person("p1");
+    await guest.mutation(api.invitations.accept, { token });
+    for (let i = 2; i <= 11; i++) await invite("p" + i);
+    expect(await used()).toBe(12);
+    expect(await used(guest)).toBeNull();
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    await expect(invite("late")).rejects.toThrow("room for 12");
+    const open = await owner.query(api.invitations.pending, {
+      workspaceId,
+      paginationOpts,
+    });
+    const inviteId = open.page[0]?.inviteId;
+    if (!inviteId) throw Error("Missing invitation");
+    // A new link for the same person needs no extra place.
+    const { token: replaced } = await owner.action(api.invitations.invite, {
+      workspaceId,
+      request: { inviteId },
+      sendEmail: false,
+    });
+    expect(replaced).toBeTruthy();
+    expect(await used()).toBe(12);
+    // An expired invitation gives its place back.
+    vi.setSystemTime(Date.now() + 60 * 24 * 3_600_000);
+    expect(await used()).toBe(2);
+    await invite("late");
   });
   test("each library and book opens by its own link, whichever library was opened last", async () => {
     const { owner, member, person } = group();

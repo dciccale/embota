@@ -137,6 +137,10 @@ export const get = query({
       })),
       packBalance: await packBalance(ctx, current.actorId),
       pendingPlan: pending?.plan,
+      // Any member can pay. Only the buyer can return to an open checkout.
+      buyer: pending?.actorId === current.actorId,
+      canCancelCheckout:
+        pending?.actorId === current.actorId || current.role === "owner",
       creator: story.book.createdBy === current.actorId,
     };
   },

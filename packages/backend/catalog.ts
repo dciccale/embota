@@ -1,4 +1,6 @@
 export const sample = { pages: 2, corrections: 1 } as const;
+// Shared libraries are free. People includes the owner and open invitations.
+export const libraryLimits = { owned: 3, people: 12 } as const;
 
 export const offers = {
   mini: {

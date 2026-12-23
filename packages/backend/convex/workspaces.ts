@@ -2,7 +2,7 @@ import { TeamsClient } from "@clipin/convex-teams";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { packs } from "../catalog";
+import { libraryLimits, packs } from "../catalog";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -256,6 +256,19 @@ export async function sharedAccess(
     throw new ConvexError("You cannot make that change in this library.");
   return current;
 }
+// People and open invitations use the places of a library. Managers only.
+export async function places(
+  ctx: QueryCtx,
+  { actorId, slug }: { actorId: string; slug: string },
+) {
+  const first = { numItems: 100, cursor: null };
+  const members = await teams.listMembers(ctx, actorId, slug, first);
+  const invites = await teams.listPendingInvites(ctx, actorId, slug, first);
+  return {
+    members: members?.page.length ?? 0,
+    invites: invites.page.filter((i) => i.expiresAt > Date.now()),
+  };
+}
 // The library opened last. Only the studio entry page and the website use it.
 export const current = query({
   args: {},
@@ -338,11 +351,31 @@ function workspaceName(value: string) {
     );
   return name;
 }
+// Libraries over the limit stay open. Only new ones stop.
+async function checkOwned(ctx: QueryCtx, userId: string, message: string) {
+  let count = 0;
+  let cursor: string | null = null;
+  for (;;) {
+    const owned = await teams.listOwnedTeams(ctx, userId, {
+      numItems: 100,
+      cursor,
+    });
+    count += owned.page.filter((team) => !team.personal).length;
+    if (count >= libraryLimits.owned) throw new ConvexError(message);
+    if (owned.isDone) return;
+    cursor = owned.continueCursor;
+  }
+}
 export const create = mutation({
   args: { name: v.string() },
   handler: async (ctx, { name }) => {
     const { actorId } = await ensureWorkspace(ctx);
     await limiter.limit(ctx, "createWorkspace", { key: actorId, throws: true });
+    await checkOwned(
+      ctx,
+      actorId,
+      `You can own up to ${libraryLimits.owned} shared libraries.`,
+    );
     const team = await teams.createTeam(ctx, actorId, workspaceName(name));
     const workspaceId = await ctx.db.insert("workspaceAccounts", {
       kind: { type: "shared" },
@@ -430,6 +463,11 @@ export const transfer = mutation({
     const { actorId, slug } = await sharedAccess(ctx, workspaceId, "owner");
     if (targetUserId === actorId || (await deleted(ctx, targetUserId)))
       throw new ConvexError("Choose another active member.");
+    await checkOwned(
+      ctx,
+      targetUserId,
+      `This person already owns ${libraryLimits.owned} shared libraries.`,
+    );
     await teams.transferOwnership(ctx, {
       userId: actorId,
       teamSlug: slug,

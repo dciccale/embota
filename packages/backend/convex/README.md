@@ -32,11 +32,15 @@ Automatic delivery is optional. Configure the following variables in Convex to u
 
 ## Shared workspace permissions
 
-| Role   | Permissions                                                                                                     |
-| ------ | --------------------------------------------------------------------------------------------------------------- |
-| Member | View, create, edit and export shared books, access reference photos, delete their own books and leave           |
-| Admin  | Member permissions plus renaming, managing regular members and their invitations, and deleting any shared book  |
-| Owner  | All admin permissions plus buying book plans, managing admins, transferring ownership and closing the workspace |
+| Role   | Permissions                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------- |
+| Member | View, create, edit, buy plans for and export shared books, access reference photos, delete their own books and leave |
+| Admin  | Member permissions plus renaming, managing regular members and their invitations, and deleting any shared book       |
+| Owner  | All admin permissions plus canceling any checkout, managing admins, transferring ownership and closing the workspace |
+
+Shared libraries are free. An account can own three of them and join any number. A library has room for twelve people. The owner and open invitations count. `libraryLimits` in `catalog.ts` sets both limits. A library over a limit keeps its people and books. Only new libraries, transfers and invitations stop.
+
+Any member can pay for a book in a shared library. Only the buyer can return to an open checkout. The buyer or the library owner can cancel it.
 
 Transfer ownership before leaving a workspace. The former owner becomes an admin. If Clerk deletes an owner’s account directly, Embota transfers each shared workspace to its longest-standing active admin or, if needed, its longest-standing active member. It closes workspaces with no remaining members. The signed webhook also closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace.
 
