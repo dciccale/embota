@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/components/language";
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/nunito";
 import "@embota/ui/book.css";
+import "@embota/ui/book-reader.css";
 import "./studio.css";
 import "./atelier.css";
 import "./review.css";

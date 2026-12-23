@@ -1,0 +1,249 @@
+.book-reader {
+  --book-board: var(--green);
+  --book-paper: #fffdf6;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+}
+.book-view {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 8px 0;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: pan-y pinch-zoom;
+}
+/* The largest height for the book. The reader measures this element. */
+.book-limit {
+  position: fixed;
+  top: 0;
+  width: 0;
+  height: 72svh;
+  visibility: hidden;
+}
+.book {
+  position: relative;
+  perspective-origin: 50% 50%;
+}
+.book[data-spread="false"] {
+  perspective-origin: 0 50%;
+}
+.book-back,
+.book-leaf {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--page);
+  height: 100%;
+}
+/* The back board, with the paper that is still to read. */
+.book-back {
+  border-radius: 1px 4px 4px 1px;
+  background: var(--book-paper);
+  box-shadow:
+    var(--unturned) 0 0 #e9dfc8,
+    calc(var(--unturned) + 1px) 0 0 #cfc3a8,
+    0 0 0 5px var(--book-board),
+    8px 0 0 5px var(--book-board),
+    4px 22px 34px 2px #47310d40;
+}
+/* The paper that is already read. */
+.book-edge {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 100%;
+  width: var(--turned);
+  height: 100%;
+  border-radius: 3px 0 0 3px;
+  background: repeating-linear-gradient(90deg, #cfc3a8 0 1px, #f5edda 1px 3px);
+  pointer-events: none;
+}
+.book-leaf {
+  transform-origin: left;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+/* The front board turns with the first leaf. */
+.book-leaf[data-board="true"]::before {
+  content: "";
+  position: absolute;
+  inset: -5px -13px -5px 0;
+  border-radius: 2px 6px 6px 2px;
+  background: var(--book-board);
+  box-shadow: 4px 22px 34px 2px #47310d40;
+}
+/* The cover picture also covers the thickness of the paper. */
+.book-leaf[data-board="true"] .book-face[data-side="front"] {
+  right: -8px;
+}
+.book-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1px 4px 4px 1px;
+  background: var(--book-paper);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0.5px);
+}
+.book-face[data-side="back"] {
+  border-radius: 4px 1px 1px 4px;
+  transform: rotateY(180deg) translateZ(0.5px);
+}
+.book-content {
+  height: 100%;
+  opacity: 0;
+}
+.book-face[data-ready="true"] .book-content {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+/* The fold of the paper, and the shade while the leaf turns. */
+.book-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      #2b1c0859,
+      #2b1c0821 2.5%,
+      #2b1c0800 9%,
+      #ffffff1f 13%,
+      #ffffff00 22%
+    ),
+    rgb(43 28 8 / var(--shade, 0));
+}
+.book-face[data-side="back"]::after {
+  background:
+    linear-gradient(
+      270deg,
+      #2b1c0859,
+      #2b1c0821 2.5%,
+      #2b1c0800 9%,
+      #ffffff1f 13%,
+      #ffffff00 22%
+    ),
+    rgb(43 28 8 / var(--shade, 0));
+}
+/* The hinge of the front board. */
+.book-leaf[data-board="true"] .book-face[data-side="front"]::after {
+  background:
+    linear-gradient(
+      90deg,
+      #ffffff30,
+      #ffffff08 1.4%,
+      #2b1c0847 2.4%,
+      #ffffff24 3.4%,
+      #ffffff00 6%
+    ),
+    rgb(43 28 8 / var(--shade, 0));
+}
+.book-tap {
+  position: absolute;
+  z-index: 60;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.book-tap,
+.book-tap:hover:enabled {
+  background: none;
+  transform: none;
+}
+.book-tap + .book-tap {
+  left: 50%;
+}
+.book-controls {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.book-turns,
+.book-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.book-turns {
+  gap: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.book-tools button {
+  min-height: 44px;
+  padding-block: 8px;
+}
+.book-tools:last-child {
+  justify-content: flex-end;
+}
+.book-turns button,
+.book-controls .book-open {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+.book-turns button[aria-disabled="true"] {
+  opacity: 0.42;
+  cursor: default;
+}
+.book-screen {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: max(12px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom))
+    max(12px, env(safe-area-inset-left));
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: #f1ebdc;
+}
+.book-screen .book-reader {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.book-screen .book-limit {
+  position: absolute;
+  height: 100%;
+}
+body:has(.book-screen[open]) {
+  overflow: hidden;
+}
+@media (max-width: 680px) {
+  /* Keep this row on the cover too, so the height does not change. */
+  .book-controls .book-tools[data-actions="true"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .book-tools[data-actions="true"] ~ .book-turns {
+    grid-column: 2;
+  }
+  .book-turns {
+    gap: 12px;
+  }
+}

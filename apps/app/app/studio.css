@@ -195,22 +195,6 @@ fieldset {
 .leaves {
   gap: 4px;
 }
-.leaf,
-.leaf:disabled {
-  opacity: 1;
-  background: white;
-  border-radius: 7px;
-  box-shadow: 0 10px 24px #47310d21;
-  padding: 8px;
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-  justify-content: stretch;
-  max-width: 50%;
-}
-.cover {
-  max-width: min(660px, 100%);
-}
 .thumbs {
   justify-content: center;
   margin: 26px auto;
@@ -285,10 +269,6 @@ body:has(dialog[open]) {
   .leaves {
     flex-direction: column;
     gap: 16px;
-  }
-  .leaf {
-    max-width: 100%;
-    width: 100%;
   }
   .fields {
     grid-template-columns: 1fr;

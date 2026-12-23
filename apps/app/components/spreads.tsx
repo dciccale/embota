@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { geometry, type Page } from "@embota/story-engine";
-import { Reader } from "@embota/ui/components/reader";
+import { geometry, type Page, ratios } from "@embota/story-engine";
+import { BookReader } from "@embota/ui/components/book-reader";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import {
   BookOpen,
@@ -28,11 +28,23 @@ import {
 } from "./studio";
 import { Wireframe } from "./wireframe";
 
-export function Preview({ scene, image }: { scene: Page; image?: Asset }) {
+export function Preview({
+  scene,
+  image,
+  loading,
+}: {
+  scene: Page;
+  image?: Asset;
+  loading?: "eager" | "lazy";
+}) {
   const { t } = useLanguage();
   return (
     <span className="art">
-      <Art image={image} alt={t("Page ") + scene.pageNumber} />
+      <Art
+        image={image}
+        alt={t("Page ") + scene.pageNumber}
+        loading={loading}
+      />
       {image &&
         scene.vignettes.map((v, i) => {
           const box = geometry(scene.layout, i);
@@ -181,6 +193,7 @@ export function Spreads(story: Story) {
       ? asset(latest.pdfKey)?.url
       : undefined;
   const hasFinal = pages.every((p) => p.version?.tier === "final");
+  const [x = 1, y = 1] = ratios[book.aspectRatio].split(":").map(Number);
   useUnsavedChanges(!!edits);
   if (!scene || !page) return null;
   async function saveAll() {
@@ -353,40 +366,68 @@ export function Spreads(story: Story) {
       {task.notice}
       {mode === "read" ? (
         <section className="stage">
-          <Reader
+          <BookReader
+            title={book.title}
             labels={readerLabels}
-            spread
+            ratio={x / y}
+            hasCover
             pages={[
-              <div className="leaf cover" key="cover">
-                {!book.coverKey && <h2>{book.title}</h2>}
-                <Art
-                  image={asset(art)}
-                  alt={book.coverKey ? t("Cover") : t("Character sheet")}
-                />
-                {!book.coverKey && (
-                  <small>
-                    {t("Character sheet · The final cover comes later")}
-                  </small>
-                )}
-              </div>,
-              ...items.map((s, i) => {
-                const key = pages[i]?.version?.imageKey;
-                return (
-                  <div key={s.id} className="leaf">
-                    <Proof scene={s} image={asset(key)} story={story} />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigate(i);
-                        show("edit");
-                      }}
-                    >
-                      {t("Edit page")} {i + 1}
-                    </button>
+              {
+                id: "cover",
+                content: book.coverKey ? (
+                  <Art
+                    image={asset(book.coverKey)}
+                    alt={t("Cover")}
+                    loading="eager"
+                  />
+                ) : (
+                  <div className="cover-draft">
+                    <h2>{book.title}</h2>
+                    <Art
+                      image={asset(sheet)}
+                      alt={t("Character sheet")}
+                      loading="eager"
+                    />
+                    <small>
+                      {t("Character sheet · The final cover comes later")}
+                    </small>
                   </div>
-                );
+                ),
+              },
+              ...items.map((s, i) => {
+                const version = pages[i]?.version;
+                return {
+                  id: s.id,
+                  content: version ? (
+                    <Preview
+                      scene={s}
+                      image={asset(version.imageKey)}
+                      loading="eager"
+                    />
+                  ) : (
+                    <Wireframe
+                      page={s}
+                      cast={story.characters}
+                      ratio={book.aspectRatio}
+                    />
+                  ),
+                };
               }),
             ]}
+            renderTools={(numbers) =>
+              numbers.map((number) => (
+                <button
+                  type="button"
+                  key={number}
+                  onClick={() => {
+                    navigate(number - 1);
+                    show("edit");
+                  }}
+                >
+                  <FilePenLine size={15} /> {t("Edit page")} {number}
+                </button>
+              ))
+            }
           />
         </section>
       ) : mode === "export" ? (

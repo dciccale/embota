@@ -39,6 +39,7 @@
   "exports": {
     "./globals.css": "./styles/globals.css",
     "./book.css": "./styles/book.css",
+    "./book-reader.css": "./styles/book-reader.css",
     "./postcss.config": "./postcss.config.mjs",
     "./lib/*": "./lib/*.ts",
     "./components/*": "./components/*.tsx",

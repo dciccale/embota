@@ -4,7 +4,6 @@ import { type ReactNode, useState } from "react";
 export function Reader({
   pages,
   renderAside,
-  spread = false,
   hasCover = true,
   labels = {
     previous: "Previous page",
@@ -15,36 +14,29 @@ export function Reader({
 }: {
   pages: ReactNode[];
   renderAside?: (pageNumber: number) => ReactNode;
-  spread?: boolean;
   hasCover?: boolean;
   labels?: { previous: string; next: string; page: string; cover: string };
 }) {
   const [at, setAt] = useState(0);
   const start = Math.min(at, Math.max(0, pages.length - 1));
   const pageNumber = hasCover ? start : start + 1;
-  const step = spread && pageNumber > 0 ? 2 : 1;
   return (
     <>
       <div className="reader">
         <div key={start} className="leaves">
-          {pages.slice(start, start + step)}
+          {pages[start]}
         </div>
         <div className="controls">
           <button
             type="button"
             aria-label={labels.previous}
             disabled={!start}
-            onClick={() => setAt(Math.max(0, start - (spread ? 2 : 1)))}
+            onClick={() => setAt(start - 1)}
           >
             <ArrowLeft size={18} />
           </button>
           <span aria-live="polite">
-            {!pageNumber
-              ? labels.cover
-              : `${labels.page} ${pageNumber}` +
-                (step === 2 && start + 1 < pages.length
-                  ? ` – ${pageNumber + 1}`
-                  : "")}{" "}
+            {!pageNumber ? labels.cover : `${labels.page} ${pageNumber}`}{" "}
             <span className="of">
               {" "}
               / {hasCover ? pages.length - 1 : pages.length}
@@ -53,8 +45,8 @@ export function Reader({
           <button
             type="button"
             aria-label={labels.next}
-            disabled={start + step >= pages.length}
-            onClick={() => setAt(start + step)}
+            disabled={start + 1 >= pages.length}
+            onClick={() => setAt(start + 1)}
           >
             <ArrowRight size={18} />
           </button>

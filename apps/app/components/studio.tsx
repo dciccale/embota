@@ -240,7 +240,15 @@ export function useAssets(
     return { url: urls[copyKey(key, size)] ?? original, fallback: original };
   };
 }
-export function Art({ image, alt }: { image?: Asset; alt: string }) {
+export function Art({
+  image,
+  alt,
+  loading = "lazy",
+}: {
+  image?: Asset;
+  alt: string;
+  loading?: "eager" | "lazy";
+}) {
   const [missing, setMissing] = useState<string>();
   // Signed media must be fetched directly. Proxy optimization would outlive the signature.
   return image ? (
@@ -248,7 +256,7 @@ export function Art({ image, alt }: { image?: Asset; alt: string }) {
     <img
       src={missing === image.url ? image.fallback : image.url}
       alt={alt}
-      loading="lazy"
+      loading={loading}
       onError={() => setMissing(image.url)}
     />
   ) : (

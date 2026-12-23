@@ -380,6 +380,8 @@ const spanish = {
     "Sirve de guía para el ilustrador. No aparecerá como texto en el libro.",
   Previous: "Anterior",
   "Next page": "Página siguiente",
+  "Read in full screen": "Leer a pantalla completa",
+  Close: "Cerrar",
   "Pick any page. You can leave every page blank and review the team’s suggestions later.":
     "Elige cualquier página. Puedes dejarlas todas en blanco y revisar más tarde las propuestas del equipo.",
   "Let the team plan this page": "Dejar que el equipo planifique esta página",
@@ -800,6 +802,8 @@ export function translate(lang: Language) {
       next: t("Next page"),
       page: t("Page"),
       cover: t("Cover"),
+      open: t("Read in full screen"),
+      close: t("Close"),
     },
   };
 }

@@ -665,16 +665,42 @@ dialog {
   display: block;
   margin-top: 12px;
 }
-.stage .leaf {
-  max-width: 50%;
+/* Pages in the book reader. The page sets the size. */
+.book-content .art,
+.book-content .art img,
+.book-content > img,
+.book-content .placeholder {
   width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
-.stage .leaf.cover {
-  max-width: 600px;
+.book-content .placeholder {
+  border-radius: 0;
 }
-.stage .leaf .proof,
-.stage .leaf .paper-page {
+.book-content .sketch-page {
+  width: 580px;
+  transform: scale(calc(var(--page-size) / 580));
+  transform-origin: 0 0;
+  border-radius: 0;
   box-shadow: none;
+}
+.cover-draft {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 4%;
+  padding: 7%;
+  text-align: center;
+}
+.cover-draft h2 {
+  font-size: clamp(20px, 2.4vw, 38px);
+  text-wrap: balance;
+}
+.cover-draft img,
+.cover-draft .placeholder {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .stage .hint {
   text-align: center;
@@ -838,10 +864,6 @@ button:hover:enabled,
 .button:hover {
   transform: none;
 }
-.stage .leaf.cover img {
-  max-height: 56vh;
-  object-fit: contain;
-}
 .new-book .heading p:last-child {
   font-size: 14px;
 }
@@ -927,9 +949,6 @@ button:hover:enabled,
   .stage {
     padding: 16px;
     gap: 16px;
-  }
-  .stage .leaf {
-    max-width: 100%;
   }
   .page-nav button {
     width: 34px;
