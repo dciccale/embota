@@ -62,7 +62,7 @@ async function addCopies(
   } catch (error) {
     console.error("Could not save smaller copies", {
       key,
-      error: String(error),
+      error: error instanceof Error ? error.name : "Unknown",
     });
   }
 }
@@ -71,7 +71,7 @@ async function emptySides(art?: Uint8Array): Promise<string[]> {
     return art && (await hasSideBands(art)) ? [sideBands] : [];
   } catch (error) {
     console.error("Could not check the picture edges", {
-      error: String(error),
+      error: error instanceof Error ? error.name : "Unknown",
     });
     return [];
   }
@@ -174,8 +174,8 @@ async function perform(
     } catch (error) {
       console.error("Artwork check unavailable", {
         bookId: a.bookId,
-        operation: a.operation,
-        error: String(error),
+        task: task.kind,
+        error: error instanceof Error ? error.name : "Unknown",
       });
       return {
         issues: bands,
@@ -191,8 +191,8 @@ async function perform(
     } catch (error) {
       console.error("Could not check the caption places", {
         bookId: a.bookId,
-        operation: a.operation,
-        error: String(error),
+        task: task.kind,
+        error: error instanceof Error ? error.name : "Unknown",
       });
       return { low: [], blocked: [], usage: null };
     }
@@ -355,7 +355,14 @@ async function perform(
 }
 export const generate = internalAction({
   args: { ...job, task },
-  handler: perform,
+  handler: async (ctx, a) => {
+    try {
+      await perform(ctx, a);
+    } catch {
+      // Provider errors can contain prompts or generated text.
+      throw Error("Book generation failed at " + a.task.kind);
+    }
+  },
 });
 // Draw one picture from the line and report the outcome.
 export const paint = internalAction({
@@ -371,10 +378,10 @@ export const paint = internalAction({
       else {
         console.error("Could not draw a picture", {
           bookId: picture.bookId,
-          operation: picture.operation,
-          error: String(error),
+          task: picture.task.kind,
+          error: error instanceof Error ? error.name : "Unknown",
         });
-        outcome = { kind: "failed", error: String(error).slice(0, 500) };
+        outcome = { kind: "failed", error: "Picture generation failed." };
       }
     }
     await ctx.runMutation(internal.pictures.settle, { ...a, outcome });
@@ -402,7 +409,9 @@ async function compressJpeg(
     );
     return encoded.length < bytes.length ? encoded : bytes;
   } catch (error) {
-    console.error("Could not compress PDF artwork", { error: String(error) });
+    console.error("Could not compress PDF artwork", {
+      error: error instanceof Error ? error.name : "Unknown",
+    });
     return bytes;
   }
 }

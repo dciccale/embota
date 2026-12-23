@@ -133,7 +133,9 @@ export async function design(brief: Brief, narration: string, notes = "") {
       prompt: [prompt, ...corrections].join("\n"),
     }).catch((error: unknown) => {
       if (!best) throw error;
-      console.error("Design correction failed", { error: String(error) });
+      console.error("Design correction failed", {
+        error: error instanceof Error ? error.name : "Unknown",
+      });
       return null;
     });
     if (!result) break;
@@ -147,7 +149,9 @@ export async function design(brief: Brief, narration: string, notes = "") {
       output: Output.object({ schema: rollCallSchema }),
       prompt: rollCallPrompt(value, narration, notes),
     }).catch((error: unknown) => {
-      console.error("Cast check unavailable", { error: String(error) });
+      console.error("Cast check unavailable", {
+        error: error instanceof Error ? error.name : "Unknown",
+      });
       return null;
     });
     input += rollCall?.usage.inputTokens ?? 0;
@@ -192,7 +196,9 @@ export async function storyboard(
     }).catch((error: unknown) => {
       // A failed correction must not discard a storyboard that already works.
       if (!best) throw error;
-      console.error("Storyboard correction failed", { error: String(error) });
+      console.error("Storyboard correction failed", {
+        error: error instanceof Error ? error.name : "Unknown",
+      });
       return null;
     });
     if (!result) break;
