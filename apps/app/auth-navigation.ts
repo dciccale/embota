@@ -14,7 +14,7 @@ export function studioDestination(redirect: string | null, origin: string) {
     const url = new URL(redirect, origin);
     if (
       url.origin === origin &&
-      /^\/app(?:\/(?:invitations|new-library|sample|books\/[\w-]+|library\/[\w-]+(?:\/(?:new|settings))?))?\/?$/.test(
+      /^\/app(?:\/(?:mini|invitations|new-library|sample|books\/[\w-]+|library\/[\w-]+(?:\/(?:new|settings))?))?\/?$/.test(
         url.pathname,
       )
     ) {

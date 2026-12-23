@@ -55,11 +55,11 @@ export function Billing({
     (planned || (edition === "unpaid" && !options.used));
   const plans: Offer[] = pendingPlan
     ? [pendingPlan]
-    : bookPlans.filter((id) => offers[id].onSale);
+    : bookPlans.filter((id) => id !== "mini" && offers[id].onSale);
   const title = pendingPlan ? t("Finish checkout") : t("Choose your plan");
   function checkout(plan: Offer, cancel = false) {
     run(async () => {
-      const url = await open({ bookId, plan, cancel });
+      const url = await open({ bookId, plan, cancel, locale: lang });
       if (url) window.location.assign(url);
       else modal.current?.close();
     });

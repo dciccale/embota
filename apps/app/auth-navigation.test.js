@@ -21,6 +21,11 @@ test("signed-in users go straight to their destination on both account routes", 
   ]) {
     const response = await proxy(signedIn, request(path));
     expect(response.headers.get("location")).toBe(`${origin}/app`);
+    const mini = await proxy(
+      signedIn,
+      request(`${path}?redirect_url=%2Fapp%2Fmini`),
+    );
+    expect(mini.headers.get("location")).toBe(`${origin}/app/mini`);
     const invitation = await proxy(
       signedIn,
       request(`${path}?redirect_url=%2Fapp%2Finvitations`),
@@ -51,6 +56,7 @@ test("signed-out callbacks and invitations remain public and Studio pages stay p
     "/app/sign-in/sso-callback",
     "/app/sign-up",
     "/app/invitations",
+    "/app/mini",
   ]) {
     expect(await proxy(auth, request(path))).toBeUndefined();
   }

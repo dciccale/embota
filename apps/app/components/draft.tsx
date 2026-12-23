@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { offers } from "@embota/backend/catalog";
+import { offers, price } from "@embota/backend/catalog";
 import {
   type Brief,
   compositionLabels,
@@ -9,7 +9,7 @@ import {
   textLimit,
 } from "@embota/story-engine";
 import { Reader } from "@embota/ui/components/reader";
-import { useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "convex/react";
 import {
   ArrowDown,
   ArrowUp,
@@ -26,7 +26,7 @@ import { useLanguage } from "@/components/language";
 import { Billing } from "./billing";
 import { useConfirmation } from "./confirmation";
 import { ManuscriptCaptions } from "./manuscript-captions";
-import { type Story, useUnsavedChanges } from "./studio";
+import { type Story, useTask, useUnsavedChanges } from "./studio";
 import { TeamStrip } from "./team-desk";
 
 type Plan = { caption: string; scene: string };
@@ -44,7 +44,71 @@ function initial({ book: b }: Story) {
     pagePlan: b.pagePlan ?? Array.from({ length: b.targetPageCount }, blank),
   };
 }
+function MiniDraft({ story }: { story: Story }) {
+  const { book, pendingPlan } = story;
+  const { lang, t, label } = useLanguage();
+  const { run, busy, notice } = useTask();
+  const open = useAction(api.checkout.open);
+  const options = useQuery(api.billing.options, {});
+  function checkout(cancel: boolean) {
+    run(async () => {
+      const url = await open({
+        bookId: book._id,
+        plan: "mini",
+        locale: lang,
+        cancel,
+      });
+      if (url) window.location.assign(url);
+    });
+  }
+  return (
+    <section className="narrow heading stack">
+      <span className="kicker">Mini · {price("mini", lang)}</span>
+      <h1>{t("Your story")}</h1>
+      <div className="card stack">
+        <p style={{ whiteSpace: "pre-line" }}>{book.userPrompt}</p>
+        <strong>
+          {book.targetPageCount} {t("pages")} · {label(book.artStylePreset)} ·{" "}
+          {book.language.toUpperCase()}
+        </strong>
+        <p>
+          {lang === "es"
+            ? "Crearemos el cuento automáticamente. Mini no tiene vista previa antes de pagar."
+            : "We’ll create your book automatically. Mini has no preview before payment."}
+        </p>
+        {options?.checkout === "sandbox" && (
+          <small>{t("Stripe sandbox · Test payments only.")}</small>
+        )}
+        {options?.checkout === "unavailable" ? (
+          <p>{t("Checkout is temporarily unavailable.")}</p>
+        ) : (
+          <button
+            className="primary"
+            type="button"
+            disabled={busy || !options}
+            onClick={() => checkout(false)}
+          >
+            {t("Finish checkout")} · {price("mini", lang)}
+          </button>
+        )}
+        {pendingPlan && (
+          <button type="button" disabled={busy} onClick={() => checkout(true)}>
+            {lang === "es" ? "Cancelar el pago" : "Cancel checkout"}
+          </button>
+        )}
+        {notice}
+      </div>
+    </section>
+  );
+}
 export function Draft({ story }: { story: Story }) {
+  return story.book.miniDraft ? (
+    <MiniDraft story={story} />
+  ) : (
+    <EditableDraft story={story} />
+  );
+}
+function EditableDraft({ story }: { story: Story }) {
   const { t, lang, label, readerLabels } = useLanguage();
   const ask = useConfirmation();
   const { book } = story;

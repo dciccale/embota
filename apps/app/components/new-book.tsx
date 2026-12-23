@@ -1,10 +1,11 @@
 "use client";
+import { price } from "@embota/backend/catalog";
 import Link from "next/link";
 import { useLanguage } from "@/components/language";
 import { OpeningBook } from "@/components/opening-book";
 
 export function BriefHeading({ privacy }: { privacy?: string }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   return (
     <div className="heading">
       <span className="kicker">{t("New book")}</span>
@@ -15,6 +16,14 @@ export function BriefHeading({ privacy }: { privacy?: string }) {
         )}
       </p>
       {privacy && <p>{privacy}</p>}
+      <p>
+        <Link className="edit-link" href="/mini">
+          {lang === "es"
+            ? "¿Prefieres que lo hagamos por ti? Crea un Mini"
+            : "Want us to do the rest? Create a Mini"}{" "}
+          · {price("mini", lang)} →
+        </Link>
+      </p>
       <Link className="edit-link" href="/sample">
         {t("Try editing Dandy’s story →")}
       </Link>

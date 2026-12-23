@@ -11,8 +11,8 @@ import { useLanguage } from "@/components/language";
 import { OpeningBook } from "@/components/opening-book";
 import { Recovery } from "@/components/recovery";
 import { Review } from "@/components/review";
-import { Spreads } from "@/components/spreads";
 import { SharedBook } from "@/components/shared-book";
+import { Spreads } from "@/components/spreads";
 import { type Story, Studio } from "@/components/studio";
 import { TeamStrip } from "@/components/team-desk";
 

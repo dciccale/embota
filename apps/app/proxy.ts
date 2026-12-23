@@ -4,8 +4,8 @@ import { studioDestination } from "./auth-navigation";
 
 export default clerkMiddleware(async (auth, req) => {
   const { pathname, searchParams } = req.nextUrl;
-  // The invitation page saves the link fragment before starting Clerk sign-in.
-  if (/^\/(?:app\/)?invitations\/?$/.test(pathname)) return;
+  // Guests can open invitations and fill in Mini before sign-in.
+  if (/^\/(?:app\/)?(?:invitations|mini)\/?$/.test(pathname)) return;
   if (/^\/(?:app\/)?sign-(in|up)(?:\/|$)/.test(pathname)) {
     if (req.method === "GET" && (await auth()).userId) {
       // The marketing site forwards /app to a different internal server.
