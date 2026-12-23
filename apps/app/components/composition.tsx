@@ -51,7 +51,11 @@ export function LayoutIcon({ layout }: { layout: Layout }) {
   );
 }
 
-export function CompositionPicker() {
+export function CompositionPicker({
+  initial = "auto",
+}: {
+  initial?: Brief["composition"];
+}) {
   const { t, label } = useLanguage();
   return (
     <fieldset className="composition fields">
@@ -64,7 +68,7 @@ export function CompositionPicker() {
               type="radio"
               name="composition"
               value={mode}
-              defaultChecked={mode === "auto"}
+              defaultChecked={mode === initial}
             />
             <span className="layout-samples">
               {sample.map((layout, i) => (

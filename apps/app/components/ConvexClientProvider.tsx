@@ -45,7 +45,7 @@ export function ConvexClientProvider({ children }: { children: ReactNode }) {
   const { userId } = useAuth();
   return (
     <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-      <PersonalWorkspace key={userId}>{children}</PersonalWorkspace>
+      <PersonalWorkspace key={userId ?? "guest"}>{children}</PersonalWorkspace>
     </ConvexProviderWithClerk>
   );
 }

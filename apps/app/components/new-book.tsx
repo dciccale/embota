@@ -2,13 +2,20 @@
 import { api } from "@embota/backend/api";
 import { offers, price, sample } from "@embota/backend/catalog";
 import { useConvexAuth, useQuery } from "convex/react";
-import { ArrowRight, BookOpen, Check, LockKeyhole } from "lucide-react";
+import { BookOpen, Check, LockKeyhole } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { EditorForm } from "./editor-form";
 import { useLanguage } from "./language";
 import type { Library } from "./library";
+import {
+  type BookDraft,
+  editorDraft,
+  editorStorageKey,
+  miniAnswers,
+  miniStorageKey,
+} from "./mini-brief";
 import { MiniForm } from "./mini-form";
 import { OpeningBook } from "./opening-book";
 import "./new-book.css";
@@ -25,12 +32,56 @@ export function NewBook({
   const { isAuthenticated, isLoading } = useConvexAuth();
   const billing = useQuery(api.billing.options, isAuthenticated ? {} : "skip");
   const [mini, setMini] = useState(initialMini);
+  const [miniStep, setMiniStep] = useState<"story" | "character">("story");
+  const [editorStep, setEditorStep] = useState<"story" | "pages">("story");
+  const [answers, setAnswers] = useState<BookDraft>({
+    idea: "",
+    age: "5",
+    language: lang,
+    style: initialMini ? "Watercolor" : "Gouache",
+    name: "",
+    looks: "",
+    friend: "",
+  });
+  const draft = {
+    answers,
+    update: (changes: Partial<BookDraft>) => {
+      if (!mini) setMiniStep("story");
+      else if (miniStep === "story") setEditorStep("story");
+      setAnswers((current) => ({ ...current, ...changes }));
+    },
+  };
+  useEffect(() => {
+    try {
+      const key = initialMini ? miniStorageKey : editorStorageKey;
+      const saved = sessionStorage.getItem(key);
+      if (!saved) return;
+      const data: unknown = JSON.parse(saved);
+      if (initialMini) {
+        const result = miniAnswers.safeParse(data);
+        if (result.success) {
+          setAnswers(result.data);
+          setMiniStep("character");
+        }
+      } else {
+        const result = editorDraft.safeParse(data);
+        if (result.success) {
+          setAnswers(result.data);
+          if (result.data.layout && result.data.idea.trim())
+            setEditorStep("pages");
+        }
+        sessionStorage.removeItem(key);
+      }
+    } catch {
+      // The form also works without browser storage when signed in.
+    }
+  }, [initialMini]);
   const choices = [
     {
       mini: false,
       art: "fox",
       title: es ? "Crear con el editor" : "Create in the editor",
-      cost: es ? "Borrador gratis" : "Free draft",
+      cost: `${price("plus", lang)} – ${price("pro", lang)}`,
       text: es
         ? "Parte de una idea o de tu propio texto. Tú decides cómo queda cada página."
         : "Start with an idea or your own words. You decide what goes on each page.",
@@ -38,11 +89,11 @@ export function NewBook({
     {
       mini: true,
       art: "bear",
-      title: es ? "Que lo haga Embota" : "Let Embota make it",
-      cost: `Mini · ${price("mini", lang)}`,
+      title: es ? "Mini en 5 preguntas" : "Mini in 5 questions",
+      cost: price("mini", lang),
       text: es
-        ? `Responde a cinco preguntas y crearemos la portada y ${offers.mini.pages} páginas ilustradas.`
-        : `Answer five questions and we’ll create the cover and ${offers.mini.pages} illustrated pages.`,
+        ? `Embota escribe el cuento, crea la portada e ilustra las ${offers.mini.pages} páginas por ti.`
+        : `Embota writes the story, creates the cover and illustrates all ${offers.mini.pages} pages for you.`,
     },
   ];
   return (
@@ -143,33 +194,30 @@ export function NewBook({
         </aside>
         <div className="book-forms">
           <div id="editor-form" hidden={mini}>
-            {library && billing ? (
-              <EditorForm library={library} billingEnabled={billing.enabled} />
-            ) : isLoading || isAuthenticated ? (
+            {isLoading || (isAuthenticated && (!library || !billing)) ? (
               <BriefLoading />
             ) : (
-              <div className="card stack book-form-title">
-                <h2>
-                  {es ? "Guarda tu primer borrador" : "Save your first draft"}
-                </h2>
-                <p>
-                  {es
-                    ? "Inicia sesión para guardar tu historia y editarla en tu biblioteca."
-                    : "Sign in to save your story and edit it in your library."}
-                </p>
-                <Link className="button primary" href="/books/new">
-                  {es ? "Iniciar sesión para crear" : "Sign in to start"}{" "}
-                  <ArrowRight size={18} />
-                </Link>
-              </div>
+              <EditorForm
+                key={answers.layout ? "restored" : "new"}
+                draft={draft}
+                step={editorStep}
+                onStep={setEditorStep}
+                library={library}
+                billingEnabled={billing?.enabled ?? true}
+              />
             )}
           </div>
           <div id="mini-form" hidden={!mini}>
-            <MiniForm
-              checkout={
-                billing?.enabled === false ? "unavailable" : billing?.checkout
-              }
-            />
+            {mini && (
+              <MiniForm
+                draft={draft}
+                step={miniStep}
+                onStep={setMiniStep}
+                checkout={
+                  billing?.enabled === false ? "unavailable" : billing?.checkout
+                }
+              />
+            )}
           </div>
         </div>
       </div>

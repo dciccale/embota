@@ -383,25 +383,15 @@ dialog {
   height: 40px;
   padding: 0;
 }
-.brief-details {
-  padding: 18px 0;
-  border-block: 1px solid var(--rule);
-}
-.brief-details > .fields {
-  margin-top: 20px;
-}
-.brief-form textarea,
 .writing {
   font: 450 20px / 1.7 var(--serif);
   padding: 20px;
   background: #fffefa;
 }
-.brief-form > .primary,
 .purchase-tools .primary {
   background: #c6452a;
   border-color: transparent;
 }
-.brief-form > .primary:hover,
 .purchase-tools .primary:hover {
   background: #aa351e;
 }
@@ -1042,8 +1032,7 @@ button:hover:enabled,
     grid-auto-flow: row;
     grid-template-columns: 1fr 1fr;
   }
-  .writing,
-  .brief-form textarea {
+  .writing {
     font-size: 18px;
   }
   .paper-page {
@@ -1060,7 +1049,7 @@ button:hover:enabled,
     justify-content: center;
     gap: 4px 12px;
   }
-  .brief-details > .composition {
+  .editor-step > .composition {
     grid-template-columns: 1fr;
   }
   .library-book h3 {

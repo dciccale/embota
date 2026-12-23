@@ -48,17 +48,13 @@
 .book-paths b {
   display: inline-block;
   vertical-align: 2px;
-  background: #e2efe9;
-  color: var(--green);
+  background: #edf1f4;
+  color: var(--ink);
   padding: 4px 9px;
   border-radius: 18px;
   font-size: 13px;
   font-weight: 850;
   white-space: nowrap;
-}
-.book-paths button:last-child b {
-  background: #ffe4cd;
-  color: #983b21;
 }
 .book-paths small {
   margin-top: 6px;
@@ -133,47 +129,125 @@
 .book-form-title h2 {
   font-size: clamp(26px, 2.4vw, 34px);
   text-wrap: balance;
-  scroll-margin-top: 42px;
 }
 .book-form-title p {
   margin: 8px 0 0;
   text-wrap: pretty;
 }
-.book-forms form {
+.editor-step:not([hidden]) {
+  display: flex;
+  flex-direction: column;
   gap: 18px;
 }
-.book-forms .brief-form textarea {
-  padding: 14px 16px;
-  line-height: 1.5;
+.book-forms .card.stack {
+  gap: 18px;
 }
-.mini-page .fields {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+.manuscript-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
-.mini-steps,
-.mini-actions {
+.manuscript-option label,
+.manuscript-option h2 {
+  text-wrap: balance;
+}
+.manuscript-option input,
+.manuscript-option > .icon-btn {
+  flex: none;
+}
+.manuscript-option > .icon-btn {
+  border: none;
+  color: var(--green);
+}
+.cover-note {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--green);
+  font-weight: 750;
+}
+.book-steps,
+.book-step-actions {
   display: flex;
   gap: 12px;
+}
+.book-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--secondary);
+  font-size: 15px;
+  font-weight: 800;
+}
+.book-steps li {
+  display: flex;
   align-items: center;
+  gap: 8px;
 }
-.mini-steps {
-  margin-bottom: 10px;
-}
-.mini-steps [data-last] {
-  width: 80px;
-  height: 5px;
-  border-radius: 4px;
-  background: linear-gradient(
-    to right,
-    var(--orange) 48%,
-    transparent 48% 52%,
-    var(--rule) 52%
-  );
-}
-.mini-steps [data-last="true"] {
-  --rule: var(--orange);
-}
-.mini-actions .primary {
+.book-steps li:first-child {
   flex: 1;
+}
+.book-steps li:first-child::after {
+  content: "";
+  flex: 1;
+  height: 2px;
+  background: var(--rule);
+}
+.book-steps span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #edf1f4;
+}
+.book-steps [aria-current] {
+  color: var(--green);
+}
+.book-steps [aria-current] span {
+  color: white;
+  background: var(--green);
+}
+.book-steps li:first-child:not([aria-current]) span {
+  color: var(--green);
+  background: #e2efe9;
+}
+.book-step-actions .primary {
+  flex: 1;
+}
+.book-forms .story-settings {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr));
+  gap: 14px;
+}
+@container (width < 530px) {
+  .book-forms .style-options img {
+    width: 72px;
+  }
+}
+.book-forms .book-form-title {
+  display: grid;
+  gap: 12px;
+}
+.book-form-title h2 label {
+  font: inherit;
+}
+.book-form-title h2[tabindex] {
+  scroll-margin-top: 76px;
+}
+.mini-checkout {
+  border-top: 1px solid var(--rule);
+  padding-top: 20px;
+}
+.mini-checkout p {
+  margin: 0 0 8px;
+}
+@media (760px < width <= 1080px) {
+  .book-paths strong {
+    display: block;
+    margin: 0 0 4px;
+  }
 }
 @media (max-width: 960px) {
   .book-paths button {
@@ -282,18 +356,12 @@
   .book-forms .card {
     padding: 18px;
   }
-  .mini-page .fields {
-    grid-template-columns: 1fr;
-    gap: 14px;
+  .book-steps {
+    font-size: 14px;
+    gap: 8px;
   }
-  .mini-actions {
-    flex-wrap: wrap;
-  }
-  .mini-actions .primary {
-    flex-basis: 100%;
-    order: -1;
-  }
-  .mini-actions button {
-    width: 100%;
+  .book-step-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
   }
 }

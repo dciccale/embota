@@ -34,11 +34,21 @@ const spanish = {
     "Un dragón tímido descubre su talento para la repostería…",
   "Use my manuscript and keep my wording":
     "Usar mi manuscrito y conservar mi texto",
+  "How does Embota use my text?": "¿Cómo usa Embota mi texto?",
+  "If you check the box,": "Si marcas la casilla,",
+  "Embota divides your story across pages without rewriting it.":
+    "Embota reparte tu cuento entre las páginas sin reescribirlo.",
+  "If you leave it unchecked,": "Si la dejas sin marcar,",
+  "Embota writes the story from your idea.":
+    "Embota escribe el cuento a partir de tu idea.",
+  "Either way, you can later edit the text and suggest what to illustrate on each page.":
+    "En ambos casos podrás editar el texto y sugerir qué ilustrar en cada página.",
   "Book settings and illustration style":
     "Ajustes del libro y estilo de ilustración",
   "Reader age": "Edad del lector",
   "Book language": "Idioma del libro",
   "Interior pages": "Páginas interiores",
+  "Cover included": "Incluye portada",
   "Page shape": "Formato de página",
   Landscape: "Horizontal",
   Square: "Cuadrado",
@@ -64,8 +74,8 @@ const spanish = {
     "Corregir automáticamente los errores de ilustración",
   "Automatic corrections can change up to two images per book. You can review any remaining issues in the editor.":
     "Las correcciones automáticas pueden modificar hasta dos imágenes por libro. Puedes revisar los errores pendientes en el editor.",
-  "Open the editor →": "Abrir el editor →",
-  "Create characters →": "Crear personajes →",
+  "Open the editor": "Abrir el editor",
+  "Create characters": "Crear personajes",
   "Checking your invitation…": "Comprobando tu invitación…",
   "This link is no longer available. Ask the person who invited you for a new one.":
     "Este enlace ya no está disponible. Pide otro a la persona que te invitó.",

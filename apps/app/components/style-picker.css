@@ -4,9 +4,6 @@
   border: 0;
   gap: 8px;
 }
-.brief-details > .style-picker {
-  margin-top: 20px;
-}
 .style-picker legend {
   margin-bottom: 8px;
   padding: 0;
