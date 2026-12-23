@@ -1,5 +1,5 @@
 "use client";
-import { BookOpen, Plus } from "lucide-react";
+import { BookOpen, Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/language";
@@ -14,17 +14,26 @@ export function LibraryHeading({
 }) {
   const { t } = useLanguage();
   const path = library && `/library/${library.slug}`;
+  const shared = library && !library.personal;
   return (
     <div className="row heading library-heading">
       <div>
-        {library && !library.personal ? (
-          <Link className="kicker" href={`${path}/settings`}>
-            {t("Shared library")} · {t("People and settings")} →
-          </Link>
-        ) : (
-          <span className="kicker">{t("Your library")}</span>
-        )}
-        <h1>{library && !library.personal ? library.name : t("My books")}</h1>
+        <span className="kicker">
+          {shared ? t("Shared library") : t("Your library")}
+        </span>
+        <div className="library-title">
+          <h1>{shared ? library.name : t("My books")}</h1>
+          {shared && (
+            <Link
+              className="button icon-btn"
+              href={`${path}/settings`}
+              aria-label={t("People and settings")}
+              title={t("People and settings")}
+            >
+              <Settings size={20} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
       <div className="cluster">
         {children}

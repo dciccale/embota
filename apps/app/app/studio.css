@@ -6,8 +6,17 @@ main {
   overflow-wrap: anywhere;
 }
 .heading h1,
-.heading h2 {
+.heading h2,
+.library-title .icon-btn {
   margin-top: 12px;
+}
+.library-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.library-title .icon-btn {
+  flex-shrink: 0;
 }
 .grid,
 .fields,
