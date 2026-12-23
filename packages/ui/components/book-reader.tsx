@@ -35,12 +35,18 @@ const margin = { x: 14, y: 8 };
 // Pages this many leaves away are ready before the reader gets to them.
 const nearby = 2;
 
-function fit(width: number, height: number, ratio: number): Size {
+function fit(
+  width: number,
+  height: number,
+  ratio: number,
+  onePage: boolean,
+): Size {
   const tallest = (height - 2 * margin.y) * ratio;
   const single = Math.max(0, Math.min(width - 2 * margin.x, tallest));
   const double = Math.max(0, Math.min(width / 2 - margin.x, tallest));
   // Show two pages only while they stay large enough to read.
-  const spread = double >= 380 || (double >= 200 && double >= single * 0.62);
+  const spread =
+    !onePage && (double >= 380 || (double >= 200 && double >= single * 0.62));
   return { width: Math.floor(spread ? double : single), spread };
 }
 
@@ -139,6 +145,12 @@ function Leaves({
       before = now;
       let moving = false;
       state.forEach((turn, i) => {
+        // On one page, a leaf that comes back is hidden until halfway.
+        // Start there, so that the page moves immediately.
+        if (!spread && goal(i) === 0 && turn.angle > 0.5) {
+          turn.angle = 0.5;
+          turn.speed = 0;
+        }
         const distance = goal(i) - turn.angle;
         if (
           still ||
@@ -149,8 +161,10 @@ function Leaves({
           turn.speed = 0;
           return;
         }
-        // A spring that stops without a bounce.
-        turn.speed += (56 * distance - 15 * turn.speed) * time;
+        // A spring that stops without a bounce. On one page, only the first
+        // half of a forward turn is visible, so it is slower.
+        const [pull, brake] = !spread && goal(i) === 1 ? [24, 9.8] : [56, 15];
+        turn.speed += (pull * distance - brake * turn.speed) * time;
         turn.angle += turn.speed * time;
         moving = true;
       });
@@ -220,10 +234,12 @@ function BookView({
   labels,
   page,
   goTo,
+  onePage = false,
   renderTools,
   children,
 }: Book & {
   page: number;
+  onePage?: boolean;
   goTo: (page: number) => void;
   renderTools?: (pageNumbers: number[]) => ReactNode;
   children: ReactNode;
@@ -240,7 +256,7 @@ function BookView({
     const tallest = limit.current;
     if (!area || !tallest) return;
     const measure = () => {
-      const next = fit(area.clientWidth, tallest.offsetHeight, ratio);
+      const next = fit(area.clientWidth, tallest.offsetHeight, ratio, onePage);
       setSize((old) =>
         old?.width === next.width && old.spread === next.spread ? old : next,
       );
@@ -250,7 +266,7 @@ function BookView({
     observer.observe(area);
     observer.observe(tallest);
     return () => observer.disconnect();
-  }, [ratio]);
+  }, [ratio, onePage]);
 
   const spread = !!size?.spread;
   const current = Math.min(page, pages.length - 1);
@@ -408,7 +424,8 @@ function BookView({
 
 /**
  * A picture book with pages that turn. It shows two pages when there is room
- * and one page on small screens. The size does not change while pictures load.
+ * and one page on small screens. Full screen always shows one page. The size
+ * does not change while pictures load.
  */
 export function BookReader({
   renderTools,
@@ -445,7 +462,7 @@ export function BookReader({
           aria-label={title}
           onClose={() => setFull(false)}
         >
-          <BookView {...book} page={page} goTo={goTo}>
+          <BookView {...book} page={page} goTo={goTo} onePage>
             <button
               type="button"
               className="book-open"
