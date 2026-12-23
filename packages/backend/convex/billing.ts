@@ -15,7 +15,7 @@ import {
 import { owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
 import { packBalance, packs } from "./redraws";
-import { plan } from "./schema";
+import { plan, purchase } from "./schema";
 import { actor, ensureWorkspace, requireBook, requireEdit } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
@@ -65,7 +65,8 @@ async function start(
     {
       ...context,
       keepNarration: book.keepNarration,
-      reviewStoryboard: true,
+      automatic: book.miniDraft,
+      reviewStoryboard: !book.miniDraft,
       preview,
       planFirst: preview,
       checkSample: preview,
@@ -76,7 +77,7 @@ async function start(
   );
   await ctx.db.patch("books", book._id, {
     activeWorkflowId,
-    reviewStoryboard: true,
+    reviewStoryboard: !book.miniDraft,
     status: "generating_bible",
     updatedAt: Date.now(),
   });
@@ -88,6 +89,7 @@ export const preview = mutation({
     if (!generationReady())
       throw new ConvexError("Book generation is temporarily unavailable.");
     if (
+      book.miniDraft ||
       book.edition !== "unpaid" ||
       book.status !== "draft" ||
       book.pendingOrder ||
@@ -195,7 +197,6 @@ export async function closeCheckout(ctx: MutationCtx, book: Doc<"books">) {
     });
   else await expire(ctx, order);
 }
-export const purchase = { bookId: v.optional(v.id("books")), plan };
 // Return the bound order for Stripe cancellation, including retired offers.
 export const abandon = internalMutation({
   args: { bookId: v.id("books") },
@@ -215,7 +216,7 @@ export const abandon = internalMutation({
 });
 export const reserve = internalMutation({
   args: purchase,
-  handler: async (ctx, { bookId, plan }) => {
+  handler: async (ctx, { bookId, plan, locale }) => {
     if (!offers[plan].onSale)
       throw new ConvexError("This plan is not on sale.");
     if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
@@ -251,6 +252,10 @@ export const reserve = internalMutation({
     if (book) {
       const offer = offers[plan];
       if (
+        (plan === "mini") !== !!book.miniDraft ||
+        (plan === "mini" &&
+          (book.edition !== "unpaid" ||
+            book.targetPageCount < offers.mini.pages)) ||
         !("pages" in offer) ||
         !(
           (book.edition === "unpaid" && book.status === "draft") ||
@@ -270,6 +275,7 @@ export const reserve = internalMutation({
       bookId,
       actorId,
       plan,
+      locale,
       cents: offers[plan].cents,
       status: "pending",
     });

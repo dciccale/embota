@@ -18,6 +18,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { checkPageLimit, load, owned, type WorkflowScope } from "./access";
+import { queueReadyEmail } from "./delivery";
 import { settleRedraw } from "./redraws";
 import {
   activity,
@@ -230,6 +231,7 @@ export const save = internalMutation({
         for (const c of characters)
           await ctx.db.patch("characters", c._id, {
             sheetVersion: book.sheetVersion + 1,
+            ...(book.edition === "mini" ? { approved: true } : {}),
             sheetImageKey: r.key,
             updatedAt: now,
           });
@@ -426,6 +428,7 @@ export const finish = internalMutation({
         errorMessage: undefined,
         updatedAt: now,
       });
+      if (!a.context.finished) await queueReadyEmail(ctx, book);
       await workflow.cleanup(ctx, a.workflowId);
       return;
     }
@@ -433,7 +436,7 @@ export const finish = internalMutation({
       bookId,
       workflowId: a.workflowId,
       status: book.status,
-      result: a.result,
+      result: a.result.kind,
     });
     const { pages, latest } = await load(ctx, a.context);
     const complete =
@@ -556,6 +559,7 @@ export const createBookWorkflow = workflow
     args: {
       ...workflowScope,
       keepNarration: v.boolean(),
+      automatic: v.optional(v.boolean()),
       preview: v.optional(v.boolean()),
       planFirst: v.optional(v.boolean()),
       checkSample: v.optional(v.boolean()),
@@ -623,6 +627,10 @@ export const createBookWorkflow = workflow
     }
     for (let round = 1; ; round++) {
       if (!reuseSheet || round > 1) await invoke({ kind: "sheet", round });
+      if (a.automatic) {
+        await change("generating_storyboard");
+        break;
+      }
       await change("awaiting_character_approval");
       if (await step.awaitEvent({ name: "characters", validator: v.boolean() }))
         break;

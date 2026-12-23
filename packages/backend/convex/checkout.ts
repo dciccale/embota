@@ -4,15 +4,17 @@ import { checkoutMode, connect, findPrice, stripeConfig } from "../stripe";
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { appOrigin } from "./access";
-import { plan } from "./schema";
+import { purchase } from "./schema";
 
 export const open = action({
   args: {
-    bookId: v.optional(v.id("books")),
-    plan,
+    ...purchase,
     cancel: v.optional(v.boolean()),
   },
-  handler: async (ctx, { bookId, plan, cancel }): Promise<string | null> => {
+  handler: async (
+    ctx,
+    { bookId, plan, cancel, locale },
+  ): Promise<string | null> => {
     if (!(await ctx.auth.getUserIdentity()))
       throw new ConvexError("Sign in first.");
     if (cancel && !bookId) throw new ConvexError("Book required.");
@@ -26,7 +28,11 @@ export const open = action({
       throw new ConvexError("Checkout is temporarily unavailable.");
     const order =
       pending ??
-      (await ctx.runMutation(internal.billing.reserve, { bookId, plan }));
+      (await ctx.runMutation(internal.billing.reserve, {
+        bookId,
+        plan,
+        locale,
+      }));
     if (cancel && !order.sessionId)
       throw new ConvexError("Checkout no longer available.");
     const stripe = await connect(config);

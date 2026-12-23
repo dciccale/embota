@@ -9,7 +9,7 @@ export const offers = {
     redraws: 1,
     pages: 8,
     print: false,
-    onSale: false,
+    onSale: true,
   },
   plus: {
     name: "Plus",

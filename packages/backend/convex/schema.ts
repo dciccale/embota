@@ -148,11 +148,25 @@ export const plan = v.union(
   v.literal("upgrade"),
   v.literal("redraws"),
 );
+export const purchase = {
+  bookId: v.optional(v.id("books")),
+  plan,
+  locale: v.optional(v.union(v.literal("es"), v.literal("en"))),
+};
 export default defineSchema({
   trials: defineTable({ actorId: s, bookId: v.id("books") }).index("by_actor", [
     "actorId",
   ]),
   orders: defineTable({
+    locale: purchase.locale,
+    readyEmail: v.optional(
+      v.union(
+        v.literal("queued"),
+        v.literal("sent"),
+        v.literal("test"),
+        v.literal("failed"),
+      ),
+    ),
     ...workflowScope,
     bookId: v.optional(v.id("books")),
     plan,
@@ -204,6 +218,7 @@ export default defineSchema({
     updatedAt: n,
   }).index("by_userId", ["userId"]),
   books: defineTable({
+    miniDraft: v.optional(b),
     ...brief,
     workspaceId: bookScope.workspaceId,
     createdBy: s,

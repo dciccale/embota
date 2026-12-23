@@ -54,11 +54,17 @@ The studio and digital PDFs use smaller copies of each picture. Print PDFs re-en
 
 ## Book plans and redraws
 
-The catalog in `catalog.ts` controls checkout, page limits, included redraws and print-shop PDFs. A verified account can try one free sample with up to two illustrated pages and one correction. Plus includes up to ten pages and two redraws. Pro includes up to twenty pages, three redraws and a print-shop PDF. The cover is separate from the page count. Every PDF can be printed at home. Mini and Another language are provisioned but unavailable. Retired purchases keep their original rights.
+The catalog in `catalog.ts` controls checkout, page limits, included redraws and print-shop PDFs. A verified account can try one free sample with up to two illustrated pages and one correction. Plus includes up to ten pages and two redraws. Pro includes up to twenty pages, three redraws and a print-shop PDF. The cover is separate from the page count. Every PDF can be printed at home. Mini includes eight pages and one redraw. Another language is provisioned but unavailable. Retired purchases keep their original rights.
 
 The library offers packs of 5, 15 and 40 redraws. A pack order has no book. Its workspace ID identifies the buyer’s personal account even when a shared library is selected. Signed payment events settle the order and grant the pack once. A redraw uses the book allowance first, then the editor’s pack balance. Pack redraws never expire. The server reserves a redraw before work starts and completes it when it saves the image. A retry keeps the reservation. A terminal failure or book deletion releases it.
 
 Deleting the buyer’s account closes pending pack checkouts and removes access to the balance. No other member inherits it. The balance component retains its transaction history under the former personal account ID. Payments received after account deletion require a refund.
+
+## Mini and delivery email
+
+Guests can answer the five questions at `/app/mini`. The tab keeps their answers in session storage during sign-in. At checkout the app saves a Mini draft in the buyer’s personal library. Mini has no free preview. The server requires the Mini page count and prevents changing plans. The same workflow approves the character sheet and storyboard automatically. After delivery, customers can edit text and redraw pictures. The internal picture checks still run.
+
+When the first digital PDF succeeds, the workflow queues one email for the buyer of a Mini, Plus or Pro book. It uses the checkout language, the verified account email and an authenticated book link. The order tracks delivery in `readyEmail`. Repeated workflows, redraws and later exports do not queue another email. Plunk retries use the same idempotency key for each book. Check orders marked `failed` after the retries. With `PLUNK_TEST_MODE=true`, the order records `test` and the app makes no email request.
 
 ## Checkout and deletion
 
@@ -76,7 +82,7 @@ A job checks for unfinished book deletions every ten minutes and restarts them.
 
 This schema requires workspace IDs. Before upgrading an installation with user-owned books, finish active workflows, migrate existing records and copy their R2 objects to the workspace paths. Empty installations need no data migration.
 
-The workflow pauses for cast approval, optional storyboard review and draft review. The workpool permits ten concurrent steps. Every saved model result has a workflow operation ID so that replay can reuse the result. A provider can still charge for a call that fails before its result is saved.
+The workflow supports cast approval, optional storyboard review and draft review. Mini skips these pauses. The workpool permits ten concurrent steps. Every saved model result has a workflow operation ID so that replay can reuse the result. A provider can still charge for a call that fails before its result is saved.
 
 ## Picture line
 

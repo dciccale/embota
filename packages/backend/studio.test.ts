@@ -882,28 +882,262 @@ describe("Book studio", () => {
       owner.mutation(internal.billing.reserve, { bookId, plan: "upgrade" }),
     ).rejects.toThrow("not on sale");
   });
-  test.each([
-    "mini",
-    "language",
-    "studio",
-    "storybook",
-    "redraws",
-    "upgrade",
-  ] as const)("rejects %s before opening checkout", async (plan) => {
+  const miniBrief = {
+    ...brief,
+    keepNarration: false,
+    mini: true,
+    targetPageCount: offers.mini.pages,
+  };
+  test("Mini requires its own fixed-length draft and skips the free sample", async () => {
     const { owner } = checkout();
-    const bookId = await owner.mutation(api.books.create, brief);
     await expect(
-      owner.action(api.checkout.open, { bookId, plan }),
-    ).rejects.toThrow("not on sale");
-    expect(stripeApi.create).not.toHaveBeenCalled();
+      owner.mutation(api.books.create, { ...miniBrief, targetPageCount: 7 }),
+    ).rejects.toThrow("Invalid Mini");
+    const bookId = await owner.mutation(api.books.create, miniBrief);
+    await expect(
+      owner.mutation(api.billing.preview, { bookId }),
+    ).rejects.toThrow("Preview unavailable");
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId, plan: "plus" }),
+    ).rejects.toThrow("unavailable");
+    const other = await owner.mutation(api.books.create, brief);
+    await expect(
+      owner.mutation(internal.billing.reserve, { bookId: other, plan: "mini" }),
+    ).rejects.toThrow("unavailable");
+    expect(calls.illustrate).not.toHaveBeenCalled();
   });
+  async function paidBook(plan: "mini" | "plus" | "pro") {
+    const fixture = checkout();
+    const { owner, t } = fixture;
+    if (plan === "mini") {
+      calls.narrate.mockResolvedValueOnce({
+        value: "A story",
+        firstDraft: "Draft",
+        usage: estimate(models.text, 12, 24),
+      });
+      calls.storyboard.mockResolvedValueOnce({
+        value: Array.from({ length: offers.mini.pages }, (_, i) => ({
+          pageNumber: i + 1,
+          layout: "single",
+          vignettes: [{ ...panel, vignetteId: i + 1 + "a" }],
+        })),
+        usage: estimate(models.text, 10, 20),
+      });
+    }
+    const bookId = await owner.mutation(
+      api.books.create,
+      plan === "mini" ? miniBrief : brief,
+    );
+    const order = await owner.mutation(internal.billing.reserve, {
+      bookId,
+      plan,
+      locale: plan === "plus" ? "es" : "en",
+    });
+    const ids = { orderId: order._id, sessionId: "cs_mini_test" };
+    await t.mutation(internal.billing.bind, ids);
+    await t.mutation(internal.billing.settle, {
+      ...ids,
+      bookId,
+      plan,
+      orgId: order.workspaceId,
+      currency: "eur",
+      cents: order.cents,
+      paid: true,
+    });
+    return {
+      ...fixture,
+      bookId,
+      orderId: order._id,
+      get: () => owner.query(api.books.get, { bookId }),
+    };
+  }
+  test.each(["mini", "plus", "pro"] as const)(
+    "sends one localized email on first delivery of %s",
+    async (plan) => {
+      const mock = vi.fn().mockImplementation(async () =>
+        Response.json({
+          success: true,
+          data: { emails: [{ email: "queued-id" }] },
+        }),
+      );
+      vi.stubGlobal("fetch", mock);
+      vi.stubEnv("PLUNK_TEST_MODE", "false");
+      vi.stubEnv("PLUNK_API_KEY", "test");
+      vi.stubEnv("PLUNK_FROM_EMAIL", "books@example.com");
+      vi.stubEnv("APP_ORIGIN", "https://example.com");
+      try {
+        const { owner, t, bookId, orderId, flush, get } = await paidBook(plan);
+        await flush();
+        if (plan !== "mini") {
+          expect((await get())?.book.status).toBe(
+            "awaiting_character_approval",
+          );
+          await owner.mutation(api.books.characters, {
+            bookId,
+            approve: true,
+            descriptions: cast.map(({ description, slug }) => ({
+              description,
+              slug,
+            })),
+          });
+          await flush();
+          expect(mock).not.toHaveBeenCalled();
+          await owner.mutation(api.books.approve, {
+            bookId,
+            stage: "storyboard",
+            drafts: false,
+          });
+          await flush();
+        }
+        const story = await get();
+        if (!story) throw Error("missing book");
+        expect(story.book).toMatchObject({
+          status: "ready",
+          edition: plan,
+          redraws: offers[plan].redraws,
+        });
+        expect(story.latest?.status).toBe("ready");
+        expect(story.characters[0]?.approved).toBe(true);
+        expect(mock).toHaveBeenCalledTimes(1);
+        const request = mock.mock.calls[0]?.[1];
+        const message = JSON.parse(request.body);
+        expect(message.to).toBe("ana@example.com");
+        expect(message.subject).toBe(
+          plan === "plus"
+            ? "Tu cuento de Embota está listo"
+            : "Your Embota book is ready",
+        );
+        expect(message.body).toContain(
+          "https://example.com/app/books/" + bookId,
+        );
+        expect(request.headers["Idempotency-Key"]).toBe(
+          "embota-ready/" + bookId,
+        );
+        expect(message.subject).not.toContain(cast[0]?.name);
+        await t.action(internal.delivery.send, { orderId });
+        if (plan === "mini") {
+          expect(story.pages).toHaveLength(offers.mini.pages);
+          expect(story.book.coverKey).toBeTruthy();
+          const first = story.pages[0];
+          if (!first?.version) throw Error("missing artwork");
+          const versionId = first.version._id;
+          await t.run(async (ctx) => {
+            await ctx.db.patch("pageVersions", versionId, {
+              qaIssues: ["internal"],
+            });
+            await ctx.db.patch("books", bookId, { coverIssues: ["internal"] });
+          });
+          expect((await get())?.pages[0]?.version?.qaIssues).toEqual([]);
+          expect((await get())?.book.coverIssues).toEqual([]);
+          const history = await owner.query(api.books.history, {
+            pageId: first._id,
+            paginationOpts,
+          });
+          expect(history.page[0]?.qaIssues).toEqual([]);
+          await owner.mutation(api.books.savePages, {
+            bookId,
+            revision: story.book.revision,
+            pages: story.pages.map(
+              ({ _id, pageNumber, layout, vignettes }) => ({
+                id: _id,
+                pageNumber,
+                layout,
+                vignettes: vignettes.map((v) => ({
+                  ...v,
+                  bubbleText: "¡Luz!",
+                })),
+              }),
+            ),
+          });
+          await owner.mutation(api.books.run, {
+            bookId,
+            action: { kind: "cover" },
+          });
+          await flush();
+          expect((await get())?.book.redraws).toBe(0);
+          await owner.mutation(api.books.run, {
+            bookId,
+            action: { kind: "export", format: "digital" },
+          });
+          await flush();
+        }
+        expect(mock).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
+  test("retries a transient mail failure with the same book delivery key", async () => {
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(Error("offline"))
+      .mockResolvedValueOnce(
+        Response.json({
+          success: true,
+          data: { emails: [{ email: "queued-id" }] },
+        }),
+      );
+    vi.stubEnv("PLUNK_TEST_MODE", "false");
+    vi.stubEnv("PLUNK_API_KEY", "test");
+    vi.stubEnv("PLUNK_FROM_EMAIL", "books@example.com");
+    vi.stubEnv("APP_ORIGIN", "https://example.com");
+    vi.stubGlobal("fetch", send);
+    try {
+      const { flush, orders, bookId } = await paidBook("mini");
+      await flush();
+      expect(send).toHaveBeenCalledTimes(2);
+      for (const [, request] of send.mock.calls) {
+        expect(request.headers["Idempotency-Key"]).toBe(
+          "embota-ready/" + bookId,
+        );
+      }
+      expect((await orders())[0]?.readyEmail).toBe("sent");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  test("a failed Mini sends nothing and a successful retry respects test mode", async () => {
+    const mock = vi.fn();
+    vi.stubGlobal("fetch", mock);
+    vi.stubEnv("PLUNK_TEST_MODE", "true");
+    const draw = calls.illustrate.getMockImplementation();
+    try {
+      calls.illustrate.mockRejectedValue(Error("blocked"));
+      const { owner, bookId, flush, get, orders } = await paidBook("mini");
+      await flush();
+      expect((await get())?.book.status).toBe("failed");
+      expect((await orders())[0]?.readyEmail).toBeUndefined();
+      if (!draw) throw Error("missing mock");
+      calls.illustrate.mockImplementation(draw);
+      await owner.mutation(api.books.run, {
+        bookId,
+        action: { kind: "retry" },
+      });
+      await flush();
+      expect((await orders())[0]?.readyEmail).toBe("test");
+      expect(mock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  test.each(["language", "studio", "storybook", "redraws", "upgrade"] as const)(
+    "rejects %s before opening checkout",
+    async (plan) => {
+      const { owner } = checkout();
+      const bookId = await owner.mutation(api.books.create, brief);
+      await expect(
+        owner.action(api.checkout.open, { bookId, plan }),
+      ).rejects.toThrow("not on sale");
+      expect(stripeApi.create).not.toHaveBeenCalled();
+    },
+  );
   test.each(["mini", "plus", "pro"] as const)(
     "checks %s page limits on purchase and after payment",
     async (plan) => {
       const { owner, t } = checkout();
       const count = offers[plan].pages;
       const bookId = await owner.mutation(api.books.create, {
-        ...brief,
+        ...(plan === "mini" ? miniBrief : brief),
         targetPageCount: count,
       });
       const reserve = () =>

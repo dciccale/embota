@@ -10,7 +10,7 @@ import {
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { z } from "zod";
-import { canPrint, canUseDrafts } from "../catalog";
+import { canPrint, canUseDrafts, offers } from "../catalog";
 import { components, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -120,12 +120,17 @@ export const list = query({
   },
 });
 // The studio reloads a book after every change. Leave out the long image prompts.
-function publicVersion({
-  promptUsed: _prompt,
-  referenceKeys: _references,
-  ...version
-}: Doc<"pageVersions">) {
-  return version;
+function publicVersion(
+  {
+    promptUsed: _prompt,
+    referenceKeys: _references,
+    ...version
+  }: Doc<"pageVersions">,
+  hideIssues = false,
+) {
+  return hideIssues
+    ? { ...version, qaIssues: [], qaSkipped: undefined }
+    : version;
 }
 export const get = query({
   args: { bookId: v.string() },
@@ -145,7 +150,7 @@ export const get = query({
       .take(50);
     return {
       ...story,
-      book,
+      book: book.edition === "mini" ? { ...book, coverIssues: [] } : book,
       canEdit: await canEdit(ctx, current, book),
       library: summary(current),
       // Every open picture is waiting for the image service.
@@ -153,7 +158,9 @@ export const get = query({
         pictures.length > 0 && pictures.every((p) => p.refused || !p.startedAt),
       pages: story.pages.map((page) => ({
         ...page,
-        version: page.version && publicVersion(page.version),
+        version:
+          page.version &&
+          publicVersion(page.version, story.book.edition === "mini"),
       })),
       packBalance: await packBalance(ctx, current.actorId),
       pendingPlan: pending?.plan,
@@ -171,7 +178,7 @@ export const history = query({
     await actor(ctx);
     const page = await ctx.db.get("pages", a.pageId);
     if (!page) throw new ConvexError("Book unavailable.");
-    const { workspaceId } = await requireBook(ctx, page.bookId);
+    const { workspaceId, book } = await requireBook(ctx, page.bookId);
     owned(page, workspaceId);
     const versions = await ctx.db
       .query("pageVersions")
@@ -181,7 +188,12 @@ export const history = query({
     for (const version of versions.page)
       if (owned(version, workspaceId).bookId !== page.bookId)
         throw Error("Wrong book");
-    return { ...versions, page: versions.page.map(publicVersion) };
+    return {
+      ...versions,
+      page: versions.page.map((item) =>
+        publicVersion(item, book.edition === "mini"),
+      ),
+    };
   },
 });
 export const check = internalQuery({
@@ -191,6 +203,7 @@ export const check = internalQuery({
 export const create = mutation({
   args: {
     ...brief,
+    mini: v.optional(v.boolean()),
     reviewStoryboard: v.boolean(),
     finishing,
     workspaceId: v.optional(v.id("workspaceAccounts")),
@@ -202,6 +215,14 @@ export const create = mutation({
       a.workspaceId ?? personal.workspaceId,
     );
     await limit(ctx, actorId);
+    if (
+      a.mini &&
+      (!billingEnabled() ||
+        a.workspaceId ||
+        a.keepNarration ||
+        a.targetPageCount !== offers.mini.pages)
+    )
+      throw new ConvexError("Invalid Mini book.");
     const spec = valid(briefSchema, a, briefError);
     const now = Date.now();
     const billed = billingEnabled();
@@ -213,7 +234,8 @@ export const create = mutation({
       updatedBy: actorId,
       title: spec.userPrompt.slice(0, 54),
       narration: spec.keepNarration ? spec.userPrompt : undefined,
-      reviewStoryboard: a.reviewStoryboard,
+      miniDraft: a.mini || undefined,
+      reviewStoryboard: a.mini ? false : a.reviewStoryboard,
       status: billed ? "draft" : "generating_bible",
       edition: billed ? "unpaid" : undefined,
       createdAt: now,
@@ -251,6 +273,7 @@ export const saveDraft = mutation({
   handler: async (ctx, a) => {
     const { actorId, book } = await requireEdit(ctx, a.bookId);
     if (
+      book.miniDraft ||
       book.status !== "draft" ||
       book.edition !== "unpaid" ||
       book.pendingOrder ||

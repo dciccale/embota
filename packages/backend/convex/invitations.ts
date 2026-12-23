@@ -11,7 +11,7 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { appOrigin } from "./access";
+import { mailConfig, sendMail } from "./mail";
 import {
   actor,
   deleted,
@@ -236,16 +236,6 @@ export const accept = mutation({
   },
 });
 
-function mailConfig() {
-  const {
-    PLUNK_API_KEY: key,
-    PLUNK_FROM_EMAIL: from,
-    PLUNK_TEST_MODE: test,
-  } = process.env;
-  const origin = appOrigin();
-  if (!key || !from || !origin || test !== "false") return null;
-  return { key, from, origin };
-}
 export const emailEnabled = query({
   args: {},
   handler: async (ctx) => {
@@ -274,44 +264,17 @@ export const invite = action({
     if (!mail) return { token, email, expiresAt, delivery: "manual" };
     // The fragment never reaches the HTTP server. Do not enqueue or log the link.
     const link = mail.origin + "/app/invitations#" + token;
-    let delivery: "failed" | "sent" = "failed";
-    try {
-      const response = await fetch("https://next-api.useplunk.com/v1/send", {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + mail.key,
-          "Idempotency-Key": "embota-invite/" + inviteId,
-        },
-        body: JSON.stringify({
-          from: mail.from,
-          to: email,
-          subject: "Your invitation to an Embota library",
-          body:
-            "<p>You have been invited to a shared Embota library as " +
-            (role === "admin" ? "an administrator" : "a member") +
-            '.</p><p><a href="' +
-            link +
-            '">Open invitation</a></p><p>Use the address that received this email. Your personal books stay private.</p>',
-        }),
-      });
-      if (
-        response.ok &&
-        z
-          .object({
-            success: z.literal(true),
-            data: z.object({
-              emails: z.array(z.object({ email: z.string().min(1) })).length(1),
-            }),
-          })
-          .safeParse(await response.json()).success
-      )
-        delivery = "sent";
-    } catch {
-      delivery = "failed";
-    }
+    const delivery = await sendMail(mail, {
+      id: "embota-invite/" + inviteId,
+      to: email,
+      subject: "Your invitation to an Embota library",
+      body:
+        "<p>You have been invited to a shared Embota library as " +
+        (role === "admin" ? "an administrator" : "a member") +
+        '.</p><p><a href="' +
+        link +
+        '">Open invitation</a></p><p>Use the address that received this email. Your personal books stay private.</p>',
+    });
     await teams.recordDeliveryAttempt(ctx, {
       inviteId,
       state: delivery,
