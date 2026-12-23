@@ -16,7 +16,7 @@ import { owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
 import { packBalance, packs } from "./redraws";
 import { plan } from "./schema";
-import { ensureWorkspace, requireWorkspace } from "./workspaces";
+import { actor, ensureWorkspace, requireBook } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
   previews: { kind: "fixed window", rate: 100, period: DAY },
@@ -42,13 +42,12 @@ async function trial(ctx: QueryCtx, actorId: string) {
 export const options = query({
   args: {},
   handler: async (ctx) => {
-    const { actorId, role } = await requireWorkspace(ctx);
+    const actorId = await actor(ctx);
     return {
       packBalance: await packBalance(ctx, actorId),
       enabled: billingEnabled(),
       generationReady: generationReady(),
       checkout: checkoutMode(),
-      owner: role === "owner",
       verified: (await ctx.auth.getUserIdentity())?.emailVerified === true,
       used: !!(await trial(ctx, actorId)),
     };
@@ -85,10 +84,9 @@ async function start(
 export const preview = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { workspaceId, actorId, book } = await requireBook(ctx, bookId);
     if (!generationReady())
       throw new ConvexError("Book generation is temporarily unavailable.");
-    const book = owned(await ctx.db.get("books", bookId), workspaceId);
     if (
       book.edition !== "unpaid" ||
       book.status !== "draft" ||
@@ -136,10 +134,9 @@ export const illustrateSample = mutation({
     redraw: v.optional(v.boolean()),
   },
   handler: async (ctx, { bookId, revision, redraw }) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { actorId, book } = await requireBook(ctx, bookId);
     if (!generationReady())
       throw new ConvexError("Book generation is temporarily unavailable.");
-    const book = owned(await ctx.db.get("books", bookId), workspaceId);
     const testRedraws =
       process.env.CONVEX_SITE_URL === developmentSite
         ? (book.testSampleRedraws ?? 0)
@@ -203,10 +200,9 @@ export const purchase = { bookId: v.optional(v.id("books")), plan };
 export const abandon = internalMutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }) => {
-    const { workspaceId, role } = await requireWorkspace(ctx);
+    const { role, book } = await requireBook(ctx, bookId);
     if (role !== "owner")
-      throw new ConvexError("Only the workspace owner can purchase.");
-    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+      throw new ConvexError("Only the library owner can purchase.");
     const order = book.pendingOrder
       ? await ctx.db.get("orders", book.pendingOrder)
       : null;
@@ -220,18 +216,13 @@ export const reserve = internalMutation({
   handler: async (ctx, { bookId, plan }) => {
     if (!offers[plan].onSale)
       throw new ConvexError("This plan is not on sale.");
-    const pack = isPack(plan);
-    const account = pack
-      ? await ensureWorkspace(ctx)
-      : await requireWorkspace(ctx);
-    const { workspaceId, actorId } = account;
-    if (!pack && (!("role" in account) || account.role !== "owner"))
-      throw new ConvexError("Only the workspace owner can purchase.");
-    if (pack ? bookId !== undefined : !bookId)
-      throw new ConvexError("Invalid purchase.");
-    const book = bookId
-      ? owned(await ctx.db.get("books", bookId), workspaceId)
-      : null;
+    if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
+    const target = bookId ? await requireBook(ctx, bookId) : null;
+    if (target && target.role !== "owner")
+      throw new ConvexError("Only the library owner can purchase.");
+    const personal = await ensureWorkspace(ctx);
+    const { workspaceId, actorId } = target ?? personal;
+    const book = target?.book;
     const existing = book
       ? book.pendingOrder
         ? await ctx.db.get("orders", book.pendingOrder)

@@ -50,7 +50,7 @@ export function owned<T extends { workspaceId: Id<"workspaceAccounts"> }>(
 }
 export async function load(ctx: QueryCtx, { workspaceId, bookId }: BookScope) {
   if (!(await ctx.db.get("workspaceAccounts", workspaceId)))
-    throw new ConvexError("Workspace unavailable.");
+    throw new ConvexError("Library unavailable.");
   const book = owned(await ctx.db.get("books", bookId), workspaceId);
   const characters = await ctx.db
     .query("characters")

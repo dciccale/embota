@@ -120,7 +120,7 @@ export default function Page() {
   const { t } = useLanguage();
   const { bookId } = useParams<{ bookId: string }>();
   const { isAuthenticated } = useConvexAuth();
-  // Start the book and workspace queries together once Convex verifies the session.
+  // Start the book query with the page, once Convex verifies the session.
   const story = useQuery(api.books.get, isAuthenticated ? { bookId } : "skip");
   return (
     <Studio fallback={<BookLoading />}>

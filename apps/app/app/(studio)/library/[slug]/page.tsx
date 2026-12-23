@@ -1,14 +1,20 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
+import { useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { BookOpen, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { LoaderCircle, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { PackShop } from "@/components/billing";
+import {
+  BooksLoading,
+  LibraryHeading,
+  Shelf,
+} from "@/components/books-loading";
 import { useConfirmation } from "@/components/confirmation";
 import { generationStage, stages } from "@/components/generation-stage";
 import { useLanguage } from "@/components/language";
-import { Art, Studio, useAssets, useTask } from "@/components/studio";
+import { type Library, LibraryPage } from "@/components/library";
+import { Art, useAssets, useTask } from "@/components/studio";
 
 function Card({
   book,
@@ -115,61 +121,19 @@ function Card({
     </article>
   );
 }
-function LibraryHeading({ sharedName }: { sharedName?: string }) {
+function Books({ library }: { library: Library }) {
   const { t } = useLanguage();
-  return (
-    <div className="row heading">
-      <div>
-        <Link className="kicker" href="/workspaces">
-          {sharedName ? t("Shared library") : t("Your library")}{" "}
-          {t("· Switch or manage →")}
-        </Link>
-        <h1>{sharedName ?? t("My books")}</h1>
-      </div>
-      <Link className="button primary" href="/books/new">
-        <Plus size={18} /> {t("New book")}
-      </Link>
-    </div>
-  );
-}
-
-function BooksLoading() {
-  const { t } = useLanguage();
-  return (
-    <div
-      className="grid loading-shelf"
-      role="status"
-      aria-label={t("Loading books")}
-    >
-      {["sage", "honey", "peach", "sky"].map((color) => (
-        <div className="card" key={color} aria-hidden="true">
-          <div className={`library-cover skeleton ${color}`}>
-            <BookOpen size={44} strokeWidth={1.4} />
-          </div>
-          <div className="skeleton book-title-line" />
-          <div className="skeleton book-meta-line" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Library() {
-  const { t } = useLanguage();
-  const current = useQuery(api.workspaces.current, {});
   const { results, status, loadMore } = usePaginatedQuery(
     api.books.list,
-    {},
+    { workspaceId: library.workspaceId },
     { initialNumItems: 12 },
   );
   return (
     <>
-      <LibraryHeading
-        sharedName={current?.personal ? undefined : current?.name}
-      />
-      {current && <PackShop />}
+      <LibraryHeading library={library} />
+      <PackShop />
       {status === "LoadingFirstPage" ? (
-        <BooksLoading />
+        <Shelf />
       ) : !results.length ? (
         <div className="empty">
           <h2>{t("Start with a story.")}</h2>
@@ -178,7 +142,10 @@ function Library() {
               "Write for free, plan the pages and see your characters before you pay.",
             )}
           </p>
-          <Link className="button primary" href="/books/new">
+          <Link
+            className="button primary"
+            href={`/library/${library.slug}/new`}
+          >
             {t("Create my first book")}
           </Link>
         </div>
@@ -197,17 +164,10 @@ function Library() {
     </>
   );
 }
-export default function Home() {
+export default function Page() {
   return (
-    <Studio
-      fallback={
-        <>
-          <LibraryHeading />
-          <BooksLoading />
-        </>
-      }
-    >
-      <Library />
-    </Studio>
+    <LibraryPage fallback={<BooksLoading />}>
+      {(library) => <Books library={library} />}
+    </LibraryPage>
   );
 }

@@ -58,7 +58,7 @@ test("signed-out callbacks and invitations remain public and Studio pages stay p
   for (const path of [
     "/app",
     "/app/books/new",
-    "/app/workspaces",
+    "/app/library/the-family",
     "/app/sign-in-other",
   ]) {
     await proxy(auth, request(path));
@@ -78,7 +78,14 @@ test("return links stay in the Studio and never loop back into sign-in", () => {
   ]) {
     expect(studioDestination(url, origin)).toBe("/app");
   }
-  expect(studioDestination("/app/workspaces", origin)).toBe("/app/workspaces");
+  for (const path of [
+    "/app/new-library",
+    "/app/library/la-familia-garcia",
+    "/app/library/la-familia-garcia/new",
+    "/app/library/la-familia-garcia/settings",
+  ])
+    expect(studioDestination(path, origin)).toBe(path);
+  expect(studioDestination("/app/library/family/other", origin)).toBe("/app");
 });
 
 test("loading recovery preserves the destination, retries only once and skips callbacks", () => {

@@ -1,18 +1,13 @@
 "use client";
-import { useClerk, useUser } from "@clerk/nextjs";
 import { api } from "@embota/backend/api";
 import { copyKey, type Size } from "@embota/backend/artwork";
 import type { Doc } from "@embota/backend/dataModel";
-import { AccountMenu } from "@embota/ui/components/account-menu";
-import { useAction, useConvexAuth, useQuery } from "convex/react";
+import { useAction, useConvexAuth } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ConvexError } from "convex/values";
-import { BookOpen, Users } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
+import { BookOpen } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { websiteHome } from "@/auth-navigation";
-import { LanguageSwitcher, useLanguage } from "@/components/language";
+import { useLanguage } from "@/components/language";
 import { ClerkReady } from "./clerk-ready";
 import { ConfirmationProvider, useConfirmation } from "./confirmation";
 import { OpeningBook } from "./opening-book";
@@ -70,24 +65,6 @@ export function useUnsavedChanges(dirty: boolean) {
   }, [dirty, ask, t]);
 }
 
-function StudioAccount() {
-  const { lang } = useLanguage();
-  const { user } = useUser();
-  const { openUserProfile, signOut } = useClerk();
-  if (!user) return null;
-  const website = websiteHome(lang);
-  return (
-    <AccountMenu
-      from="studio"
-      website={website}
-      lang={lang}
-      user={user}
-      onProfile={() => openUserProfile()}
-      onSignOut={() => void signOut({ redirectUrl: website })}
-    />
-  );
-}
-
 export function Studio({
   children,
   fallback,
@@ -100,62 +77,23 @@ export function Studio({
     <OpeningBook>{t("Opening the Studio…")}</OpeningBook>
   );
   const auth = useConvexAuth();
-  const active = useQuery(
-    api.workspaces.current,
-    auth.isAuthenticated ? {} : "skip",
-  );
   return (
-    <>
-      <header>
-        <Link className="brand" href="/">
-          <Image
-            unoptimized
-            src="/app/embota.svg"
-            alt=""
-            width={49}
-            height={44}
-          />
-          embota
-        </Link>
-        <div className="row">
-          <Link className="library-link" href="/">
-            <BookOpen size={18} /> {t("Library")}
-          </Link>
-          <Link
-            className="workspace-link"
-            href="/workspaces"
-            title={t("Switch or manage workspaces")}
-          >
-            <Users size={16} />
-            <span>
-              {active?.personal
-                ? t("Personal library")
-                : (active?.name ?? t("Workspaces"))}
-            </span>
-          </Link>
-          <LanguageSwitcher />
-          <div className="studio-profile">
-            <StudioAccount />
-          </div>
-        </div>
-      </header>
-      <main>
-        <ClerkReady fallback={loading}>
-          {auth.isLoading || (auth.isAuthenticated && !active) ? (
-            loading
-          ) : auth.isAuthenticated ? (
-            <ConfirmationProvider key={active?.workspaceId}>
-              <div>{children}</div>
-            </ConfirmationProvider>
-          ) : (
-            <p>
-              {t("Sign in to open your library.")}{" "}
-              <a href="/app/sign-in">{t("Sign in ↗")}</a>
-            </p>
-          )}
-        </ClerkReady>
-      </main>
-    </>
+    <main>
+      <ClerkReady fallback={loading}>
+        {auth.isLoading ? (
+          loading
+        ) : auth.isAuthenticated ? (
+          <ConfirmationProvider>
+            <div>{children}</div>
+          </ConfirmationProvider>
+        ) : (
+          <p>
+            {t("Sign in to open your library.")}{" "}
+            <a href="/app/sign-in">{t("Sign in ↗")}</a>
+          </p>
+        )}
+      </ClerkReady>
+    </main>
   );
 }
 export function useTask() {

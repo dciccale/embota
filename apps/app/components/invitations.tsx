@@ -156,7 +156,7 @@ export function Invitations({
                 "&body=" +
                 encodeURIComponent(
                   t(
-                    "Join my workspace on Embota with this private link. Sign in with this email address.\n\n",
+                    "Join my library on Embota with this private link. Sign in with this email address.\n\n",
                   ) + link,
                 )
               }

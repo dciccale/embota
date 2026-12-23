@@ -3,68 +3,29 @@ import { api } from "@embota/backend/api";
 import { offers } from "@embota/backend/catalog";
 import { briefSchema } from "@embota/story-engine";
 import { useMutation, useQuery } from "convex/react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CompositionPicker } from "@/components/composition";
 import { useLanguage } from "@/components/language";
-import { OpeningBook } from "@/components/opening-book";
-import { Studio, useTask } from "@/components/studio";
+import { type Library, LibraryPage } from "@/components/library";
+import { BriefHeading, BriefLoading } from "@/components/new-book";
+import { useTask } from "@/components/studio";
 
-function BriefHeading({ privacy }: { privacy?: string }) {
-  const { t } = useLanguage();
-  return (
-    <div className="heading">
-      <span className="kicker">{t("New book")}</span>
-      <h1>{t("What’s your story?")}</h1>
-      <p>
-        {t(
-          "Describe your idea and the storyteller will write the story. If you’ve already written it, paste your manuscript and choose to keep your wording.",
-        )}
-      </p>
-      {privacy && <p>{privacy}</p>}
-      <Link className="edit-link" href="/sample">
-        {t("Try editing Dandy’s story →")}
-      </Link>
-    </div>
-  );
-}
-
-function BriefLoading() {
-  const { t } = useLanguage();
-  return (
-    <section className="new-book">
-      <BriefHeading />
-      <div className="card">
-        <OpeningBook>{t("Opening the editor…")}</OpeningBook>
-      </div>
-    </section>
-  );
-}
-
-export default function Brief() {
-  return (
-    <Studio fallback={<BriefLoading />}>
-      <BookForm />
-    </Studio>
-  );
-}
-function BookForm() {
+function BookForm({ library }: { library: Library }) {
   const { t, lang, label } = useLanguage();
-  const current = useQuery(api.workspaces.current, {});
   const billing = useQuery(api.billing.options, {});
   const create = useMutation(api.books.create),
     router = useRouter();
   const { busy, notice, run } = useTask();
-  if (!current || !billing) return <BriefLoading />;
+  if (!billing) return <BriefLoading />;
   return (
     <section className="new-book">
       <BriefHeading
         privacy={
-          current.personal
+          library.personal
             ? t("This book will be private.")
             : lang === "es"
-              ? `Todos los miembros de ${current.name} pueden ver y editar este libro y sus fotos de referencia.`
-              : `Everyone in ${current.name} can view and edit this book, including its reference photos.`
+              ? `Todos los miembros de ${library.name} pueden ver y editar este libro y sus fotos de referencia.`
+              : `Everyone in ${library.name} can view and edit this book, including its reference photos.`
         }
       />
       <form
@@ -81,7 +42,7 @@ function BookForm() {
             });
             const id = await create({
               ...spec,
-              workspaceId: current.workspaceId,
+              workspaceId: library.workspaceId,
               reviewStoryboard: form.has("review"),
               finishing: {
                 autoRepair: form.has("repair"),
@@ -208,5 +169,13 @@ function BookForm() {
         </button>
       </form>
     </section>
+  );
+}
+
+export default function Page() {
+  return (
+    <LibraryPage fallback={<BriefLoading />}>
+      {(library) => <BookForm library={library} />}
+    </LibraryPage>
   );
 }

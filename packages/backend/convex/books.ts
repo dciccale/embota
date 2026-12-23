@@ -26,9 +26,14 @@ import { packBalance, reserveRedraw } from "./redraws";
 import { brief, format, scene, tier } from "./schema";
 
 import {
-  currentWorkspace,
+  actor,
+  bookAccess,
   ensureWorkspace,
+  requireBook,
   requireWorkspace,
+  summary,
+  workspaceAccess,
+  workspaceArg,
 } from "./workspaces";
 
 const limiter = new RateLimiter(components.rateLimiter, {
@@ -47,11 +52,10 @@ function valid<T>(schema: z.ZodType<T>, value: unknown, message: string) {
 }
 const briefError = "Check your story, page count and book settings.";
 export const list = query({
-  args: { paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { paginationOpts }) => {
-    const current = await currentWorkspace(ctx);
+  args: { ...workspaceArg, paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { workspaceId, paginationOpts }) => {
+    const current = await workspaceAccess(ctx, workspaceId);
     if (!current) return { page: [], isDone: true, continueCursor: "" };
-    const { workspaceId } = current;
     const result = await ctx.db
       .query("books")
       .withIndex("by_workspaceId_updatedAt", (q) =>
@@ -109,15 +113,10 @@ function publicVersion({
 export const get = query({
   args: { bookId: v.string() },
   handler: async (ctx, a) => {
-    const current = await currentWorkspace(ctx);
+    const bookId = ctx.db.normalizeId("books", a.bookId);
+    const current = bookId && (await bookAccess(ctx, bookId));
     if (!current) return null;
     const { workspaceId } = current;
-    const bookId = ctx.db.normalizeId("books", a.bookId);
-    if (
-      !bookId ||
-      (await ctx.db.get("books", bookId))?.workspaceId !== workspaceId
-    )
-      return null;
     const story = await load(ctx, { bookId, workspaceId });
     const pending = story.book.pendingOrder
       ? await ctx.db.get("orders", story.book.pendingOrder)
@@ -128,6 +127,7 @@ export const get = query({
       .take(50);
     return {
       ...story,
+      library: summary(current),
       // Every open picture is waiting for the image service.
       inLine:
         pictures.length > 0 && pictures.every((p) => p.refused || !p.startedAt),
@@ -144,9 +144,11 @@ export const get = query({
 export const history = query({
   args: { pageId: v.id("pages"), paginationOpts: paginationOptsValidator },
   handler: async (ctx, a) => {
-    const { workspaceId } = await requireWorkspace(ctx);
-    const page = owned(await ctx.db.get("pages", a.pageId), workspaceId);
-    owned(await ctx.db.get("books", page.bookId), workspaceId);
+    await actor(ctx);
+    const page = await ctx.db.get("pages", a.pageId);
+    if (!page) throw new ConvexError("Book unavailable.");
+    const { workspaceId } = await requireBook(ctx, page.bookId);
+    owned(page, workspaceId);
     const versions = await ctx.db
       .query("pageVersions")
       .withIndex("by_pageId", (q) => q.eq("pageId", a.pageId))
@@ -160,10 +162,7 @@ export const history = query({
 });
 export const check = internalQuery({
   args: id,
-  handler: async (ctx, { bookId }) => {
-    const { workspaceId } = await requireWorkspace(ctx);
-    return owned(await ctx.db.get("books", bookId), workspaceId);
-  },
+  handler: async (ctx, { bookId }) => (await requireBook(ctx, bookId)).book,
 });
 export const create = mutation({
   args: {
@@ -174,11 +173,10 @@ export const create = mutation({
   },
   handler: async (ctx, a): Promise<Id<"books">> => {
     const personal = await ensureWorkspace(ctx);
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
-    if (workspaceId !== (a.workspaceId ?? personal.workspaceId))
-      throw new ConvexError(
-        "Workspace changed. Check where you want to create this book.",
-      );
+    const { workspaceId, actorId } = await requireWorkspace(
+      ctx,
+      a.workspaceId ?? personal.workspaceId,
+    );
     await limit(ctx, actorId);
     const spec = valid(briefSchema, a, briefError);
     const now = Date.now();
@@ -227,8 +225,7 @@ export const saveDraft = mutation({
     pagePlan: v.array(v.object({ caption: v.string(), scene: v.string() })),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
-    const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
+    const { actorId, book } = await requireBook(ctx, a.bookId);
     if (
       book.status !== "draft" ||
       book.edition !== "unpaid" ||
@@ -293,7 +290,7 @@ export const characters = mutation({
     ),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
     const { book, characters } = await load(ctx, {
       workspaceId,
       bookId: a.bookId,
@@ -346,7 +343,7 @@ export const savePages = mutation({
     ),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
     const { book, characters, pages } = await load(ctx, {
       bookId: a.bookId,
       workspaceId,
@@ -429,8 +426,7 @@ export const approve = mutation({
     drafts: v.boolean(),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
-    const book = owned(await ctx.db.get("books", a.bookId), workspaceId);
+    const { actorId, book } = await requireBook(ctx, a.bookId);
     const board = a.stage === "storyboard";
     if (book.pendingOrder) throw new ConvexError("Complete checkout first.");
     if (board && a.drafts && !canUseDrafts(book.edition))
@@ -457,7 +453,7 @@ export const approve = mutation({
 export const selectVersion = mutation({
   args: { ...id, versionId: v.id("pageVersions") },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { workspaceId, actorId } = await requireBook(ctx, a.bookId);
     const { book, pages } = await load(ctx, { bookId: a.bookId, workspaceId });
     const version = owned(
       await ctx.db.get("pageVersions", a.versionId),
@@ -594,7 +590,7 @@ const action = v.union(
 export const run = mutation({
   args: { ...id, action },
   handler: async (ctx, { bookId, action }): Promise<void> => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
+    const { workspaceId, actorId } = await requireBook(ctx, bookId);
     const context = { workspaceId, actorId, bookId };
     const story = await load(ctx, context);
     const { book, pages } = story;

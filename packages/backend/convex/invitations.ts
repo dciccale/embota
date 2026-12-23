@@ -13,12 +13,12 @@ import {
 import { appOrigin } from "./access";
 import {
   actor,
-  currentWorkspace,
   deleted,
   ensureWorkspace,
   role,
   sharedAccess,
   teams,
+  workspaceAccess,
   workspaceArg,
 } from "./workspaces";
 
@@ -61,13 +61,8 @@ async function verifiedEmail(ctx: QueryCtx) {
 export const pending = query({
   args: { ...workspaceArg, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { workspaceId, paginationOpts }) => {
-    const active = await currentWorkspace(ctx);
-    if (
-      !active ||
-      active.workspaceId !== workspaceId ||
-      active.personal ||
-      active.role === "member"
-    )
+    const active = await workspaceAccess(ctx, workspaceId);
+    if (!active || active.personal || active.role === "member")
       return { page: [], isDone: true, continueCursor: "" };
     const result = await teams.listPendingInvites(
       ctx,
@@ -215,7 +210,7 @@ export const accept = mutation({
     if (result.teamPublicId !== account.teamPublicId)
       throw new ConvexError(invalid);
     await ctx.db.delete("invitationRoutes", record._id);
-    return { workspaceId: account._id, name: state.teamName };
+    return { slug: state.teamSlug };
   },
 });
 

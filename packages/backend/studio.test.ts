@@ -121,6 +121,14 @@ async function savedVersions(
     ),
   );
 }
+type User = ReturnType<
+  ReturnType<typeof convexTest<typeof schema.tables>>["withIdentity"]
+>;
+// The books in this person's own library.
+async function shelf(who: Pick<User, "query" | "mutation">) {
+  const workspaceId = await who.mutation(api.workspaces.ensure, {});
+  return who.query(api.books.list, { workspaceId, paginationOpts });
+}
 function setup() {
   const t = convexTest(schema, modules);
   teams.register(t);
@@ -239,7 +247,7 @@ describe("Book studio", () => {
     const seen: string[] = [];
     async function record() {
       const story = await get();
-      const library = await owner.query(api.books.list, { paginationOpts });
+      const library = await shelf(owner);
       expect(library.page[0]?.activity).toBe(story?.book.activity);
       expect(library.page[0]).not.toHaveProperty("narration");
       seen.push(story?.book.activity ?? "idle");
@@ -289,8 +297,7 @@ describe("Book studio", () => {
     const { owner, flush, t } = group();
     const bookId = await owner.mutation(api.books.create, brief);
     const remove = () => owner.mutation(api.assets.remove, { bookId });
-    const card = async () =>
-      (await owner.query(api.books.list, { paginationOpts })).page[0];
+    const card = async () => (await shelf(owner)).page[0];
     expect((await card())?.canDelete).toBe(true);
     for (const status of [
       "generating_bible",
@@ -375,10 +382,7 @@ describe("Book studio", () => {
       bookId,
       plan: "pro",
     });
-    expect(
-      (await owner.query(api.books.list, { paginationOpts })).page[0]
-        ?.canDelete,
-    ).toBe(false);
+    expect((await shelf(owner)).page[0]?.canDelete).toBe(false);
     await expect(owner.mutation(api.assets.remove, { bookId })).rejects.toThrow(
       "Cancel checkout",
     );
@@ -1301,10 +1305,9 @@ describe("Book studio", () => {
   });
   test("a workspace stays open during checkout and closes after it is canceled", async () => {
     const { owner, open, pay } = checkout();
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "Family",
     });
-    await owner.mutation(api.workspaces.select, { workspaceId });
     const bookId = await owner.mutation(api.books.create, {
       ...brief,
       workspaceId,
@@ -1392,7 +1395,7 @@ describe("Book studio", () => {
   });
   test("email delivery is opt-in and reports failure without losing the manual link", async () => {
     const { owner, member } = group();
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "Family books",
     });
     const send = (email: string) =>
@@ -1448,7 +1451,7 @@ describe("Book studio", () => {
   });
   test("invitations bind a verified recipient, rotate and expire, and cannot restore access", async () => {
     const { owner, member, person } = group();
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "Picture books",
     });
     const request = { email: "sam@example.com", role: "member" } as const;
@@ -1518,7 +1521,7 @@ describe("Book studio", () => {
   test("workspace isolation, admin boundaries, role changes and ownership transfer", async () => {
     const { owner, admin, member, person, flush } = group();
     const personal = await owner.mutation(api.workspaces.ensure, {});
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "The library",
     });
     const invite = async (
@@ -1567,8 +1570,8 @@ describe("Book studio", () => {
       ).page.every((m) => !m.email),
     ).toBe(true);
     await expect(
-      owner.mutation(api.books.create, { ...brief, workspaceId: personal }),
-    ).rejects.toThrow();
+      member.mutation(api.books.create, { ...brief, workspaceId: personal }),
+    ).rejects.toThrow("Library unavailable");
     const bookId = await owner.mutation(api.books.create, {
       ...brief,
       workspaceId,
@@ -1580,14 +1583,7 @@ describe("Book studio", () => {
     await expect(
       member.mutation(api.assets.remove, { bookId }),
     ).rejects.toThrow();
-    await owner.mutation(api.workspaces.select, { workspaceId: personal });
-    expect(await owner.query(api.books.get, { bookId })).toBeNull();
-    await expect(invite("eve@example.com", "member")).rejects.toThrow();
-    await owner.mutation(api.workspaces.select, { workspaceId });
-    await owner.mutation(api.workspaces.setDefault, { workspaceId });
-    expect((await owner.query(api.workspaces.current, {}))?.isDefault).toBe(
-      true,
-    );
+    expect(await person("eve").query(api.books.get, { bookId })).toBeNull();
     const pending = await invite("eve@example.com", "member", admin);
     await owner.mutation(api.workspaces.changeRole, {
       workspaceId,
@@ -1626,12 +1622,73 @@ describe("Book studio", () => {
     expect(await owner.query(api.books.get, { bookId })).toBeNull();
     expect(images.size).toBe(0);
   });
+  test("each library and book opens by its own link, whichever library was opened last", async () => {
+    const { owner, member, person } = group();
+    const personal = await owner.mutation(api.workspaces.ensure, {});
+    const { workspaceId, slug } = await owner.mutation(api.workspaces.create, {
+      name: "La familia García",
+    });
+    expect(slug).toBe("la-familia-garcia");
+    const { token } = await owner.action(api.invitations.invite, {
+      workspaceId,
+      request: { email: "sam@example.com", role: "member" },
+      sendEmail: false,
+    });
+    expect(await member.mutation(api.invitations.accept, { token })).toEqual({
+      slug,
+    });
+    const shared = await owner.mutation(api.books.create, {
+      ...brief,
+      workspaceId,
+    });
+    const mine = await owner.mutation(api.books.create, brief);
+    // The member last opened the personal library, then follows a shared link.
+    await member.mutation(api.workspaces.select, {
+      workspaceId: await member.mutation(api.workspaces.ensure, {}),
+    });
+    expect(await member.query(api.workspaces.current, {})).toMatchObject({
+      personal: true,
+    });
+    expect(
+      (await member.query(api.books.get, { bookId: shared }))?.library,
+    ).toMatchObject({ slug, role: "member", personal: false });
+    expect(await member.query(api.workspaces.get, { slug })).toMatchObject({
+      workspaceId,
+      name: "La familia García",
+    });
+    expect(await member.query(api.books.get, { bookId: mine })).toBeNull();
+    // Two libraries stay open side by side, for example in two tabs.
+    const ids = async (workspaceId: Id<"workspaceAccounts">) =>
+      (
+        await owner.query(api.books.list, { workspaceId, paginationOpts })
+      ).page.map((b) => b._id);
+    expect(await ids(workspaceId)).toEqual([shared]);
+    expect(await ids(personal)).toEqual([mine]);
+    // Opening a link only works for members.
+    const eve = person("eve");
+    expect(await eve.query(api.workspaces.get, { slug })).toBeNull();
+    expect(await eve.query(api.books.get, { bookId: shared })).toBeNull();
+    const own = (
+      await owner.query(api.workspaces.list, { paginationOpts })
+    ).page.find((l) => l.personal);
+    if (!own) throw Error("Missing personal library");
+    expect(
+      await member.query(api.workspaces.get, { slug: own.slug }),
+    ).toBeNull();
+    // Losing access falls back to the personal library.
+    await member.mutation(api.workspaces.select, { workspaceId });
+    await member.mutation(api.workspaces.leave, { workspaceId });
+    expect(await member.query(api.workspaces.get, { slug })).toBeNull();
+    expect(await member.query(api.workspaces.current, {})).toMatchObject({
+      personal: true,
+    });
+  });
   test("the Clerk deletion job transfers shared work to admins and purges empty teams", async () => {
     const { t, owner, admin, member, flush } = group();
-    const empty = await owner.mutation(api.workspaces.create, {
+    const { workspaceId: empty } = await owner.mutation(api.workspaces.create, {
       name: "Empty",
     });
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "Family",
     });
     for (const [who, email, role] of [
@@ -1684,11 +1741,11 @@ describe("Book studio", () => {
     await t.run((ctx) =>
       client.deleteTeam(ctx, "user_1", account.teamPublicId),
     );
-    await expect(
-      user.query(api.books.list, { paginationOpts }),
-    ).rejects.toThrow("Workspace unavailable");
+    expect(
+      await user.query(api.books.list, { workspaceId: first, paginationOpts }),
+    ).toMatchObject({ page: [], isDone: true });
     await expect(user.mutation(api.books.create, brief)).rejects.toThrow(
-      "Workspace unavailable",
+      "Library unavailable",
     );
   });
 
@@ -1708,7 +1765,6 @@ describe("Book studio", () => {
         userId: "user_1",
         role: "member",
       });
-      await client.setActiveTeam(ctx, "user_1", team.teamSlug);
       const workspaceId = await ctx.db.insert("workspaceAccounts", {
         kind: { type: "shared" },
         createdBy: "user_2",
@@ -1737,18 +1793,14 @@ describe("Book studio", () => {
     const key = prefix(shared) + "cover.jpg";
     images.set(key, new Uint8Array([1]));
     expect(
-      (await user.query(api.books.list, { paginationOpts })).page.map(
-        (b) => b._id,
-      ),
+      (
+        await user.query(api.books.list, {
+          workspaceId: shared.workspaceId,
+          paginationOpts,
+        })
+      ).page.map((b) => b._id),
     ).toEqual([shared.bookId]);
-    await user.mutation(api.workspaces.select, { workspaceId: personal });
-    const otherPersonal = await other.mutation(api.workspaces.ensure, {});
-    await other.mutation(api.workspaces.select, { workspaceId: otherPersonal });
-    expect(
-      (await user.query(api.books.list, { paginationOpts })).page.map(
-        (b) => b._id,
-      ),
-    ).toEqual([mine]);
+    expect((await shelf(user)).page.map((b) => b._id)).toEqual([mine]);
     await expect(
       user.action(api.assets.sign, { bookId: mine, keys: [sheet] }),
     ).rejects.toThrow();
@@ -2534,7 +2586,7 @@ describe("Book studio", () => {
   test("another member cannot spend a pack and a free sample cannot use it", async () => {
     const { owner, t, member } = checkout();
     await owner.mutation(api.workspaces.ensure, {});
-    const workspaceId = await owner.mutation(api.workspaces.create, {
+    const { workspaceId } = await owner.mutation(api.workspaces.create, {
       name: "Shared",
     });
     const { token } = await owner.action(api.invitations.invite, {

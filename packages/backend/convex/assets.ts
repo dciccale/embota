@@ -15,7 +15,7 @@ import { workflow } from "./jobs";
 import { packBalance, settleRedraw } from "./redraws";
 import { bookScope } from "./schema";
 import { fileName, prefix, storage, validateKey } from "./storage";
-import { requireWorkspace } from "./workspaces";
+import { requireBook } from "./workspaces";
 export const sign = action({
   args: { bookId: v.id("books"), keys: v.array(v.string()) },
   handler: async (ctx, { bookId, keys }): Promise<Record<string, string>> => {
@@ -80,10 +80,8 @@ export const checkCharacter = internalMutation({
     key: v.optional(v.string()),
   },
   handler: async (ctx, a) => {
-    const { workspaceId, actorId } = await requireWorkspace(ctx);
-    if (a.workspaceId !== workspaceId)
-      throw new ConvexError("Workspace unavailable.");
-    const book = owned(await ctx.db.get("books", a.bookId), a.workspaceId);
+    const { book, actorId } = await requireBook(ctx, a.bookId);
+    owned(book, a.workspaceId);
     const c = owned(
       await ctx.db.get("characters", a.characterId),
       a.workspaceId,
@@ -164,11 +162,10 @@ async function freezeBook(ctx: MutationCtx, book: Doc<"books">) {
 export const remove = mutation({
   args: { bookId: v.id("books") },
   handler: async (ctx, { bookId }): Promise<void> => {
-    const { workspaceId, actorId, role } = await requireWorkspace(ctx);
-    const book = owned(await ctx.db.get("books", bookId), workspaceId);
+    const { workspaceId, actorId, role, book } = await requireBook(ctx, bookId);
     if (role === "member" && book.createdBy !== actorId)
       throw new ConvexError(
-        "Only the author or a workspace manager can delete this book.",
+        "Only the author or a library manager can delete this book.",
       );
     const reason = deletionBlock(book);
     if (reason) throw new ConvexError(reason);

@@ -321,25 +321,13 @@ body:has(dialog[open]) {
   overflow-wrap: anywhere;
 }
 
-/* Workspace settings */
-.workspace-layout {
-  margin-top: 40px;
-  display: grid;
-  grid-template-columns: minmax(255px, 30%) minmax(0, 1fr);
-  gap: clamp(18px, 3vw, 44px);
-  align-items: start;
+/* Libraries */
+.library-settings {
+  width: min(100%, 860px);
+  margin: 40px auto 0;
 }
-.library-picker nav {
-  display: grid;
-  gap: 6px;
-}
-.library-picker h2,
-.workspace-detail h2 {
+.library-settings h2 {
   font-size: 1.65rem;
-}
-.library-picker form {
-  border-top: 1px solid var(--rule);
-  padding-top: 20px;
 }
 .workspace-link,
 .person,
@@ -361,6 +349,38 @@ body:has(dialog[open]) {
   white-space: nowrap;
   max-width: min(28vw, 210px);
 }
+.library-menu {
+  width: min(320px, calc(100vw - 20px));
+  max-height: min(70dvh, 520px);
+  overflow-y: auto;
+  margin: 6px 0;
+  /* Browsers without anchors place it under the header. */
+  inset: 84px 10px auto auto;
+  padding: 6px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  box-shadow: 0 8px 30px #19374b1a;
+}
+@supports (position-area: bottom) {
+  .library-menu {
+    inset: auto;
+    position-area: bottom span-left;
+  }
+}
+.library-menu > div {
+  border-top: 1px solid var(--rule);
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.library-menu > * {
+  display: grid;
+  gap: 2px;
+}
+.library-menu a:hover {
+  background: #eaf3ef;
+}
 .workspace-option {
   display: grid;
   grid-template-columns: auto 1fr auto;
@@ -380,7 +400,8 @@ body:has(dialog[open]) {
 .invite-result {
   background: #e8f2e7;
 }
-.workspace-layout small,
+.library-settings small,
+.library-menu small,
 .quiet {
   color: var(--secondary);
   font-size: 0.9rem;
@@ -388,41 +409,44 @@ body:has(dialog[open]) {
   font-weight: 400;
   line-height: 1.55;
 }
-.workspace-layout p,
+.library-settings p,
 .invitation-page p {
   margin: 0;
 }
 .workspace-option small {
-  text-transform: capitalize;
+  font-size: 0.8rem;
+}
+.workspace-option small:first-letter {
+  text-transform: uppercase;
 }
 .workspace-intro {
   background: #f4efd9;
 }
-.workspace-detail h1,
+.library-settings h1,
 .invitation-page h1 {
   font-size: clamp(2rem, 4vw, 3.8rem);
 }
-.workspace-detail details[open] > * + * {
+.library-settings details[open] > * + * {
   margin-top: 16px;
 }
-.workspace-detail summary {
+.library-settings summary {
   font-size: 1rem;
 }
 .inline-form {
   flex-wrap: wrap;
   align-items: end;
 }
-.workspace-layout .inline-form label {
+.library-settings .inline-form label {
   min-width: 0;
 }
-.workspace-layout .inline-form label:first-child {
+.library-settings .inline-form label:first-child {
   flex: 1 1 200px;
 }
-.workspace-layout button,
-.workspace-layout .button {
+.library-settings button,
+.library-settings .button {
   font-size: 0.875rem;
 }
-.workspace-layout .danger {
+.library-settings .danger {
   color: #96341c;
 }
 .member-line {
@@ -463,12 +487,14 @@ body:has(dialog[open]) {
   padding: clamp(20px, 4vw, 40px);
 }
 @media (max-width: 820px) {
-  .workspace-layout {
-    grid-template-columns: minmax(0, 1fr);
+  .library-settings {
     margin-top: 24px;
   }
-  .workspace-layout .card {
+  .library-settings .card {
     padding: 18px;
+  }
+  .library-menu {
+    margin-inline: 10px;
   }
   header {
     height: auto;

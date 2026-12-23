@@ -1,6 +1,8 @@
 # Embota backend
 
-Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. The server resolves the selected workspace from the session and checks membership. Select the workspace name in the header to create, switch or manage workspaces. Choosing a default sets the fallback when the selected workspace becomes unavailable.
+Clerk identifies the person who signs in. The studio creates a personal workspace through `@clipin/convex-teams` on first sign-in. The studio calls a workspace a library. Each library has an address, `/app/library/<slug>`, with `/new` and `/settings` below it. Renaming a library keeps its address. Books keep `/app/books/<bookId>` in every library.
+
+Functions take a workspace ID or a book ID and check the live membership of that workspace. `requireBook` finds the workspace from the book, so a book link works for every member. `workspaces.select` stores the library used last. It decides what `/app` opens and never grants access.
 
 The workspace owns books, characters, pages, versions, exports and usage. Each workflow records who started it. R2 keys use `workspaces/<workspaceId>/books/<bookId>/`. Signed read links expire within one hour. The browser refreshes links before expiry.
 
@@ -30,11 +32,11 @@ Automatic delivery is optional. Configure the following variables in Convex to u
 
 ## Shared workspace permissions
 
-| Role   | Permissions                                                                                                    |
-| ------ | -------------------------------------------------------------------------------------------------------------- |
-| Member | View, create, edit and export shared books, access reference photos, delete their own books and leave          |
-| Admin  | Member permissions plus renaming, managing regular members and their invitations, and deleting any shared book |
-| Owner  | All admin permissions plus managing admins, transferring ownership and closing the workspace                   |
+| Role   | Permissions                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------- |
+| Member | View, create, edit and export shared books, access reference photos, delete their own books and leave           |
+| Admin  | Member permissions plus renaming, managing regular members and their invitations, and deleting any shared book  |
+| Owner  | All admin permissions plus buying book plans, managing admins, transferring ownership and closing the workspace |
 
 Transfer ownership before leaving a workspace. The former owner becomes an admin. If Clerk deletes an owner’s account directly, Embota transfers each shared workspace to its longest-standing active admin or, if needed, its longest-standing active member. It closes workspaces with no remaining members. The signed webhook also closes the personal team and schedules removal of its books and files. Embota keeps the deleted Clerk subject to prevent stale sessions from creating another workspace.
 

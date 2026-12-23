@@ -74,13 +74,13 @@ function Join({ token }: { token: string }) {
         disabled={task.busy}
         onClick={() =>
           task.run(async () => {
-            await accept({ token });
+            const { slug } = await accept({ token });
             sessionStorage.removeItem(key);
-            router.replace("/");
+            router.replace(`/library/${slug}`);
           })
         }
       >
-        {t("Join workspace")}
+        {t("Join library")}
       </button>
     </>
   );
@@ -109,7 +109,7 @@ export default function Invitation() {
         <LanguageSwitcher />
       </div>
       <section className="card stack">
-        <span className="kicker">{t("Workspace invitation")}</span>
+        <span className="kicker">{t("Library invitation")}</span>
         {token === undefined || isLoading ? (
           <ClerkReady fallback={<Waiting />}>
             <Waiting />
@@ -123,7 +123,7 @@ export default function Invitation() {
             <h1>{t("Write together")}</h1>
             <p>
               {t(
-                "Sign in or create an account with the email address that received the invitation. You’ll review the workspace before joining.",
+                "Sign in or create an account with the email address that received the invitation. You’ll see the library before joining.",
               )}
             </p>
             <a

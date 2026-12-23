@@ -77,13 +77,13 @@ const spanish = {
     ". Podrás editar libros compartidos. Tu biblioteca personal seguirá siendo privada.",
   "Use the address that received this invitation. You can switch accounts from your profile above.":
     "Usa la dirección que recibió esta invitación. Puedes cambiar de cuenta desde tu perfil, arriba.",
-  "Join workspace": "Unirme al espacio de trabajo",
-  "Workspace invitation": "Invitación a un espacio de trabajo",
+  "Join library": "Unirme a la biblioteca",
+  "Library invitation": "Invitación a una biblioteca",
   "Open the complete invitation link you received.":
     "Abre el enlace completo de la invitación que recibiste.",
   "Write together": "Escribid juntos",
-  "Sign in or create an account with the email address that received the invitation. You’ll review the workspace before joining.":
-    "Inicia sesión o crea una cuenta con la dirección de correo que recibió la invitación. Podrás revisar el espacio de trabajo antes de unirte.",
+  "Sign in or create an account with the email address that received the invitation. You’ll see the library before joining.":
+    "Inicia sesión o crea una cuenta con la dirección de correo que recibió la invitación. Verás la biblioteca antes de unirte.",
   "Sign in": "Iniciar sesión",
   "Create an account": "Crear una cuenta",
   "Cancel and return to Embota": "Cancelar y volver a Embota",
@@ -103,7 +103,6 @@ const spanish = {
   "Delete book": "Eliminar libro",
   "Shared library": "Biblioteca compartida",
   "Your library": "Tu biblioteca",
-  "· Switch or manage →": "· Cambiar o gestionar →",
   "My books": "Mis libros",
   "Loading books": "Cargando libros",
   "Start with a story.": "Empieza con una historia.",
@@ -118,51 +117,46 @@ const spanish = {
     "Prueba a editar una viñeta o cambiar el pañuelo de Dandy. Los cambios se mantienen hasta que salgas. Tu muestra gratuita seguirá disponible.",
   "Reset sample": "Restablecer ejemplo",
   "Start my book →": "Empezar mi libro →",
-  Workspaces: "Espacios de trabajo",
-  "Switch workspace": "Cambiar de espacio de trabajo",
-  Private: "Privada",
-  " · Default": " · Predeterminado",
+  "Switch library": "Cambiar de biblioteca",
   "Show more": "Ver más",
-  "New shared workspace": "Nuevo espacio compartido",
+  "New shared library": "Nueva biblioteca compartida",
   "The García family": "La familia García",
-  "Create workspace": "Crear espacio de trabajo",
+  "Create library": "Crear biblioteca",
   People: "Personas",
-  "Members can create, edit and export all books in this workspace. They can delete their own books. Admins can also rename the workspace, manage members and delete any book. Only the owner can assign roles, transfer ownership or delete the workspace.":
-    "Los miembros pueden crear, editar y exportar todos los libros de este espacio y eliminar los suyos. Los administradores también pueden cambiar el nombre del espacio, gestionar los miembros y eliminar cualquier libro. Solo el propietario puede asignar roles, transferir la propiedad o eliminar el espacio.",
+  "Members can create, edit and export all books in this library. They can delete their own books. Admins can also rename the library, manage members and delete any book. Only the owner can buy plans for its books, assign roles, transfer ownership or delete the library.":
+    "Los miembros pueden crear, editar y exportar todos los libros de esta biblioteca y eliminar los suyos. Los administradores también pueden cambiar el nombre de la biblioteca, gestionar los miembros y eliminar cualquier libro. Solo el propietario puede comprar planes para sus libros, asignar roles, transferir la propiedad o eliminar la biblioteca.",
   " (you)": " (tú)",
   "Role for ": "Rol de ",
   Member: "Miembro",
   Admin: "Administrador",
-  "You’ll become an admin. Only the new owner will be able to transfer ownership or delete the workspace.":
-    "Pasarás a ser administrador. Solo el nuevo propietario podrá transferir la propiedad o eliminar el espacio.",
+  "You’ll become an admin. Only the new owner will be able to transfer ownership or delete the library.":
+    "Pasarás a ser administrador. Solo el nuevo propietario podrá transferir la propiedad o eliminar la biblioteca.",
   "Transfer ownership": "Transferir la propiedad",
   Transfer: "Transferir",
-  "They’ll lose access to this workspace. Their books will stay here.":
-    "Perderá el acceso a este espacio. Sus libros se quedarán aquí.",
+  "They’ll lose access to this library. Their books will stay here.":
+    "Perderá el acceso a esta biblioteca. Sus libros se quedarán aquí.",
   "Remove member": "Quitar miembro",
   Remove: "Quitar",
   "More people": "Más personas",
   "Only you": "Solo tú",
-  " · Default workspace": " · Espacio predeterminado",
-  "Only you can open these books. Create a shared workspace to write with others. Your private books stay here.":
-    "Solo tú puedes abrir estos libros. Crea un espacio compartido para escribir con otras personas. Tus libros privados se quedarán aquí.",
+  "Only you can open these books. Create a shared library to write with others. Your private books stay here.":
+    "Solo tú puedes abrir estos libros. Crea una biblioteca compartida para escribir con otras personas. Tus libros privados se quedarán aquí.",
   "Everyone here can see the books, character references and photos in this library. Your personal library stays private.":
     "Todos los miembros pueden ver los libros, las referencias de personajes y las fotos de esta biblioteca. Tu biblioteca personal sigue siendo privada.",
   "Open books": "Abrir libros",
-  "Make default": "Establecer como predeterminado",
-  "Rename workspace": "Cambiar el nombre del espacio",
-  "Workspace name": "Nombre del espacio",
+  "Rename library": "Cambiar el nombre de la biblioteca",
+  "Library name": "Nombre de la biblioteca",
   "Save name": "Guardar nombre",
-  "Delete workspace": "Eliminar espacio de trabajo",
+  "Delete library": "Eliminar biblioteca",
   "This permanently removes all books, artwork and exports for everyone. Transfer ownership first if you only want to leave.":
     "Se eliminarán definitivamente todos los libros, ilustraciones y archivos exportados para todos los miembros. Si solo quieres salir, transfiere primero la propiedad.",
   "Type “": "Escribe «",
   "” to confirm": "» para confirmar",
-  "Delete workspace and books": "Eliminar el espacio y los libros",
-  "You’ll lose access to this workspace. Your books will stay here.":
-    "Perderás el acceso a este espacio. Tus libros se quedarán aquí.",
-  "Leave workspace": "Salir del espacio",
-  "Opening workspaces…": "Abriendo espacios de trabajo…",
+  "Delete library and books": "Eliminar la biblioteca y sus libros",
+  "You’ll lose access to this library. Your books will stay here.":
+    "Perderás el acceso a esta biblioteca. Tus libros se quedarán aquí.",
+  "Leave library": "Salir de la biblioteca",
+  "Opening library…": "Abriendo la biblioteca…",
   "We couldn't open your library.": "No hemos podido abrir tu biblioteca.",
   "Try again": "Volver a intentarlo",
   "Opening the Studio…": "Abriendo el estudio…",
@@ -194,8 +188,8 @@ const spanish = {
   "Illustrate my sample": "Ilustrar mi muestra",
   "Plan my book for free": "Planificar mi libro gratis",
   "See paid plans": "Ver planes de pago",
-  "Only the workspace owner can purchase.":
-    "Solo el propietario del espacio puede comprar.",
+  "Only the library owner can purchase.":
+    "Solo el propietario de la biblioteca puede comprar.",
   "Verify your email for an illustrated preview.":
     "Verifica tu correo para ver una muestra ilustrada.",
   "One free preview · No card needed": "Una muestra gratuita · Sin tarjeta",
@@ -465,7 +459,7 @@ const spanish = {
   "Private invitation link": "Enlace privado de invitación",
   Copied: "Copiado",
   "Copy link": "Copiar enlace",
-  "Join my workspace on Embota with this private link. Sign in with this email address.\n\n":
+  "Join my library on Embota with this private link. Sign in with this email address.\n\n":
     "Únete a mi espacio de trabajo en Embota con este enlace privado. Inicia sesión con esta dirección de correo.\n\n",
   "Open email draft": "Abrir borrador de correo",
   Done: "Listo",
@@ -612,8 +606,6 @@ const spanish = {
   "You’ll lose any changes that haven’t been saved.":
     "Perderás los cambios que no hayas guardado.",
   "Discard and leave": "Descartar y salir",
-  Library: "Biblioteca",
-  "Switch or manage workspaces": "Cambiar o gestionar espacios de trabajo",
   "Sign in to open your library.": "Inicia sesión para abrir tu biblioteca.",
   "Sign in ↗": "Iniciar sesión ↗",
   "Please try again.": "Vuelve a intentarlo.",
@@ -762,8 +754,8 @@ const spanish = {
     "Describe cada personaje con entre 1 y 1.000 caracteres.",
   "Add illustration notes to every panel, then check the text and speakers.":
     "Añade notas de ilustración a todas las viñetas y revisa los textos y quién habla.",
-  "Finish or cancel the open checkout in this workspace before closing it.":
-    "Termina o cancela la compra pendiente de este espacio antes de cerrarlo.",
+  "Finish or cancel the open checkout in this library before closing it.":
+    "Termina o cancela la compra pendiente de esta biblioteca antes de eliminarla.",
   "Finish or cancel the current checkout first.":
     "Termina o cancela primero la compra actual.",
   "Your manuscript doesn’t fit in this book. Add pages, choose another composition or let the storyteller adapt it.":
@@ -779,6 +771,27 @@ const spanish = {
   "Checkout no longer available.": "Esta compra ya no está disponible.",
   "Describe the change in 1 to 1,000 characters.":
     "Describe el cambio con entre 1 y 1.000 caracteres.",
+  Books: "Libros",
+  Libraries: "Bibliotecas",
+  "People and settings": "Personas y ajustes",
+  "Make books together": "Cread libros juntos",
+  "A shared library is a shelf for your family or friends. Everyone you invite can read and edit its books. Your personal library stays private.":
+    "Una biblioteca compartida es una estantería para tu familia o tus amigos. Las personas que invites pueden leer y editar sus libros. Tu biblioteca personal sigue siendo privada.",
+  "You can’t open this library": "No puedes abrir esta biblioteca",
+  "Check that you signed in with the invited account, or ask the owner for a new invitation.":
+    "Comprueba que has iniciado sesión con la cuenta invitada o pide otra invitación al propietario.",
+  "Go to my books": "Ir a mis libros",
+  "Library unavailable.": "Esta biblioteca no está disponible.",
+  "You cannot make that change in this library.":
+    "No puedes hacer ese cambio en esta biblioteca.",
+  "Choose a different library name of up to 64 characters.":
+    "Elige otro nombre de hasta 64 caracteres para la biblioteca.",
+  "Only the author or a library manager can delete this book.":
+    "Solo pueden eliminar este libro su autor o quien administra la biblioteca.",
+  "Enter another person's email address.": "Escribe el correo de otra persona.",
+  "This person is already a member.": "Esta persona ya es miembro.",
+  "Check pending invitations. You can replace an existing link there.":
+    "Revisa las invitaciones pendientes. Ahí puedes sustituir un enlace.",
 };
 
 export type Message = keyof typeof spanish;

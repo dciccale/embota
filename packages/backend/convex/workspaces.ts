@@ -38,51 +38,89 @@ export async function actor(ctx: QueryCtx) {
   return identity.subject;
 }
 
-async function authorize(
+// Check the live membership. Returns null when this person cannot open it.
+async function access(
   ctx: QueryCtx,
-  account: Doc<"workspaceAccounts">,
+  account: Doc<"workspaceAccounts"> | null,
   actorId: string,
 ) {
+  if (!account) return null;
+  const personal = account.kind.type === "personal";
   const team = await teams.getTeamState(ctx, account.teamPublicId);
   if (
     team?.status !== "active" ||
     (account.kind.type === "personal" &&
       (account.kind.userId !== actorId || team.ownerUserId !== actorId))
   )
-    throw new ConvexError("Workspace unavailable.");
+    return null;
   const member = await teams.getTeamBySlug(ctx, actorId, team.teamSlug);
   if (
     member?.teamPublicId !== account.teamPublicId ||
-    (account.kind.type === "personal" && member.role !== "owner") ||
+    (personal && member.role !== "owner") ||
     !member.access.canWrite
   )
-    throw new ConvexError("Workspace unavailable.");
+    return null;
   return {
     workspaceId: account._id,
     actorId,
     role: member.role,
     name: member.name,
-    personal: account.kind.type === "personal",
+    personal,
     slug: member.slug,
-    teamId: member.teamId,
-    teamPublicId: member.teamPublicId,
-    isDefault: member.isDefaultTeam,
   };
 }
 
-export async function currentWorkspace(ctx: QueryCtx) {
+export async function workspaceAccess(
+  ctx: QueryCtx,
+  id: Id<"workspaceAccounts">,
+) {
   const actorId = await actor(ctx);
-  const selected = await teams.getActiveTeam(ctx, actorId);
-  const account = selected
-    ? await accountForTeam(ctx, selected.teamPublicId)
-    : await personalAccount(ctx, actorId);
-  return account ? authorize(ctx, account, actorId) : null;
+  return access(ctx, await ctx.db.get("workspaceAccounts", id), actorId);
 }
 
-export async function requireWorkspace(ctx: QueryCtx) {
-  const current = await currentWorkspace(ctx);
-  if (!current) throw new ConvexError("Workspace unavailable.");
-  return current;
+export async function requireWorkspace(
+  ctx: QueryCtx,
+  id: Id<"workspaceAccounts">,
+) {
+  const found = await workspaceAccess(ctx, id);
+  if (!found) throw new ConvexError("Library unavailable.");
+  return found;
+}
+
+// A book link works from any library, so the book decides which one to check.
+export async function bookAccess(ctx: QueryCtx, bookId: Id<"books">) {
+  const actorId = await actor(ctx);
+  const book = await ctx.db.get("books", bookId);
+  if (!book) return null;
+  const account = await ctx.db.get("workspaceAccounts", book.workspaceId);
+  const found = await access(ctx, account, actorId);
+  return found && { ...found, book };
+}
+
+export async function requireBook(ctx: QueryCtx, bookId: Id<"books">) {
+  const found = await bookAccess(ctx, bookId);
+  if (!found) throw new ConvexError("Book unavailable.");
+  return found;
+}
+
+// What the studio shows about a library.
+export function summary({
+  workspaceId,
+  slug,
+  name,
+  role,
+  personal,
+}: Pick<
+  NonNullable<Awaited<ReturnType<typeof access>>>,
+  "workspaceId" | "slug" | "name" | "role" | "personal"
+>) {
+  return {
+    workspaceId,
+    slug,
+    name: personal ? "Personal library" : name,
+    role,
+    personal,
+  };
 }
 
 async function personalTeamId(ctx: QueryCtx, userId: string) {
@@ -97,7 +135,7 @@ async function personalTeamId(ctx: QueryCtx, userId: string) {
     );
     if (personal) return personal.teamPublicId;
     if (owned.isDone)
-      throw new ConvexError("Could not open your personal workspace.");
+      throw new ConvexError("Could not open your personal library.");
     cursor = owned.continueCursor;
   }
 }
@@ -117,10 +155,10 @@ export async function ensureWorkspace(ctx: MutationCtx) {
   else if (profile.email !== email || profile.name !== name)
     await ctx.db.patch("collaborators", profile._id, { name, email });
   const existing = await personalAccount(ctx, userId);
-  if (existing) return authorize(ctx, existing, userId);
+  if (existing) return requireWorkspace(ctx, existing._id);
 
   // The selected/default team can be shared. Only bind a personal team here.
-  await teams.ensurePersonalTeam(ctx, { userId, name: "Personal workspace" });
+  await teams.ensurePersonalTeam(ctx, { userId, name: "Personal library" });
   const workspaceId = await ctx.db.insert("workspaceAccounts", {
     teamPublicId: await personalTeamId(ctx, userId),
     kind: { type: "personal", userId },
@@ -209,29 +247,45 @@ export async function sharedAccess(
   id: Id<"workspaceAccounts">,
   level: "owner" | "admin" | "member",
 ) {
-  const current = await requireWorkspace(ctx);
+  const current = await requireWorkspace(ctx, id);
   if (
-    current.workspaceId !== id ||
     current.personal ||
     (level === "owner" && current.role !== "owner") ||
     (level === "admin" && current.role === "member")
   )
-    throw new ConvexError("You cannot make that change in this workspace.");
+    throw new ConvexError("You cannot make that change in this library.");
   return current;
 }
+// The library opened last. Only the studio entry page and the website use it.
 export const current = query({
   args: {},
   handler: async (ctx) => {
-    const current = await currentWorkspace(ctx);
-    if (!current) return null;
-    const { workspaceId, name, role, personal, isDefault } = current;
-    return {
-      workspaceId,
-      name: personal ? "Personal library" : name,
-      role,
-      personal,
-      isDefault,
-    };
+    const actorId = await actor(ctx);
+    const last = await teams.getActiveTeam(ctx, actorId);
+    const found =
+      (last &&
+        (await access(
+          ctx,
+          await accountForTeam(ctx, last.teamPublicId),
+          actorId,
+        ))) ??
+      (await access(ctx, await personalAccount(ctx, actorId), actorId));
+    return found && summary(found);
+  },
+});
+export const get = query({
+  args: { slug: v.string() },
+  handler: async (ctx, { slug }) => {
+    const actorId = await actor(ctx);
+    const team = await teams.getTeamBySlug(ctx, actorId, slug);
+    const found =
+      team &&
+      (await access(
+        ctx,
+        await accountForTeam(ctx, team.teamPublicId),
+        actorId,
+      ));
+    return found && summary(found);
   },
 });
 export const list = query({
@@ -248,36 +302,24 @@ export const list = query({
           (account.kind.type === "personal" && account.kind.userId !== userId)
         )
           return null;
-        const personal = account.kind.type === "personal";
-        return {
+        return summary({
           workspaceId: account._id,
-          name: personal ? "Personal library" : team.name,
-          personal,
+          slug: team.slug,
+          name: team.name,
           role: team.role,
-          active: team.isActiveTeam,
-          isDefault: team.isDefaultTeam,
-        };
+          personal: account.kind.type === "personal",
+        });
       }),
     );
     return { ...result, page: page.filter((item) => item !== null) };
   },
 });
+// Remember which library to open next time. This never grants access.
 export const select = mutation({
   args: workspaceArg,
   handler: async (ctx, { workspaceId }) => {
-    const account = await ctx.db.get("workspaceAccounts", workspaceId);
-    if (!account) throw new ConvexError("Workspace unavailable.");
-    const { actorId, slug } = await authorize(ctx, account, await actor(ctx));
+    const { actorId, slug } = await requireWorkspace(ctx, workspaceId);
     await teams.setActiveTeam(ctx, actorId, slug);
-  },
-});
-export const setDefault = mutation({
-  args: workspaceArg,
-  handler: async (ctx, { workspaceId }) => {
-    const active = await requireWorkspace(ctx);
-    if (active.workspaceId !== workspaceId)
-      throw new ConvexError("Workspace changed.");
-    await teams.setDefaultTeam(ctx, active.actorId, active.teamId);
   },
 });
 const limiter = new RateLimiter(components.rateLimiter, {
@@ -292,7 +334,7 @@ function workspaceName(value: string) {
   const name = value.trim().replace(/\s+/g, " ");
   if (!name || name.length > 64 || name.toLowerCase() === "personal library")
     throw new ConvexError(
-      "Choose a different workspace name of up to 64 characters.",
+      "Choose a different library name of up to 64 characters.",
     );
   return name;
 }
@@ -302,11 +344,12 @@ export const create = mutation({
     const { actorId } = await ensureWorkspace(ctx);
     await limiter.limit(ctx, "createWorkspace", { key: actorId, throws: true });
     const team = await teams.createTeam(ctx, actorId, workspaceName(name));
-    return ctx.db.insert("workspaceAccounts", {
+    const workspaceId = await ctx.db.insert("workspaceAccounts", {
       kind: { type: "shared" },
       createdBy: actorId,
       teamPublicId: team.teamPublicId,
     });
+    return { workspaceId, slug: team.teamSlug };
   },
 });
 export const rename = mutation({
@@ -324,12 +367,12 @@ export const rename = mutation({
 export const members = query({
   args: { ...workspaceArg, paginationOpts: paginationOptsValidator },
   handler: async (ctx, { workspaceId, paginationOpts }) => {
-    const current = await currentWorkspace(ctx);
-    if (!current || current.workspaceId !== workspaceId || current.personal)
+    const current = await workspaceAccess(ctx, workspaceId);
+    if (!current || current.personal)
       return { page: [], isDone: true, continueCursor: "" };
     const { actorId, role, slug } = current;
     const result = await teams.listMembers(ctx, actorId, slug, paginationOpts);
-    if (!result) throw new ConvexError("Workspace unavailable.");
+    if (!result) throw new ConvexError("Library unavailable.");
     const page = await Promise.all(
       result.page.map(async (member) => {
         const profile = await collaborator(ctx, member.userId);
@@ -425,7 +468,7 @@ export const remove = mutation({
     const { actorId, name } = await sharedAccess(ctx, workspaceId, "owner");
     const account = await ctx.db.get("workspaceAccounts", workspaceId);
     if (!account || name !== confirmation)
-      throw new ConvexError("Enter the workspace name to confirm.");
+      throw new ConvexError("Enter the library name to confirm.");
     const order = await ctx.db
       .query("orders")
       .withIndex("by_workspaceId_status", (q) =>
@@ -434,7 +477,7 @@ export const remove = mutation({
       .first();
     if (order)
       throw new ConvexError(
-        "Finish or cancel the open checkout in this workspace before closing it.",
+        "Finish or cancel the open checkout in this library before closing it.",
       );
     await close(ctx, actorId, account);
   },

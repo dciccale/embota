@@ -82,7 +82,7 @@ export function Billing({
       )}
       {!canPay && !pendingPlan ? (
         <small>{t("Checkout is temporarily unavailable.")}</small>
-      ) : options.owner ? (
+      ) : story.library.role === "owner" ? (
         <button
           type="button"
           className={trial && options.verified ? "edition-link" : "primary"}
@@ -96,7 +96,7 @@ export function Billing({
           <ArrowRight size={16} />
         </button>
       ) : (
-        <small>{t("Only the workspace owner can purchase.")}</small>
+        <small>{t("Only the library owner can purchase.")}</small>
       )}
       {trial && !options.verified && (
         <small>{t("Verify your email for an illustrated preview.")}</small>
