@@ -1,6 +1,7 @@
 import "@fontsource-variable/fraunces/full.css";
 import "@fontsource-variable/nunito";
 import "@embota/ui/book.css";
+import "@embota/ui/book-reader.css";
 import "@/app/site.css";
 import type { ReactNode } from "react";
 import type { Locale } from "./copy";

@@ -1,12 +1,7 @@
 "use client";
-import { Reader } from "@embota/ui/components/reader";
-import { ArrowRight, Download } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useState } from "react";
 import { copy, type Locale } from "./copy";
-
-import type { DandyStory } from "./stories";
 
 const characters = [
   { id: "dandy", page: 16 },
@@ -69,88 +64,5 @@ export function Cast({ lang }: { lang: Locale }) {
         {detail}
       </p>
     </>
-  );
-}
-
-export function Shelf({ lang, story }: { lang: Locale; story: DandyStory }) {
-  const [book, setBook] = useState<"dandy" | "roque">("dandy");
-  const t = copy[lang];
-  const dandy = book === "dandy";
-  const title = dandy ? t.dandy : "Roque y el Taller de las Llaves Aventureras";
-  return (
-    <div className="wrap">
-      <h2 className="flourish">{t.shelfTitle}</h2>
-      <div className="tabs">
-        <button
-          type="button"
-          aria-pressed={dandy}
-          onClick={() => setBook("dandy")}
-        >
-          Dandy · {lang === "es" ? "Español" : "English"}
-        </button>
-        <button
-          type="button"
-          aria-pressed={!dandy}
-          onClick={() => setBook("roque")}
-        >
-          Roque · Español
-        </button>
-      </div>
-      <div className="sample">
-        <Reader
-          key={book}
-          labels={t.controls}
-          renderAside={(page) => {
-            const scene = dandy ? story[page - 1] : undefined;
-            return (
-              <div className="blurb">
-                <div aria-live="polite">
-                  <h3 lang={dandy ? lang : "es"}>{scene?.title ?? title}</h3>
-                  {scene ? (
-                    <p className="narration">
-                      {scene.text}
-                      {scene.moral && `\n\n${scene.moral}`}
-                    </p>
-                  ) : (
-                    <p>{dandy ? t.dandyBlurb : t.roqueBlurb}</p>
-                  )}
-                </div>
-                {dandy && (
-                  <>
-                    <Link className="button dark" href={t.story}>
-                      {t.read} <ArrowRight aria-hidden />
-                    </Link>
-                    <a
-                      className="text-link"
-                      href={`${t.dandyAssets}/dandy.pdf`}
-                      download
-                    >
-                      <Download size={17} />
-                      {t.pdf}
-                    </a>
-                  </>
-                )}
-              </div>
-            );
-          }}
-          pages={Array.from({ length: dandy ? story.length + 1 : 3 }, (_, i) =>
-            dandy ? `${t.dandyAssets}/${i}.webp` : `/books/roque-${i + 1}.webp`,
-          ).map((src, i) => (
-            <Image
-              key={src}
-              src={src}
-              width={1350}
-              height={dandy ? 1044 : 1012}
-              unoptimized
-              alt={
-                title +
-                " · " +
-                (i ? `${t.controls.page} ${i}` : t.controls.cover)
-              }
-            />
-          ))}
-        />
-      </div>
-    </div>
   );
 }

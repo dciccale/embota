@@ -1,64 +1,84 @@
-import { Download } from "lucide-react";
+import { ArrowRight, Download } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { BookViewer } from "./book-viewer";
+import { type Book, bookPath } from "./books";
 import { copy, type Locale } from "./copy";
 import { Brand, Language } from "./navigation";
-import { stories } from "./stories";
 
-export function Story({ lang }: { lang: Locale }) {
+export function Story({ lang, book }: { lang: Locale; book: Book }) {
   const t = copy[lang];
-  const story = stories[lang];
+  const { title, folder, width, height, pages } = book;
   return (
     <>
       <header className="story-header">
         <Brand lang={lang} />
-        <Language lang={lang} page="story" />
+        <Language
+          lang={lang}
+          links={{ en: bookPath("en", book), es: bookPath("es", book) }}
+        />
       </header>
       <main className="story">
         <div className="kicker">
-          {t.aloud} · {story.length} {t.pages}
+          {t.age(book.age)} · {pages.length} {t.pages}
+          {book.lang !== lang && ` · ${t.otherLanguage}`}
         </div>
-        <h1>{t.dandy}</h1>
+        <h1 lang={book.lang}>{title}</h1>
+        <p className="story-start">
+          {book.idea && <strong>{t.idea} </strong>}
+          <span lang={book.lang}>{book.idea ?? book.blurb}</span>
+        </p>
+        <BookViewer
+          book={{ title, folder, width, height }}
+          pageCount={pages.length}
+          labels={t.controls}
+          modes={t.modes}
+        >
+          {pages.map((scene, i) => (
+            <section key={scene.text} id={`page-${i + 1}`}>
+              <a
+                href={`${folder}/${i + 1}.webp`}
+                aria-label={`${t.enlarge} ${i + 1}`}
+              >
+                <Image
+                  src={`${folder}/${i + 1}.webp`}
+                  alt={scene.title ?? `${t.controls.page} ${i + 1}`}
+                  width={width}
+                  height={height}
+                  unoptimized
+                />
+              </a>
+              <div>
+                <span className="kicker">
+                  {t.controls.page} {i + 1}
+                </span>
+                <div lang={book.lang}>
+                  {scene.title && <h2>{scene.title}</h2>}
+                  <p>{scene.text}</p>
+                  {scene.moral && <p className="moral">{scene.moral}</p>}
+                  {scene.closing && <h2>{scene.closing}</h2>}
+                </div>
+              </div>
+            </section>
+          ))}
+        </BookViewer>
         <div className="book-links">
-          <a href={`${t.dandyAssets}/dandy.pdf`} download>
+          <a href={book.pdf} download>
             <Download size={16} />
             {t.pdf}
           </a>
-          <a href={`${t.dandyAssets}/read-aloud.pdf`} download>
-            <Download size={16} />
-            {t.aloudPdf}
-          </a>
-        </div>
-        {story.map((scene, i) => (
-          <section key={scene.title} id={`page-${i + 1}`}>
-            <a
-              href={`${t.dandyAssets}/${i + 1}.webp`}
-              aria-label={`${t.enlarge} ${i + 1}, ${scene.title}`}
-            >
-              <Image
-                src={`${t.dandyAssets}/${i + 1}.webp`}
-                alt={scene.title}
-                width={1350}
-                height={1044}
-                unoptimized
-                loading={i ? "lazy" : "eager"}
-              />
+          {book.aloudPdf && (
+            <a href={book.aloudPdf} download>
+              <Download size={16} />
+              {t.aloudPdf}
             </a>
-            <div>
-              <span className="kicker">
-                {t.controls.page} {i + 1}
-              </span>
-              <h2>{scene.title}</h2>
-              <p>{scene.text}</p>
-              {scene.moral && <p className="moral">{scene.moral}</p>}
-              {scene.closing && <h2>{scene.closing}</h2>}
-            </div>
-          </section>
-        ))}
-        <div className="book-links">
-          <a href="#page-1">{t.again}</a>
+          )}
           <Link href={`${t.home}#stories`}>{t.back}</Link>
         </div>
+        <a className="button primary" href="/app">
+          {t.create}
+          <ArrowRight aria-hidden />
+        </a>
       </main>
     </>
   );

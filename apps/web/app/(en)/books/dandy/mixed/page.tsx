@@ -1,8 +1,9 @@
-import { copy } from "@/components/copy";
+import { dandy } from "@/components/books";
 import { Story } from "@/components/story";
 
-export const metadata = { title: `${copy.en.dandy} · Embota` };
+const book = dandy("en");
+export const metadata = { title: `${book.title} · Embota` };
 
 export default function Page() {
-  return <Story lang="en" />;
+  return <Story lang="en" book={book} />;
 }

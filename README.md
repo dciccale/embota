@@ -15,7 +15,7 @@ bun install --frozen-lockfile
 bun dev
 ```
 
-This starts the public site, studio and Convex development sync together. Open the public site in [English](http://localhost:3000) or [Spanish](http://localhost:3000/es). Read [Dandy’s sixteen-page adventure](http://localhost:3000/books/dandy/mixed) or preview Roque. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
+This starts the public site, studio and Convex development sync together. Open the public site in [English](http://localhost:3000) or [Spanish](http://localhost:3000/es). Read [Dandy’s sixteen-page adventure](http://localhost:3000/books/dandy/mixed) or another book from the shelf. Open [My books](http://localhost:3000/app) to sign in. Set `APP_PORT=3101 bun dev` if port 3001 is busy. The public site forwards `/app` and its assets to the studio. To run only the public site, use `bun run --filter web dev`.
 
 ### Configure a deployment
 

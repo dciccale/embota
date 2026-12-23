@@ -74,17 +74,18 @@ const en = {
   scene: "In the book",
   views: "Front and side views",
   shelfTitle: "A story to share tonight",
+  shelfIntro:
+    "Open a book and turn its pages. We made every one of them with Embota.",
+  age: (years: number) => `Age ${years}`,
+  otherLanguage: "In Spanish",
+  idea: "The idea:",
+  modes: { book: "Picture book", text: "Read-aloud text" },
   dandy: "Dandy the Dragon’s Big, Growly Tummy",
   dandyBlurb:
     "Dandy ate the pie. Then the bread. Then the baker. How do you say sorry to a whole village when it’s inside your tummy?",
-  roqueBlurb:
-    "Step inside Roque’s workshop, where even the keys have adventures. Preview the first three illustrations in Spanish.",
-  read: "Read the full story",
   pdf: "Illustrated PDF",
   aloudPdf: "Read-aloud PDF",
-  aloud: "Read aloud",
   pages: "pages",
-  again: "Read again",
   back: "More stories",
   enlarge: "Enlarge page",
   controls: {
@@ -92,6 +93,8 @@ const en = {
     next: "Next page",
     page: "Page",
     cover: "Cover",
+    open: "Read in full screen",
+    close: "Close",
   },
   questions: "A few questions before you start",
   answers: [
@@ -193,17 +196,18 @@ const es: typeof en = {
   scene: "En el cuento",
   views: "De frente y de perfil",
   shelfTitle: "Un cuento para leer esta noche",
+  shelfIntro:
+    "Abre un cuento y pasa las páginas. Todos están hechos con Embota.",
+  age: (years) => `${years} años`,
+  otherLanguage: "En inglés",
+  idea: "La idea:",
+  modes: { book: "Libro ilustrado", text: "Texto para leer en voz alta" },
   dandy: "Dandy, el dragón al que le rugía la barriga",
   dandyBlurb:
     "Dandy se comió la tarta. Luego, el pan. Y después, al panadero. ¿Cómo le pides perdón a todo un pueblo si lo tienes dentro de la barriga?",
-  roqueBlurb:
-    "Entra en el taller de Roque, donde hasta las llaves se van de aventura. Descubre las tres primeras ilustraciones en español.",
-  read: "Leer el cuento en español",
   pdf: "PDF ilustrado",
   aloudPdf: "PDF para leer en voz alta",
-  aloud: "Para leer en voz alta",
   pages: "páginas",
-  again: "Volver a leer",
   back: "Más cuentos",
   enlarge: "Ampliar página",
   controls: {
@@ -211,6 +215,8 @@ const es: typeof en = {
     next: "Página siguiente",
     page: "Página",
     cover: "Portada",
+    open: "Leer a pantalla completa",
+    close: "Cerrar",
   },
   questions: "Preguntas antes de empezar",
   answers: [

@@ -99,8 +99,7 @@ button,
 nav,
 .actions,
 .ctas,
-.tabs,
-.text-link {
+.tabs {
   display: flex;
   align-items: center;
   gap: 24px;
@@ -423,53 +422,56 @@ figcaption {
   background: #fcf0dc;
   padding-top: 48px;
 }
-.sample {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 8%;
-  align-items: center;
-  max-width: 1030px;
-  margin: 48px auto 0;
-  text-align: left;
+.shelf {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 44px 3.5%;
+  margin: 52px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.sample .reader {
-  align-self: start;
+.shelf li {
+  width: 22%;
 }
-.sample .leaves img {
-  border-radius: 5px 15px 15px 5px;
+.shelf-cover {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px 7px 7px 2px;
   box-shadow:
-    0 3px #fff,
-    0 5px #c8bfa9,
-    0 7px white,
-    0 10px var(--ink),
-    0 18px 26px #47310d33;
+    3px 3px 0 #fffdf6,
+    4px 4px 0 #cfc3a8,
+    4px 16px 24px #47310d38;
+  transition:
+    transform 0.22s,
+    box-shadow 0.22s;
 }
-.controls {
-  margin-top: 32px;
+/* The hinge of the front board. */
+.shelf-cover:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #ffffff30,
+    #ffffff08 2%,
+    #2b1c0847 3.5%,
+    #ffffff24 5%,
+    #ffffff00 8%
+  );
 }
-.blurb {
-  padding-bottom: 45px;
+.shelf a:hover .shelf-cover {
+  transform: translateY(-6px) rotate(-1deg);
+  box-shadow:
+    3px 3px 0 #fffdf6,
+    4px 4px 0 #cfc3a8,
+    6px 24px 32px #47310d40;
 }
-.blurb h3 {
-  font-size: clamp(29px, 3vw, 44px);
-  line-height: 1.14;
-  text-wrap: balance;
-}
-.blurb p {
-  margin: 18px 0 26px;
-}
-.narration {
-  font:
-    19px / 1.5 Georgia,
-    serif;
-  color: var(--ink);
-  white-space: pre-line;
-  text-align: left;
-}
-.text-link {
-  width: fit-content;
-  gap: 8px;
-  margin-top: 20px;
+.shelf-note {
+  display: block;
+  margin-top: 16px;
   font-size: 15px;
   font-weight: 800;
 }
@@ -656,18 +658,13 @@ footer .brand {
   .flourish:after {
     top: calc(50% - 0.36em);
   }
-  .sample,
   .faq {
     grid-template-columns: 1fr;
     gap: 30px;
     max-width: 560px;
   }
-  .blurb {
-    text-align: center;
-    padding: 0;
-  }
-  .blurb a {
-    margin-inline: auto;
+  .shelf li {
+    width: 45%;
   }
   .agents p,
   .detail {
@@ -830,8 +827,7 @@ summary:focus-visible {
 
 nav a:hover,
 .sign-in:hover,
-footer a:hover,
-.text-link:hover {
+footer a:hover {
   color: var(--orange);
 }
 

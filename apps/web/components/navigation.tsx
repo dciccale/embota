@@ -33,16 +33,13 @@ export function Brand({ lang }: { lang: Locale }) {
 export function Language({
   lang,
   page = "home",
+  links = { en: copy.en[page], es: copy.es[page] },
 }: {
   lang: Locale;
-  page?: "home" | "story" | "pricing" | "privacy";
+  page?: "home" | "pricing" | "privacy";
+  links?: Record<Locale, string>;
 }) {
-  return (
-    <LanguageMenu
-      lang={lang}
-      links={{ en: copy.en[page], es: copy.es[page] }}
-    />
-  );
+  return <LanguageMenu lang={lang} links={links} />;
 }
 
 export function Account({

@@ -10,16 +10,35 @@
   text-underline-offset: 4px;
 }
 .story {
-  padding: 56px 0 84px;
+  padding: 24px 0 84px;
   text-align: center;
 }
 .story h1 {
   max-width: 20ch;
-  margin: 18px auto 44px;
+  margin: 18px auto 24px;
   text-wrap: balance;
 }
+.story > .book-links {
+  margin-top: 36px;
+}
 .story h1 + .book-links {
-  margin: -20px 0 36px;
+  margin: 0 0 36px;
+}
+.story-start {
+  max-width: 62ch;
+  margin: auto;
+  font-size: 18px;
+  text-wrap: balance;
+}
+.story-start strong {
+  color: var(--ink);
+}
+.story > .button {
+  margin: 32px auto 0;
+}
+.book-content img {
+  height: 100%;
+  object-fit: cover;
 }
 .story section {
   display: grid;
@@ -30,13 +49,18 @@
   border-top: 1px solid var(--rule);
   text-align: left;
 }
-.story img {
+.story section img {
   border-radius: 12px;
 }
 .story h2 {
   margin: 12px 0;
 }
-.story p {
+.story section .kicker {
+  display: block;
+  margin-bottom: 8px;
+}
+.story section p,
+.story .moral {
   font:
     clamp(20px, 1.65vw, 25px) / 1.5 Georgia,
     serif;

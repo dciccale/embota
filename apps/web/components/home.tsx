@@ -1,9 +1,9 @@
 import { ArrowRight, BookOpen, Plus } from "lucide-react";
 import Image from "next/image";
 import { copy, type Locale } from "./copy";
-import { Cast, Shelf } from "./examples";
+import { Cast } from "./examples";
 import { Account, ArrowLink, Brand, Language } from "./navigation";
-import { stories } from "./stories";
+import { Shelf } from "./shelf";
 
 function Create({ lang }: { lang: Locale }) {
   return (
@@ -91,7 +91,7 @@ export function Home({ lang }: { lang: Locale }) {
           <Cast lang={lang} />
         </section>
         <section id="stories" className="chapter stories">
-          <Shelf lang={lang} story={stories[lang]} />
+          <Shelf lang={lang} />
         </section>
         <section className="chapter faq wrap" id="faq">
           <h2>{t.questions}</h2>
