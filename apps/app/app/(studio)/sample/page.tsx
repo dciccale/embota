@@ -1,5 +1,5 @@
 "use client";
-import type { Bible, Page } from "@embota/story-engine";
+import type { Bible, Page } from "@embota/world-stories";
 import Link from "next/link";
 import { useState } from "react";
 import { useLanguage } from "@/components/language";

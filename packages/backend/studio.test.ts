@@ -6,7 +6,7 @@ import teams from "@clipin/convex-teams/test";
 import limiter from "@convex-dev/rate-limiter/test";
 import stripeTest from "@convex-dev/stripe/test";
 import workflow from "@convex-dev/workflow/test";
-import { estimate, models } from "@embota/story-engine";
+import { estimate, models } from "@embota/press";
 import type { FunctionArgs } from "convex/server";
 import { convexTest } from "convex-test";
 import sharp from "sharp";
@@ -80,9 +80,13 @@ const calls = vi.hoisted(() => ({
   clear: vi.fn(),
   copy: vi.fn(),
 }));
-vi.mock("@embota/story-engine/ai", async (original) => ({
-  ...(await original<typeof import("@embota/story-engine/ai")>()),
+vi.mock("@embota/world-stories/ai", async (original) => ({
+  ...(await original<typeof import("@embota/world-stories/ai")>()),
   ...calls,
+}));
+vi.mock("@embota/press/ai", async (original) => ({
+  ...(await original<typeof import("@embota/press/ai")>()),
+  illustrate: calls.illustrate,
   isBusy: (error: unknown) => String(error) === "Error: busy",
 }));
 const stripeApi = vi.hoisted(() => ({

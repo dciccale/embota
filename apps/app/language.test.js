@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
-import { compositionLabels, layoutDescriptions } from "@embota/story-engine";
+import { existsSync } from "node:fs";
+import { drawingStyles } from "@embota/press";
 import { LanguageMenu } from "@embota/ui/components/language-menu";
 import { readLanguage } from "@embota/ui/lib/language";
+import { compositionLabels, layoutDescriptions } from "@embota/world-stories";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { stages } from "./components/generation-stage";
@@ -29,6 +31,15 @@ test("both menu variants identify the current language before hydration", () => 
       expect(html).toContain(`aria-label="${label}"`);
       expect(html).toContain('aria-haspopup="menu"');
     }
+  }
+});
+
+test("every drawing style has both sample pictures", () => {
+  for (const { image } of drawingStyles) {
+    for (const file of [image, `gallery/${image}`])
+      expect(existsSync(`${import.meta.dir}/public/styles/${file}.webp`)).toBe(
+        true,
+      );
   }
 });
 

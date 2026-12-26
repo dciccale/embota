@@ -6,7 +6,7 @@ import {
   pageSchema,
   storyboardSchema,
   vignetteSchema,
-} from "@embota/story-engine";
+} from "@embota/world-stories";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { z } from "zod";

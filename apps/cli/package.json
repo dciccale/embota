@@ -8,7 +8,8 @@
     "typescript": "5.9.2"
   },
   "dependencies": {
-    "@embota/story-engine": "workspace:*",
+    "@embota/press": "workspace:*",
+    "@embota/world-stories": "workspace:*",
     "zod": "^4.3.6"
   },
   "scripts": {

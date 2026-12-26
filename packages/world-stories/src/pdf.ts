@@ -1,13 +1,19 @@
-import fontkit from "@pdf-lib/fontkit";
+import type { AspectRatio } from "@embota/press";
+import {
+  type Art,
+  addArt,
+  createBook,
+  embedFont,
+  sheetFrame,
+  wrap,
+} from "@embota/press/pdf";
 import { PDFDocument, type PDFFont, type PDFPage, rgb } from "pdf-lib";
-import { nunito } from "./font";
-import { type Brief, geometry, type Page } from "./index";
+import { geometry, type Page } from "./index";
 
-type Art = Uint8Array | (() => Promise<Uint8Array>);
 export type BookRenderSpec = {
   title: string;
   author?: string;
-  aspectRatio: Brief["aspectRatio"];
+  aspectRatio: AspectRatio;
   bleed?: number;
   cover?: Art;
   coverText?: string;
@@ -15,54 +21,9 @@ export type BookRenderSpec = {
   pages: { art: Art; page?: Page; lowCaptions?: number[] }[];
   backCover?: Art;
 };
-// A4 for landscape and portrait, in points.
-export const trims = {
-  landscape: [841.89, 595.28],
-  square: [612, 612],
-  portrait: [595.28, 841.89],
-} as const;
-const shapes = {
-  landscape: 4 / 3,
-  square: 1,
-  portrait: 3 / 4,
-} satisfies Record<Brief["aspectRatio"], number>;
 const ink = rgb(0.13, 0.15, 0.25),
   paper = rgb(1, 0.995, 0.96);
 
-function wrap(
-  text: string,
-  font: PDFFont,
-  width: number,
-  size: number,
-  split: boolean,
-) {
-  const fits = (value: string) => font.widthOfTextAtSize(value, size) <= width;
-  const result: string[] = [];
-  for (const paragraph of text.split("\n")) {
-    let row = "";
-    for (const word of paragraph.split(/\s+/)) {
-      const candidate = row ? row + " " + word : word;
-      if (!row || fits(candidate)) row = candidate;
-      else {
-        result.push(row);
-        row = word;
-      }
-      if (split && !fits(row)) {
-        let part = "";
-        for (const letter of row) {
-          if (part && !fits(part + letter)) {
-            result.push(part);
-            part = "";
-          }
-          part += letter;
-        }
-        row = part;
-      }
-    }
-    result.push(row);
-  }
-  return result;
-}
 // Prefer the author's words and line breaks. Then split long words, then reflow the lines.
 function fitText(
   text: string,
@@ -168,44 +129,27 @@ function caption(
 }
 const speakerSide = (v: Page["vignettes"][number]) =>
   v.speaker ? (v.bubblePosition ?? "center") : null;
-// Fill the sheet without stretching the art. The overflow is outside the page.
-function frame(aspectRatio: Brief["aspectRatio"], b = 0) {
-  const [w, h] = trims[aspectRatio];
-  const sheetWidth = w + 2 * b,
-    sheetHeight = h + 2 * b;
-  const width = Math.max(sheetWidth, sheetHeight * shapes[aspectRatio]);
-  const height = width / shapes[aspectRatio];
-  const left = (sheetWidth - width) / 2,
-    bottom = (sheetHeight - height) / 2;
+// Add the part of a panel that stays visible after trimming.
+function frame(aspectRatio: AspectRatio, b = 0) {
+  const sheet = sheetFrame(aspectRatio, b);
+  const { w, h, art } = sheet;
   return {
-    w,
-    h,
-    sheetWidth,
-    sheetHeight,
-    art: { x: left, y: bottom, width, height },
-    // The part of a panel that stays visible after trimming.
+    ...sheet,
     visible(page: Page, index: number): Box {
       const panel = geometry(page.layout, index);
-      const x = Math.max(b, left + width * panel.x),
-        y = Math.min(b + h, bottom + height * (1 - panel.y));
+      const x = Math.max(b, art.x + art.width * panel.x),
+        y = Math.min(b + h, art.y + art.height * (1 - panel.y));
       return {
         x,
         y,
-        w: Math.min(b + w, left + width * (panel.x + panel.w)) - x,
-        h: y - Math.max(b, bottom + height * (1 - panel.y - panel.h)),
+        w: Math.min(b + w, art.x + art.width * (panel.x + panel.w)) - x,
+        h: y - Math.max(b, art.y + art.height * (1 - panel.y - panel.h)),
       };
     },
   };
 }
-async function embedFont(doc: PDFDocument) {
-  doc.registerFontkit(fontkit);
-  return doc.embedFont(nunito, { subset: true });
-}
 // The two places for each caption, in fractions of the art from its top left corner.
-export async function captionAreas(
-  page: Page,
-  aspectRatio: Brief["aspectRatio"],
-) {
+export async function captionAreas(page: Page, aspectRatio: AspectRatio) {
   const font = await embedFont(await PDFDocument.create());
   const { art, visible } = frame(aspectRatio);
   return page.vignettes.flatMap((v, panel) => {
@@ -230,28 +174,15 @@ export async function captionAreas(
 }
 export async function renderBookPdf(spec: BookRenderSpec) {
   if (!spec.pages.length) throw new Error("No interior pages");
-  const doc = await PDFDocument.create();
-  doc.setTitle(spec.title);
-  doc.setAuthor(spec.author ?? "Embota");
-  doc.setCreator("Embota");
-  const font = await embedFont(doc);
+  const { doc, font } = await createBook(spec);
   const b = spec.bleed ?? 0;
-  const { w, h, sheetWidth, sheetHeight, art, visible } = frame(
-    spec.aspectRatio,
-    b,
-  );
+  const layout = frame(spec.aspectRatio, b);
+  const { w, h, visible } = layout;
   async function add(
     source: Art,
     { page, low, title }: { page?: Page; low?: number[]; title?: string } = {},
   ) {
-    const bytes = typeof source === "function" ? await source() : source;
-    const image =
-      bytes[0] === 255 ? await doc.embedJpg(bytes) : await doc.embedPng(bytes);
-    const sheet = doc.addPage([sheetWidth, sheetHeight]);
-    sheet.setTrimBox(b, b, w, h);
-    sheet.drawImage(image, art);
-    // Flush each image before decoding the next large PNG.
-    await image.embed();
+    const sheet = await addArt(doc, source, layout);
     if (title)
       caption(sheet, font, title, { x: b, y: b + h, w, h }, null, {
         title: true,

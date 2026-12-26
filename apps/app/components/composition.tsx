@@ -5,7 +5,7 @@ import {
   counts,
   geometry,
   type Page,
-} from "@embota/story-engine";
+} from "@embota/world-stories";
 import { useLanguage } from "@/components/language";
 import type { Message } from "./messages";
 

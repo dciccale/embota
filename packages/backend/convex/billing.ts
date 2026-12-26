@@ -1,5 +1,5 @@
 import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
-import { manuscriptTooLong } from "@embota/story-engine";
+import { manuscriptTooLong } from "@embota/world-stories";
 import { ConvexError, v } from "convex/values";
 import { isPack, offers } from "../catalog";
 import { checkoutMode, developmentSite, generationReady } from "../stripe";

@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
-import { APICallError } from "ai";
+import { estimate, models } from "@embota/press";
 import { PDFDocument, PDFPage } from "pdf-lib";
-import { isBusy, narrate } from "./ai";
+import { narrate } from "./ai";
 import {
   applyRevisions,
   assembleDesign,
@@ -13,12 +13,10 @@ import {
   counts,
   coverPrompt,
   designSchema,
-  estimate,
   geometry,
   layouts,
   manuscriptSchema,
   manuscriptTooLong,
-  models,
   narrationPrompt,
   pagePrompt,
   pageReview,
@@ -373,10 +371,8 @@ test("the art prompt excludes lettering, editorial notes and quoted text from re
     "identity: Remove duplicate eyes",
   ]);
 });
-test("age limits and model estimates", () => {
+test("stories are for children up to eight", () => {
   expect(briefSchema.shape.ageGroup.safeParse(9).success).toBe(false);
-  expect(estimate(models.text, 100, 100).costMicros).toBe(60);
-  expect(estimate(models.final, 0, 0, 1).costMicros).toBe(70000);
 });
 test("Spanish vector text, covers, metadata, bleed and order", async () => {
   const art = Buffer.from(
@@ -432,21 +428,6 @@ test("each caption has a place at the top and at the bottom of its panel", async
   expect(high.y + high.h).toBeLessThan(low.y);
   expect(low.y + low.h).toBeLessThan(1);
   expect(low).toMatchObject({ x: high.x, w: high.w, h: high.h });
-});
-test("only a full image service counts as busy", () => {
-  const error = (statusCode: number) =>
-    new APICallError({
-      message: "Resource exhausted",
-      url: "https://example.com",
-      requestBodyValues: {},
-      statusCode,
-    });
-  expect([429, 503, 400].map((code) => isBusy(error(code)))).toEqual([
-    true,
-    true,
-    false,
-  ]);
-  expect(isBusy(Error("429"))).toBe(false);
 });
 test("the cover prompt states the shape of the canvas", () => {
   const bible = bibleSchema.parse({

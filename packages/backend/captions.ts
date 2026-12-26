@@ -1,6 +1,6 @@
-import type { Brief, Page } from "@embota/story-engine";
-import { findFaces } from "@embota/story-engine/ai";
-import { captionAreas } from "@embota/story-engine/pdf";
+import type { Brief, Page } from "@embota/world-stories";
+import { findFaces } from "@embota/world-stories/ai";
+import { captionAreas } from "@embota/world-stories/pdf";
 
 const harm = { none: 0, face: 1, eyes: 2 };
 // Move a caption to the bottom of its panel when that hides less of the faces.

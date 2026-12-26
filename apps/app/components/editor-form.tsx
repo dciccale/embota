@@ -1,7 +1,7 @@
 "use client";
 import { api } from "@embota/backend/api";
 import { offers } from "@embota/backend/catalog";
-import { briefSchema } from "@embota/story-engine";
+import { briefSchema } from "@embota/world-stories";
 import { useMutation } from "convex/react";
 import { Check, Info } from "lucide-react";
 import { useRouter } from "next/navigation";

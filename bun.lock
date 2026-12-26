@@ -19,8 +19,9 @@
         "@dnd-kit/sortable": "^10.0.0",
         "@dnd-kit/utilities": "^3.2.2",
         "@embota/backend": "workspace:*",
-        "@embota/story-engine": "workspace:*",
+        "@embota/press": "workspace:*",
         "@embota/ui": "workspace:*",
+        "@embota/world-stories": "workspace:*",
         "@fontsource-variable/fraunces": "5.3.2",
         "@fontsource-variable/nunito": "5.3.1",
         "convex": "1.52.0",
@@ -43,7 +44,8 @@
     "apps/cli": {
       "name": "@embota/cli",
       "dependencies": {
-        "@embota/story-engine": "workspace:*",
+        "@embota/press": "workspace:*",
+        "@embota/world-stories": "workspace:*",
         "zod": "^4.3.6",
       },
       "devDependencies": {
@@ -87,7 +89,8 @@
         "@convex-dev/rate-limiter": "0.5.0",
         "@convex-dev/stripe": "0.2.0",
         "@convex-dev/workflow": "0.5.1",
-        "@embota/story-engine": "workspace:*",
+        "@embota/press": "workspace:*",
+        "@embota/world-stories": "workspace:*",
         "aws4fetch": "^1.0.20",
         "convex": "1.52.0",
         "fast-xml-parser": "^5.3.6",
@@ -105,8 +108,8 @@
         "vitest": "5.1.2",
       },
     },
-    "packages/story-engine": {
-      "name": "@embota/story-engine",
+    "packages/press": {
+      "name": "@embota/press",
       "dependencies": {
         "@ai-sdk/google": "4.0.146",
         "@ai-sdk/google-vertex": "5.0.169",
@@ -161,6 +164,20 @@
       "peerDependencies": {
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
+      },
+    },
+    "packages/world-stories": {
+      "name": "@embota/world-stories",
+      "dependencies": {
+        "@embota/press": "workspace:*",
+        "ai": "7.1.15",
+        "pdf-lib": "^1.17.1",
+        "zod": "^4.3.6",
+      },
+      "devDependencies": {
+        "@biomejs/biome": "2.6.11",
+        "@types/bun": "1.3.1",
+        "typescript": "5.9.2",
       },
     },
   },
@@ -246,9 +263,11 @@
 
     "@embota/cli": ["@embota/cli@workspace:apps/cli"],
 
-    "@embota/story-engine": ["@embota/story-engine@workspace:packages/story-engine"],
+    "@embota/press": ["@embota/press@workspace:packages/press"],
 
     "@embota/ui": ["@embota/ui@workspace:packages/ui"],
+
+    "@embota/world-stories": ["@embota/world-stories@workspace:packages/world-stories"],
 
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 

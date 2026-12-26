@@ -9,7 +9,7 @@ import {
   packs,
   price,
 } from "@embota/backend/catalog";
-import { compositionLabels } from "@embota/story-engine";
+import { compositionLabels } from "@embota/world-stories";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, LoaderCircle, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";

@@ -22,7 +22,7 @@ import {
   layouts,
   type Page,
   pageSchema,
-} from "@embota/story-engine";
+} from "@embota/world-stories";
 import { useMutation } from "convex/react";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 import { useState } from "react";

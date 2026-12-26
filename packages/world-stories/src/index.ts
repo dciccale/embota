@@ -1,16 +1,6 @@
+import { type AspectRatio, ratios } from "@embota/press";
 import { z } from "zod";
 
-export const models = {
-  text: "gpt-6-luna",
-  draft: "gemini-3.1-flash-lite-image",
-  final: "gemini-nano-banana-3",
-} as const;
-export type Tier = "draft" | "final";
-export const ratios = {
-  landscape: "4:3",
-  portrait: "3:4",
-  square: "1:1",
-} as const;
 export const compositions = ["auto", "full-page", "mixed", "comic"] as const;
 export const briefSchema = z.object({
   composition: z.enum(compositions).default("auto"),
@@ -582,8 +572,8 @@ const shapes = {
   landscape: "wide landscape",
   portrait: "tall portrait",
   square: "square",
-} satisfies Record<Brief["aspectRatio"], string>;
-export function coverPrompt(bible: Bible, aspectRatio: Brief["aspectRatio"]) {
+} satisfies Record<AspectRatio, string>;
+export function coverPrompt(bible: Bible, aspectRatio: AspectRatio) {
   return (
     `Paint one inviting ${shapes[aspectRatio]} illustration (${ratios[aspectRatio]}) for the front of a picture book. The scene fills the entire canvas and continues past all four edges. Never paint a picture of a book, a page inside the canvas, a frame, a border or blank side margins. Keep every face completely below the lettering. Match apparent age, hair, clothing and proportions in the character sheet. Exclude speech bubbles and dialogue. Paint the exact title and any subtitle prominently in the upper third, preserving accents and punctuation. No other lettering. ` +
     characterAnatomy +
@@ -594,16 +584,4 @@ export function coverPrompt(bible: Bible, aspectRatio: Brief["aspectRatio"]) {
       cast: bible.characters,
     })
   );
-}
-export function estimate(
-  model: string,
-  inputTokens = 0,
-  outputTokens = 0,
-  imageCount = 0,
-) {
-  const costMicros =
-    model === models.text
-      ? Math.ceil(inputTokens * 0.1 + outputTokens * 0.5)
-      : imageCount * (model === models.draft ? 15000 : 70000);
-  return { model, inputTokens, outputTokens, imageCount, costMicros };
 }

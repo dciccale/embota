@@ -4,8 +4,8 @@ import {
   bibleSchema,
   briefSchema,
   storyboardSchema,
-} from "@embota/story-engine";
-import { renderBookPdf } from "@embota/story-engine/pdf";
+} from "@embota/world-stories";
+import { renderBookPdf } from "@embota/world-stories/pdf";
 import { ASSETS_DIR, art, bytes, path } from "./paths";
 export function pageFiles(directory: string) {
   return readdirSync(directory)

@@ -1,8 +1,9 @@
 "use client";
 import { api } from "@embota/backend/api";
 import { canPrint, canUseDrafts } from "@embota/backend/catalog";
-import { geometry, type Page, ratios } from "@embota/story-engine";
+import { ratios } from "@embota/press";
 import { BookReader } from "@embota/ui/components/book-reader";
+import { geometry, type Page } from "@embota/world-stories";
 import { useMutation, usePaginatedQuery } from "convex/react";
 import {
   BookOpen,

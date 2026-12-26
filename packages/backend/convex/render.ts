@@ -1,28 +1,26 @@
 "use node";
 import { vWorkflowId } from "@convex-dev/workflow";
+import { estimate, models } from "@embota/press";
+import { illustrate, isBusy } from "@embota/press/ai";
 import {
   authorNotes,
   bibleSchema,
   briefSchema,
   coverPrompt,
-  estimate,
-  models,
   type Page,
   pagePrompt,
   pageReview,
   placeCaptions,
   sheetPrompt,
-} from "@embota/story-engine";
+} from "@embota/world-stories";
 import {
   design,
   editPrompt,
-  illustrate,
   inspect,
-  isBusy,
   narrate,
   storyboard,
-} from "@embota/story-engine/ai";
-import { renderBookPdf as assemble } from "@embota/story-engine/pdf";
+} from "@embota/world-stories/ai";
+import { renderBookPdf as assemble } from "@embota/world-stories/pdf";
 import { type Infer, v } from "convex/values";
 import { copyKey, coveredFace, type Size, sideBands, sizes } from "../artwork";
 import { hasSideBands } from "../borders";

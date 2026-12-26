@@ -1,5 +1,5 @@
-import { briefSchema } from "@embota/story-engine";
 import type { Language } from "@embota/ui/lib/language";
+import { briefSchema } from "@embota/world-stories";
 import { z } from "zod";
 
 export const editorStorageKey = "embota.editor";

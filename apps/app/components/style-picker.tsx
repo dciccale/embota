@@ -1,16 +1,9 @@
+import { drawingStyles as styles } from "@embota/press";
 import { Check, ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { useLanguage } from "./language";
 import "./style-picker.css";
-
-const styles = [
-  ["Gouache", "gouache"],
-  ["Watercolor", "watercolor"],
-  ["Paper cutout", "paper-cutout"],
-  ["Colored pencil", "colored-pencil"],
-  ["Vintage comic", "vintage-comic"],
-] as const;
 
 export function StylePicker({
   value,
@@ -20,12 +13,12 @@ export function StylePicker({
   onChange: (style: string) => void;
 }) {
   const { t } = useLanguage();
-  const selected = styles.findIndex(([style]) => style === value);
+  const selected = styles.findIndex(({ name }) => name === value);
   return (
     <fieldset className="style-picker">
       <legend>{t("Illustration style")}</legend>
       <div className="style-options">
-        {styles.map(([style, image]) => (
+        {styles.map(({ name: style, image }) => (
           <label key={style}>
             <input
               type="radio"
@@ -63,7 +56,7 @@ function StyleGallery({
   const dialog = useRef<HTMLDialogElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const [index, setIndex] = useState(0);
-  const [style, image] = styles[index] ?? styles[0];
+  const { name: style, image } = styles[index] ?? styles[0];
   function step(direction: number) {
     setIndex((i) => (i + direction + styles.length) % styles.length);
   }
@@ -146,7 +139,7 @@ function StyleGallery({
           <ChevronRight />
         </button>
         <div className="gallery-strip">
-          {styles.map(([name, file], i) => (
+          {styles.map(({ name, image: file }, i) => (
             <button
               type="button"
               key={name}

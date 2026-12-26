@@ -1,5 +1,6 @@
-import { bibleSchema, briefSchema, coverPrompt } from "@embota/story-engine";
-import { illustrate, inspect } from "@embota/story-engine/ai";
+import { illustrate } from "@embota/press/ai";
+import { bibleSchema, briefSchema, coverPrompt } from "@embota/world-stories";
+import { inspect } from "@embota/world-stories/ai";
 import { art, bytes, json, path, saveArt } from "./paths";
 export async function cover() {
   const bible = bibleSchema.parse(await Bun.file(path("style.json")).json());

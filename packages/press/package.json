@@ -1,5 +1,5 @@
 {
-  "name": "@embota/story-engine",
+  "name": "@embota/press",
   "type": "module",
   "private": true,
   "devDependencies": {

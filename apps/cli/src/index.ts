@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
+import { illustrate } from "@embota/press/ai";
 import {
   bibleSchema,
   briefSchema,
@@ -10,15 +11,14 @@ import {
   sheetPrompt,
   storyboardSchema,
   textLimit,
-} from "@embota/story-engine";
+} from "@embota/world-stories";
 import {
   design,
   editPrompt,
-  illustrate,
   inspect,
   narrate,
   storyboard,
-} from "@embota/story-engine/ai";
+} from "@embota/world-stories/ai";
 import { z } from "zod";
 import { cover } from "./generate-cover";
 import { ASSETS_DIR, art, bytes, json, path, saveArt } from "./paths";

@@ -1,8 +1,6 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createVertex } from "@ai-sdk/google-vertex";
-import { openai } from "@ai-sdk/openai";
-import { APICallError, generateImage, generateText, Output } from "ai";
-import { imageSize } from "image-size";
+import { estimate, models } from "@embota/press";
+import { deadlines, textModel, tokens } from "@embota/press/ai";
+import { generateText, Output } from "ai";
 import { z } from "zod";
 import {
   applyRevisions,
@@ -14,35 +12,21 @@ import {
   compositionIssue,
   designSchema,
   draftSchema,
-  estimate,
   fitCast,
   manuscriptPrompt,
   manuscriptSchema,
   missingCast,
-  models,
   narrationPrompt,
   type Page,
   type PageNote,
   pageSchema,
-  ratios,
   rollCallPrompt,
   rollCallSchema,
   storyboardPrompt,
-  type Tier,
   unknownCast,
   wordingChanges,
 } from "./index";
-import { vertexAuth } from "./vertex";
 
-const textModel = openai(models.text);
-// Stop hung requests before Convex ends the whole action at ten minutes.
-function deadlines() {
-  const action = AbortSignal.timeout(540_000);
-  return () => AbortSignal.any([action, AbortSignal.timeout(240_000)]);
-}
-function tokens(usage: { inputTokens?: number; outputTokens?: number }) {
-  return estimate(models.text, usage.inputTokens, usage.outputTokens);
-}
 export async function narrate(
   brief: Brief,
   onStep?: (step: "edit" | "readThrough") => Promise<void>,
@@ -261,60 +245,6 @@ export async function storyboard(
     pages = applyRevisions(brief, bible, pages, review.output.edits);
   }
   return { value: pages, usage: estimate(models.text, input, generated) };
-}
-export async function illustrate({
-  tier,
-  prompt,
-  images = [],
-  aspectRatio,
-}: {
-  tier: Tier;
-  prompt: string;
-  images?: Uint8Array[];
-  aspectRatio: Brief["aspectRatio"];
-}) {
-  const project = process.env.GOOGLE_CLOUD_PROJECT;
-  const provider = project
-    ? createVertex({
-        project,
-        location: process.env.GOOGLE_CLOUD_LOCATION ?? "global",
-        googleAuthOptions: vertexAuth(),
-      })
-    : createGoogleGenerativeAI({ apiKey: process.env.GEMINI_API_KEY });
-  const model = models[tier];
-  const { image, usage } = await generateImage({
-    model: provider.image(model),
-    prompt: images.length ? { text: prompt, images } : prompt,
-    aspectRatio: ratios[aspectRatio],
-    providerOptions: {
-      [project ? "googleVertex" : "google"]: {
-        imageConfig: { imageSize: tier === "draft" ? "1K" : "2K" },
-      },
-    },
-    maxRetries: 0,
-    abortSignal: AbortSignal.timeout(240_000),
-  });
-  const value = image.uint8Array;
-  const { width, height, type } = imageSize(value);
-  if (type !== "png" && type !== "jpg")
-    throw new Error("Expected PNG or JPEG artwork");
-  const [x, y] = ratios[aspectRatio].split(":").map(Number);
-  if (!x || !y || Math.abs(width / height - x / y) > 0.04)
-    throw Error("Unexpected image aspect ratio");
-  return {
-    value,
-    width,
-    height,
-    type,
-    usage: estimate(model, usage.inputTokens, usage.outputTokens, 1),
-  };
-}
-// The provider has no free capacity. The same request can work later.
-export function isBusy(error: unknown) {
-  return (
-    APICallError.isInstance(error) &&
-    (error.statusCode === 429 || error.statusCode === 503)
-  );
 }
 export function editPrompt(instruction: string) {
   return (

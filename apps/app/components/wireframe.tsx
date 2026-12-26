@@ -1,4 +1,5 @@
-import { geometry, type Page, ratios } from "@embota/story-engine";
+import { type AspectRatio, ratios } from "@embota/press";
+import { geometry, type Page } from "@embota/world-stories";
 import { Bird, sketchKind, Truck } from "./cast-sketch";
 import { useLanguage } from "./language";
 
@@ -303,7 +304,7 @@ export function Wireframe({
 }: {
   page: Page;
   cast: Cast;
-  ratio: keyof typeof ratios;
+  ratio: AspectRatio;
   selected?: number;
   pick?: (i: number) => void;
 }) {

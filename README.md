@@ -41,7 +41,7 @@ Restrict the GitHub environment `convex-production` to the `main` branch. Store 
 
 ### Make and edit a book
 
-The generator uses paid services. Estimates in the library use fixed rates in the [story engine](packages/story-engine/src/index.ts). Provider invoices can differ.
+The generator uses paid services. Estimates in the library use fixed rates in the [press](packages/press/src/index.ts). Provider invoices can differ.
 
 - Choose **New book**. Select a language, age, 1–20 interior pages, page shape and art style. **Keep my narration** skips rewriting. The text must fit: a page holds up to 720 characters, or 180 with full-page illustrations. The studio compares the storyboard with your words and asks for one correction if they differ. Stage directions and headings can be left out. Review the resulting dialogue before drawing pages.
 - For a story idea, the writer drafts the plot and an editor revises the read-aloud manuscript. A second review compares the illustrated storyboard with the brief, manuscript and approved cast. Open **Read the full manuscript** to read the prose. The illustrated PDF uses shorter panel captions. Later page edits leave the manuscript intact.
@@ -91,7 +91,7 @@ The CLI refuses a different prompt or brief in an existing directory. It support
 
 ## Workspaces and checks
 
-The [story engine](packages/story-engine/) contains shared schemas, prompts, AI calls, estimates and PDF layout. It uses GPT-6 Luna for text and vision, Gemini 3.1 Flash Lite Image for drafts and Gemini Nano Banana 3 for reference sheets, finals and edits. The [backend](packages/backend/) runs Convex workflows. The [studio](apps/app/), [public site](apps/web/) and [CLI](apps/cli/) are separate workspaces.
+The [press](packages/press/) is the shared platform. It contains the models, picture calls, estimates, drawing styles and PDF tools, and does not know what a book is about. Each kind of book is a world, with its own package. [World stories](packages/world-stories/) contains the schemas, prompts, checks and page layout of illustrated stories. Worlds can import the press, but never each other. The press uses GPT-6 Luna for text and vision, Gemini 3.1 Flash Lite Image for drafts and Gemini Nano Banana 3 for reference sheets, finals and edits. The [backend](packages/backend/) runs Convex workflows. The [studio](apps/app/), [public site](apps/web/) and [CLI](apps/cli/) are separate workspaces.
 
 ```sh
 bun run lint

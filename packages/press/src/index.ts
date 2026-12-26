@@ -1,0 +1,32 @@
+export const models = {
+  text: "gpt-6-luna",
+  draft: "gemini-3.1-flash-lite-image",
+  final: "gemini-nano-banana-3",
+} as const;
+export type Tier = "draft" | "final";
+export const ratios = {
+  landscape: "4:3",
+  portrait: "3:4",
+  square: "1:1",
+} as const;
+export type AspectRatio = keyof typeof ratios;
+// Techniques that every kind of book can use. A style never names a subject.
+export const drawingStyles = [
+  { name: "Gouache", image: "gouache" },
+  { name: "Watercolor", image: "watercolor" },
+  { name: "Paper cutout", image: "paper-cutout" },
+  { name: "Colored pencil", image: "colored-pencil" },
+  { name: "Vintage comic", image: "vintage-comic" },
+] as const;
+export function estimate(
+  model: string,
+  inputTokens = 0,
+  outputTokens = 0,
+  imageCount = 0,
+) {
+  const costMicros =
+    model === models.text
+      ? Math.ceil(inputTokens * 0.1 + outputTokens * 0.5)
+      : imageCount * (model === models.draft ? 15000 : 70000);
+  return { model, inputTokens, outputTokens, imageCount, costMicros };
+}

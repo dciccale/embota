@@ -1,5 +1,6 @@
 "use client";
-import type { Bible, Page, ratios } from "@embota/story-engine";
+import type { AspectRatio } from "@embota/press";
+import type { Bible, Page } from "@embota/world-stories";
 import { ChevronLeft, ChevronRight, Info, PencilLine } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
@@ -67,7 +68,7 @@ type Props = {
   pages: Page[];
   cast: Cast;
   palette: Bible["styleSheet"];
-  ratio: keyof typeof ratios;
+  ratio: AspectRatio;
   brief: string;
   original?: string;
   narration?: string;
