@@ -39,6 +39,7 @@
     "@convex-dev/workflow": "0.5.1",
     "@embota/press": "workspace:*",
     "@embota/world-stories": "workspace:*",
+    "@embota/worlds": "workspace:*",
     "aws4fetch": "^1.0.20",
     "convex": "1.52.0",
     "fast-xml-parser": "^5.3.6",

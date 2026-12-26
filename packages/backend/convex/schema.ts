@@ -1,6 +1,7 @@
 import { vEventId, vWorkflowId } from "@convex-dev/workflow";
+import type { WorldId } from "@embota/worlds";
 import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
+import { type Validator, v } from "convex/values";
 
 const s = v.string(),
   n = v.number(),
@@ -153,6 +154,11 @@ export const purchase = {
   plan,
   locale: v.optional(v.union(v.literal("es"), v.literal("en"))),
 };
+// Keep in step with the list in the worlds package.
+export const world = v.union(
+  v.literal("stories"),
+  v.literal("science"),
+) satisfies Validator<WorldId, "required", never>;
 export const editors = v.union(v.literal("everyone"), v.array(s));
 export default defineSchema({
   trials: defineTable({ actorId: s, bookId: v.id("books") }).index("by_actor", [
@@ -220,6 +226,8 @@ export default defineSchema({
   }).index("by_userId", ["userId"]),
   books: defineTable({
     miniDraft: v.optional(b),
+    // Books from before the worlds have no value. They are stories.
+    world: v.optional(world),
     ...brief,
     workspaceId: bookScope.workspaceId,
     createdBy: s,

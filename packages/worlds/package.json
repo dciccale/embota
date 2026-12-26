@@ -1,0 +1,26 @@
+{
+  "name": "@embota/worlds",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@types/bun": "1.3.1",
+    "typescript": "5.9.2"
+  },
+  "dependencies": {
+    "@embota/press": "workspace:*",
+    "@embota/world-science": "workspace:*",
+    "@embota/world-stories": "workspace:*",
+    "ai": "7.1.15",
+    "zod": "^4.3.6"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "lint": "biome check",
+    "test": "bun test"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./front-desk": "./src/front-desk.ts"
+  }
+}

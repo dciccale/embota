@@ -30,3 +30,10 @@ export function estimate(
       : imageCount * (model === models.draft ? 15000 : 70000);
   return { model, inputTokens, outputTokens, imageCount, costMicros };
 }
+// What a kind of book promises. The front desk reads it to choose a world.
+export type Charter = {
+  name: string;
+  promise: string;
+  covers: string[];
+  leavesToOthers: string[];
+};

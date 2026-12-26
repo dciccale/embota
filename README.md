@@ -91,7 +91,7 @@ The CLI refuses a different prompt or brief in an existing directory. It support
 
 ## Workspaces and checks
 
-The [press](packages/press/) is the shared platform. It contains the models, picture calls, estimates, drawing styles and PDF tools, and does not know what a book is about. Each kind of book is a world, with its own package. [World stories](packages/world-stories/) contains the schemas, prompts, checks and page layout of illustrated stories. Worlds can import the press, but never each other. The press uses GPT-6 Luna for text and vision, Gemini 3.1 Flash Lite Image for drafts and Gemini Nano Banana 3 for reference sheets, finals and edits. The [backend](packages/backend/) runs Convex workflows. The [studio](apps/app/), [public site](apps/web/) and [CLI](apps/cli/) are separate workspaces.
+The [press](packages/press/) is the shared platform. It contains the models, picture calls, estimates, drawing styles and PDF tools, and does not know what a book is about. Each kind of book is a world, with its own package. [World stories](packages/world-stories/) contains the schemas, prompts, checks and page layout of illustrated stories. Worlds can import the press, but never each other. [World science](packages/world-science/) contains only its charter for now. [Worlds](packages/worlds/) lists the worlds. Its front desk reads their charters to choose a world for each request. A book without a saved world is a story. The press uses GPT-6 Luna for text and vision, Gemini 3.1 Flash Lite Image for drafts and Gemini Nano Banana 3 for reference sheets, finals and edits. The [backend](packages/backend/) runs Convex workflows. The [studio](apps/app/), [public site](apps/web/) and [CLI](apps/cli/) are separate workspaces.
 
 ```sh
 bun run lint

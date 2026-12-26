@@ -26,6 +26,7 @@ import type * as redraws from "../redraws.js";
 import type * as render from "../render.js";
 import type * as storage from "../storage.js";
 import type * as workspaces from "../workspaces.js";
+import type * as worlds from "../worlds.js";
 
 import type {
   ApiFromModules,
@@ -52,6 +53,7 @@ declare const fullApi: ApiFromModules<{
   render: typeof render;
   storage: typeof storage;
   workspaces: typeof workspaces;
+  worlds: typeof worlds;
 }>;
 
 /**

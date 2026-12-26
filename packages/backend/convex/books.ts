@@ -7,6 +7,7 @@ import {
   storyboardSchema,
   vignetteSchema,
 } from "@embota/world-stories";
+import { worldOf } from "@embota/worlds";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, type Infer, v } from "convex/values";
 import type { z } from "zod";
@@ -97,6 +98,7 @@ export const list = query({
         } = book;
         return {
           _id,
+          world: worldOf(book),
           canEdit,
           canMove:
             createdBy === current.actorId &&

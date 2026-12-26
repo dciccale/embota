@@ -314,6 +314,17 @@ describe("Book studio", () => {
     });
     expect(calls.illustrate).not.toHaveBeenCalled();
   });
+  test("a book from before the worlds is listed as a story", async () => {
+    const { owner, t } = group();
+    const bookId = await owner.mutation(api.books.create, brief);
+    const world = async () => (await shelf(owner)).page[0]?.world;
+    expect(
+      await t.run((ctx) => ctx.db.get("books", bookId)),
+    ).not.toHaveProperty("world");
+    expect(await world()).toBe("stories");
+    await t.run((ctx) => ctx.db.patch("books", bookId, { world: "science" }));
+    expect(await world()).toBe("science");
+  });
   test("deletion is blocked for active jobs and is atomic once the plan is ready", async () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_local");
     const { owner, flush, t } = group();
