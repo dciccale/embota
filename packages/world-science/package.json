@@ -8,13 +8,21 @@
     "typescript": "5.9.2"
   },
   "dependencies": {
-    "@embota/press": "workspace:*"
+    "@embota/press": "workspace:*",
+    "pdf-lib": "^1.17.1",
+    "sharp": "0.35.6",
+    "zod": "^4.3.6"
   },
   "scripts": {
     "check-types": "tsc --noEmit",
-    "lint": "biome check"
+    "lint": "biome check",
+    "test": "bun test"
   },
   "exports": {
-    "./charter": "./src/charter.ts"
+    ".": "./src/index.ts",
+    "./charter": "./src/charter.ts",
+    "./engine": "./src/engine.ts",
+    "./look": "./src/look.ts",
+    "./sample": "./src/sample.ts"
   }
 }

@@ -68,9 +68,9 @@ export function sheetFrame(aspectRatio: AspectRatio, b = 0) {
     art: { x, y, width, height },
   };
 }
-export async function embedFont(doc: PDFDocument) {
+export async function embedFont(doc: PDFDocument, font = nunito) {
   doc.registerFontkit(fontkit);
-  return doc.embedFont(nunito, { subset: true });
+  return doc.embedFont(font, { subset: true });
 }
 export async function createBook({
   title,

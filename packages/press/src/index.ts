@@ -12,11 +12,36 @@ export const ratios = {
 export type AspectRatio = keyof typeof ratios;
 // Techniques that every kind of book can use. A style never names a subject.
 export const drawingStyles = [
-  { name: "Gouache", image: "gouache" },
-  { name: "Watercolor", image: "watercolor" },
-  { name: "Paper cutout", image: "paper-cutout" },
-  { name: "Colored pencil", image: "colored-pencil" },
-  { name: "Vintage comic", image: "vintage-comic" },
+  {
+    name: "Gouache",
+    image: "gouache",
+    technique:
+      "opaque matte paint, visible brush strokes, soft edges and layered flat colour",
+  },
+  {
+    name: "Watercolor",
+    image: "watercolor",
+    technique:
+      "transparent washes, soft blooms, light pencil lines and the white of the paper",
+  },
+  {
+    name: "Paper cutout",
+    image: "paper-cutout",
+    technique:
+      "layers of cut paper, crisp edges, small soft shadows between layers and visible paper fibre",
+  },
+  {
+    name: "Colored pencil",
+    image: "colored-pencil",
+    technique:
+      "visible pencil strokes, layered colour, soft blending and the grain of the paper",
+  },
+  {
+    name: "Vintage comic",
+    image: "vintage-comic",
+    technique:
+      "bold ink outlines, flat limited colours, printed halftone dots and slightly aged paper",
+  },
 ] as const;
 export function estimate(
   model: string,
@@ -29,6 +54,11 @@ export function estimate(
       ? Math.ceil(inputTokens * 0.1 + outputTokens * 0.5)
       : imageCount * (model === models.draft ? 15000 : 70000);
   return { model, inputTokens, outputTokens, imageCount, costMicros };
+}
+// The words for a painter. A custom style has no saved technique.
+export function technique(style: string) {
+  const known = drawingStyles.find(({ name }) => name === style);
+  return known ? `${known.name}: ${known.technique}` : style;
 }
 // What a kind of book promises. The front desk reads it to choose a world.
 export type Charter = {
