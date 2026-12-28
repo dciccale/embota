@@ -8,12 +8,15 @@ import {
   assembleManuscript,
   authorNotes,
   bibleSchema,
+  bookLanguages,
   briefSchema,
+  checkTranslation,
   compositionIssue,
   counts,
   coverPrompt,
   designSchema,
   geometry,
+  isBookLanguage,
   layouts,
   manuscriptSchema,
   manuscriptTooLong,
@@ -21,9 +24,11 @@ import {
   pagePrompt,
   pageReview,
   pageSchema,
+  sameLanguage,
   sheetPrompt,
   storyboardPrompt,
   storyboardSchema,
+  translationPrompt,
 } from "./index";
 import { captionAreas, renderBookPdf } from "./pdf";
 
@@ -548,4 +553,110 @@ test("author notes keep page numbers and are absent when nothing was supplied", 
   });
   expect(notes).toContain('"title":"Pip"');
   expect(notes).toContain('[{"page":2,"openingCaption":"Boo!"}]');
+});
+test("book translation validates language codes, structure, silent panels and caption lengths", () => {
+  expect(isBookLanguage("en")).toBe(true);
+  expect(isBookLanguage("ca")).toBe(true);
+  expect(isBookLanguage("jp")).toBe(false);
+  expect(Object.keys(bookLanguages)).toEqual([
+    "en",
+    "es",
+    "fr",
+    "de",
+    "it",
+    "pt",
+    "ca",
+  ]);
+  expect(sameLanguage("es-ES", "es")).toBe(true);
+  expect(sameLanguage("es", "en")).toBe(false);
+  const split = pageSchema.parse({
+    pageNumber: 1,
+    layout: "split-horizontal",
+    vignettes: [panel, { ...panel, vignetteId: "1b", bubbleText: "" }],
+  });
+  const source = {
+    sourceLanguage: "es",
+    targetLanguage: "en" as const,
+    ageGroup: 4,
+    title: "Roque y la llave",
+    subtitle: "",
+    narration: "Roque abrió el cofre.",
+    characters: bible.characters,
+    pages: [split],
+  };
+  const prompt = translationPrompt(source);
+  expect(prompt).toContain("English");
+  expect(prompt).toContain("at most 180 characters");
+  expect(prompt).toContain("Roque y la llave");
+  const good = {
+    title: "  Roque and the Key  ",
+    subtitle: "",
+    narration: "Roque opened the chest.",
+    pages: [
+      {
+        pageNumber: 1,
+        captions: [
+          { vignetteId: "1a", bubbleText: "Here I am! And you?" },
+          { vignetteId: "1b", bubbleText: "" },
+        ],
+      },
+    ],
+  };
+  expect(checkTranslation(source, good)).toEqual({
+    value: {
+      title: "Roque and the Key",
+      subtitle: "",
+      narration: "Roque opened the chest.",
+      pages: good.pages,
+    },
+  });
+  // Reject invented subtitles, overlong captions, filled silent panels, and empty spoken panels.
+  expect(
+    "issues" in checkTranslation(source, { ...good, subtitle: "Extra" }),
+  ).toBe(true);
+  expect(
+    "issues" in
+      checkTranslation(source, {
+        ...good,
+        pages: [
+          {
+            pageNumber: 1,
+            captions: [
+              { vignetteId: "1a", bubbleText: "A".repeat(181) },
+              { vignetteId: "1b", bubbleText: "" },
+            ],
+          },
+        ],
+      }),
+  ).toBe(true);
+  expect(
+    "issues" in
+      checkTranslation(source, {
+        ...good,
+        pages: [
+          {
+            pageNumber: 1,
+            captions: [
+              { vignetteId: "1a", bubbleText: "Hi!" },
+              { vignetteId: "1b", bubbleText: "Invented" },
+            ],
+          },
+        ],
+      }),
+  ).toBe(true);
+  expect(
+    "issues" in
+      checkTranslation(source, {
+        ...good,
+        pages: [
+          {
+            pageNumber: 1,
+            captions: [
+              { vignetteId: "1a", bubbleText: "" },
+              { vignetteId: "1b", bubbleText: "" },
+            ],
+          },
+        ],
+      }),
+  ).toBe(true);
 });

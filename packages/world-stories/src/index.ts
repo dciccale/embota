@@ -1,6 +1,22 @@
 import { type AspectRatio, ratios } from "@embota/press";
 import { z } from "zod";
 
+export const bookLanguages = {
+  en: "English",
+  es: "Español",
+  fr: "Français",
+  de: "Deutsch",
+  it: "Italiano",
+  pt: "Português",
+  ca: "Català",
+} as const;
+export type BookLanguage = keyof typeof bookLanguages;
+export function isBookLanguage(value: string): value is BookLanguage {
+  return Object.keys(bookLanguages).includes(value);
+}
+export function sameLanguage(a: string, b: string) {
+  return a.split("-")[0]?.toLowerCase() === b.split("-")[0]?.toLowerCase();
+}
 export const compositions = ["auto", "full-page", "mixed", "comic"] as const;
 export const briefSchema = z.object({
   composition: z.enum(compositions).default("auto"),
@@ -584,4 +600,153 @@ export function coverPrompt(bible: Bible, aspectRatio: AspectRatio) {
       cast: bible.characters,
     })
   );
+}
+export type TranslatableBook = {
+  sourceLanguage: string;
+  targetLanguage: BookLanguage;
+  ageGroup: number;
+  title: string;
+  subtitle: string;
+  narration?: string;
+  characters: Pick<Bible["characters"][number], "slug" | "name" | "role">[];
+  pages: Pick<Page, "pageNumber" | "layout" | "vignettes">[];
+};
+export const translationRawSchema = z.object({
+  title: z.string(),
+  subtitle: z.string(),
+  narration: z.string().nullable(),
+  pages: z.array(
+    z.object({
+      pageNumber: z.number().int(),
+      captions: z.array(
+        z.object({
+          vignetteId: z.string(),
+          bubbleText: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type RawTranslation = z.infer<typeof translationRawSchema>;
+export type BookTranslation = {
+  title: string;
+  subtitle: string;
+  narration?: string;
+  pages: {
+    pageNumber: number;
+    captions: { vignetteId: string; bubbleText: string }[];
+  }[];
+};
+export function translationPrompt(book: TranslatableBook) {
+  const target = bookLanguages[book.targetLanguage];
+  return [
+    `Translate this children's picture book into natural, idiomatic ${target} (${book.targetLanguage}) for a child aged ${book.ageGroup}.`,
+    "Translate the title, any subtitle, any narration manuscript and every non-empty panel caption so the book reads naturally aloud with the same warmth, rhythm, humour and story meaning.",
+    "Keep proper character names intact unless there is a clear everyday family or generic title (such as Mom, Dad, Grandpa, Grandma). Keep sound effects playful and natural in the target language. Use natural punctuation for the target language. Plain text only, no Markdown or notes.",
+    `Keep the title and subtitle at most 140 characters each. If the source subtitle is empty, return an empty string "". If narration is null, return null. Keep every pageNumber and vignetteId exact and in order. Every silent panel with empty bubbleText must stay "". Every non-empty caption must be non-empty, at most ${captionLimit} characters, and close to the source length so it fits neatly in its panel.`,
+    JSON.stringify({
+      sourceLanguage: book.sourceLanguage,
+      targetLanguage: book.targetLanguage,
+      targetLanguageName: target,
+      ageGroup: book.ageGroup,
+      title: book.title,
+      subtitle: book.subtitle,
+      narration: book.narration ?? null,
+      characters: book.characters.map(({ slug, name, role }) => ({
+        slug,
+        name,
+        role,
+      })),
+      pages: book.pages.map((p) => ({
+        pageNumber: p.pageNumber,
+        layout: p.layout,
+        captions: p.vignettes.map((v) => ({
+          vignetteId: v.vignetteId,
+          speaker: v.speaker,
+          bubbleText: v.bubbleText,
+        })),
+      })),
+    }),
+  ].join("\n");
+}
+export function checkTranslation(
+  book: Pick<TranslatableBook, "subtitle" | "narration" | "pages">,
+  raw: RawTranslation,
+): { value: BookTranslation } | { issues: string[] } {
+  const issues: string[] = [];
+  const title = raw.title.trim();
+  const subtitle = raw.subtitle.trim();
+  const narration = raw.narration?.trim() || undefined;
+  if (!title || title.length > 140)
+    issues.push(`Title must be 1 to 140 characters (got ${title.length}).`);
+  if (book.subtitle.trim()) {
+    if (!subtitle || subtitle.length > 140)
+      issues.push(
+        `Subtitle must be 1 to 140 characters (got ${subtitle.length}).`,
+      );
+  } else if (subtitle) {
+    issues.push('Source subtitle is empty, so subtitle must be "".');
+  }
+  if (book.narration?.trim()) {
+    if (!narration || narration.length > 32000)
+      issues.push("Narration must be 1 to 32,000 characters.");
+  } else if (narration) {
+    issues.push("Source narration is absent, so narration must be null.");
+  }
+  if (raw.pages.length !== book.pages.length) {
+    issues.push(
+      `Expected ${book.pages.length} pages, got ${raw.pages.length}.`,
+    );
+    return { issues };
+  }
+  const normalizedPages: BookTranslation["pages"] = [];
+  for (const [i, source] of book.pages.entries()) {
+    const translated = raw.pages[i];
+    if (!translated || translated.pageNumber !== source.pageNumber) {
+      issues.push(`Page ${i + 1} must have pageNumber ${source.pageNumber}.`);
+      continue;
+    }
+    if (translated.captions.length !== source.vignettes.length) {
+      issues.push(
+        `Page ${source.pageNumber} must have ${source.vignettes.length} captions (got ${translated.captions.length}).`,
+      );
+      continue;
+    }
+    const captions: { vignetteId: string; bubbleText: string }[] = [];
+    for (const [j, panel] of source.vignettes.entries()) {
+      const item = translated.captions[j];
+      if (!item || item.vignetteId !== panel.vignetteId) {
+        issues.push(
+          `Page ${source.pageNumber} panel ${j + 1} must have vignetteId "${panel.vignetteId}".`,
+        );
+        continue;
+      }
+      const text = item.bubbleText.trim();
+      const sourceHasText = panel.bubbleText.trim().length > 0;
+      if (sourceHasText && !text) {
+        issues.push(
+          `Page ${source.pageNumber} (${panel.vignetteId}) cannot be empty.`,
+        );
+      } else if (!sourceHasText && text) {
+        issues.push(
+          `Page ${source.pageNumber} (${panel.vignetteId}) is silent and must stay "".`,
+        );
+      } else if (text.length > captionLimit) {
+        issues.push(
+          `Page ${source.pageNumber} (${panel.vignetteId}) is ${text.length} characters; shorten it to at most ${captionLimit}.`,
+        );
+      }
+      captions.push({ vignetteId: panel.vignetteId, bubbleText: text });
+    }
+    normalizedPages.push({ pageNumber: source.pageNumber, captions });
+  }
+  if (issues.length) return { issues };
+  return {
+    value: {
+      title,
+      subtitle: book.subtitle.trim() ? subtitle : "",
+      narration: book.narration?.trim() ? narration : undefined,
+      pages: normalizedPages,
+    },
+  };
 }

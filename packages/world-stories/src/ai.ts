@@ -7,8 +7,10 @@ import {
   assembleDesign,
   assembleManuscript,
   type Bible,
+  type BookTranslation,
   type Brief,
   boardSchema,
+  checkTranslation,
   compositionIssue,
   designSchema,
   draftSchema,
@@ -23,6 +25,9 @@ import {
   rollCallPrompt,
   rollCallSchema,
   storyboardPrompt,
+  type TranslatableBook,
+  translationPrompt,
+  translationRawSchema,
   unknownCast,
   wordingChanges,
 } from "./index";
@@ -328,4 +333,35 @@ export async function findFaces(images: Uint8Array[]) {
     ],
   });
   return { value: output.faces, usage: tokens(usage) };
+}
+export async function translateBook(
+  book: TranslatableBook,
+): Promise<{ value: BookTranslation; usage: ReturnType<typeof estimate> }> {
+  const deadline = deadlines();
+  const prompt = translationPrompt(book);
+  let corrections: string[] = [];
+  let input = 0;
+  let generated = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const { output, usage } = await generateText({
+      abortSignal: deadline(),
+      model: textModel,
+      output: Output.object({ schema: translationRawSchema }),
+      prompt: [prompt, ...corrections].join("\n"),
+    });
+    input += usage.inputTokens ?? 0;
+    generated += usage.outputTokens ?? 0;
+    const checked = checkTranslation(book, output);
+    if ("value" in checked) {
+      return {
+        value: checked.value,
+        usage: estimate(models.text, input, generated),
+      };
+    }
+    corrections = [
+      "Fix every problem below and return the complete translated book again: " +
+        JSON.stringify({ issues: checked.issues, previous: output }),
+    ];
+  }
+  throw Error("Translation failed validation");
 }
