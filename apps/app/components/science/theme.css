@@ -1,0 +1,101 @@
+/* The look of the science world. The layout of the studio stays the same. */
+:root:has([data-world="science"]) {
+  --ink: #14274a;
+  /* The main color of the world. */
+  --green: #2347b5;
+  --orange: #c2410c;
+  --secondary: #4b5d7c;
+  --paper: #f5f8fd;
+  --rule: #d6dfec;
+  --tint: #e2eafb;
+  --tint-soft: #edf2fd;
+  --sand: #e9effa;
+  --desk: #e8eef8;
+  --desk-line: #cfdaeb;
+  --serif: "Nunito Variable", system-ui, sans-serif;
+  --soft-shadow: 0 6px 22px #14274a0a, 0 1px 3px #14274a0a;
+}
+:root:has([data-world="science"]) {
+  & :is(h1, h2, h3) {
+    font-weight: 870;
+    letter-spacing: -0.025em;
+  }
+  /* The name of the house does not change. */
+  & .brand {
+    font-family: "Fraunces Variable", Georgia, serif;
+  }
+  & .primary:is(:hover, :enabled:hover) {
+    background: #172f80;
+  }
+  &
+    :is(button, .button):where(:not(.primary, .style-gallery *)):hover:where(
+      :not(:disabled)
+    ) {
+    background: #e6edfa;
+  }
+  & :is(.book-tap, .language-trigger, .account-trigger):hover:enabled {
+    background: transparent;
+  }
+  & select:where(:not([multiple], .account *)) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232347b5' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 7 7 7-7'/%3E%3C/svg%3E");
+  }
+  & :is(input, select, textarea, .team-member) {
+    background-color: #fff;
+  }
+  & .segmented {
+    background: #dfe7f5;
+  }
+  & .segmented button[aria-pressed="true"] {
+    background: white;
+  }
+  /* Squared paper, as in a notebook for science. */
+  & .stage,
+  & .empty {
+    background-color: var(--desk);
+    background-image:
+      linear-gradient(#2347b514 1px, transparent 1px),
+      linear-gradient(90deg, #2347b514 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+  & .empty::before {
+    background-image: url(/app/studio/discover.webp);
+  }
+  & .generation-portrait {
+    background: #ffd873;
+    box-shadow: 0 0 0 8px #fff;
+  }
+  & .generation-portrait svg {
+    color: var(--orange);
+  }
+  /* These animals have no white background. */
+  & .generation-portrait img {
+    mix-blend-mode: normal;
+  }
+  & .team-member strong {
+    font-weight: 850;
+  }
+  & .page-progress span {
+    background: #cbd6e8;
+  }
+  & .page-progress [data-progress="checking"] {
+    background: #f0a92e;
+  }
+  & .page-progress [data-progress="done"] {
+    background: var(--green);
+  }
+  & .library-activity::before {
+    background: #c3d1f0;
+  }
+  & .opening-spread {
+    box-shadow:
+      0 3px #172f80,
+      0 12px 14px -6px #14274a38;
+  }
+  & .book-screen {
+    background: var(--desk);
+  }
+  & .library-menu a:hover,
+  & [role="menuitem"][data-highlighted] {
+    background: var(--tint-soft);
+  }
+}

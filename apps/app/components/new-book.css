@@ -35,7 +35,7 @@
 .book-paths button[aria-pressed="true"] {
   border-color: var(--green);
   box-shadow: inset 0 0 0 1px var(--green);
-  background: #eff7ee;
+  background: var(--tint-soft);
 }
 .book-paths img {
   mix-blend-mode: multiply;
@@ -212,7 +212,7 @@
 }
 .book-steps li:first-child:not([aria-current]) span {
   color: var(--green);
-  background: #e2efe9;
+  background: var(--tint);
 }
 .book-step-actions .primary {
   flex: 1;

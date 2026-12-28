@@ -33,7 +33,7 @@
 .team-member[aria-pressed="true"],
 .cast-tabs button[aria-pressed="true"],
 .page-track button[aria-pressed="true"] {
-  background: #e4f2e9;
+  background: var(--tint);
   border-color: var(--green);
   box-shadow: inset 0 0 0 1px var(--green);
   color: var(--green);
@@ -49,7 +49,7 @@
   flex-wrap: wrap;
   gap: 14px;
   padding: 18px 22px;
-  background: #eaf3ed;
+  background: var(--tint-soft);
   border: 1px solid #d3e6dc;
   border-radius: 18px;
 }
@@ -475,7 +475,7 @@
   align-items: center;
 }
 .generation-team [aria-current] {
-  background: #e6f3eb;
+  background: var(--tint);
   border-color: var(--green);
   box-shadow: inset 0 0 0 1px var(--green);
 }

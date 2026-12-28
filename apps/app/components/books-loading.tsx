@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLanguage } from "@/components/language";
 import type { Library } from "@/components/library";
+import { useWorld } from "@/components/world";
 
 export function LibraryHeading({
   library,
@@ -13,6 +14,7 @@ export function LibraryHeading({
   children?: ReactNode;
 }) {
   const { t } = useLanguage();
+  const { world } = useWorld();
   const path = library && `/library/${library.slug}`;
   const shared = library && !library.personal;
   return (
@@ -22,7 +24,13 @@ export function LibraryHeading({
           {shared ? t("Shared library") : t("Your library")}
         </span>
         <div className="library-title">
-          <h1>{shared ? library.name : t("My books")}</h1>
+          <h1>
+            {shared
+              ? library.name
+              : world === "science"
+                ? t("My science books")
+                : t("My books")}
+          </h1>
           {shared && (
             <Link
               className="button icon-btn"

@@ -5,6 +5,11 @@
   --secondary: #506672;
   --paper: #fffbf3;
   --rule: #e1ded1;
+  --tint: #e4f0e9;
+  --tint-soft: #eaf3ed;
+  --sand: #f7f0dc;
+  --desk: #f1ebdc;
+  --desk-line: #e8dfcd;
   --serif: "Fraunces Variable", Georgia, serif;
   --soft-shadow: 0 6px 22px #29392807, 0 1px 3px #29392806;
 }
@@ -203,7 +208,7 @@ select:where(:not([multiple], .account *)) {
         font-weight: 600;
       }
       option:checked {
-        background: #e8f4ef;
+        background: var(--tint);
         color: var(--green);
         font-weight: 800;
       }
@@ -273,7 +278,7 @@ dialog {
 .empty {
   padding: 42px 32px 60px;
   gap: 16px;
-  background: #f7f0dc;
+  background: var(--sand);
 }
 .empty p {
   margin: 0 0 10px;
@@ -314,13 +319,13 @@ dialog {
 }
 .library-art {
   background:
-    #e2eee7 url(/app/studio/rabbit.webp) center 72% / 51% auto no-repeat;
+    var(--tint) url(/app/studio/rabbit.webp) center 72% / 51% auto no-repeat;
   aspect-ratio: 4 / 3;
 }
 .library-badge,
 .balance,
 .save-state {
-  background: #e4f0e9;
+  background: var(--tint);
   border-radius: 30px;
   color: var(--green);
   font-weight: 750;
@@ -540,7 +545,7 @@ dialog {
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 20px;
   align-items: center;
-  background: #eaf1ea;
+  background: var(--tint-soft);
   border-radius: 22px;
   padding: 22px 26px;
 }
@@ -647,7 +652,7 @@ dialog {
 .filmstrip [aria-pressed="true"] {
   border-color: var(--green);
   box-shadow: 0 0 0 1px var(--green);
-  background: #e4f0ea;
+  background: var(--tint);
 }
 .canvas {
   position: sticky;
@@ -661,9 +666,9 @@ dialog {
   justify-items: center;
   align-content: center;
   padding: clamp(22px, 3vw, 42px);
-  border: 1px solid #e8dfcd;
+  border: 1px solid var(--desk-line);
   border-radius: 24px;
-  background-color: #f1ebdc;
+  background-color: var(--desk);
   background-image: radial-gradient(#9b896a2b 1px, transparent 1px);
   background-size: 15px 15px;
   min-width: 0;
@@ -1076,7 +1081,7 @@ button:hover:enabled,
   width: 48px;
   height: 48px;
   color: var(--green);
-  background: #e4f0e9;
+  background: var(--tint);
 }
 .confirmation-icon[data-danger="true"] {
   color: #aa351e;
@@ -1163,7 +1168,7 @@ button:hover:enabled,
   place-items: center;
   border-radius: 14px;
   color: #19374b40;
-  background: #e2eee7;
+  background: var(--tint);
 }
 .loading-shelf .honey {
   background: #f7eed2;

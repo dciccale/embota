@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/language";
 import { generationStage, stages } from "./generation-stage";
 import type { Story } from "./studio";
 import { team } from "./team-desk";
+import { TeamProgress } from "./team-progress";
 
 function description(
   { t, lang, label }: ReturnType<typeof useLanguage>,
@@ -152,72 +153,19 @@ export function GenerationProgress({ story }: { story: Story }) {
       : null,
   };
   return (
-    <section className="generation stage" aria-label={t("Book progress")}>
-      <div className="generation-focus">
-        <div className="generation-portrait" key={lead}>
-          <Image
-            unoptimized
-            src={`/app/studio/${lead}.webp`}
-            alt=""
-            width={196}
-            height={196}
-          />
-          <Sparkles aria-hidden="true" size={30} />
-        </div>
-        <div role="status" aria-atomic="true">
-          <span className="kicker">{member ? t(member[1]) : "Embota"}</span>
-          <h2>{t(title)}</h2>
-          <p>{description(language, stage, story)}</p>
-          <PageProgress story={story} />
-        </div>
-      </div>
-      {story.inLine && (
-        <p>
-          {t(
-            "The illustration service is busy. Your book is in line and will continue automatically.",
-          )}
-        </p>
-      )}
-      <ul
-        className="creative-team generation-team"
-        aria-label={t("Team activity")}
-      >
-        {team.map(([id, name]) => {
-          const active = lead === id;
-          const milestone = milestones[id];
-          return (
-            <li
-              className="team-member"
-              key={id}
-              aria-current={active ? "step" : undefined}
-            >
-              <Image
-                unoptimized
-                src={`/app/studio/${id}.webp`}
-                alt=""
-                width={64}
-                height={64}
-              />
-              <div>
-                <strong>{t(name)}</strong>
-                <small>
-                  {active ? (
-                    <span className="activity-dot" />
-                  ) : milestone ? (
-                    <Check size={15} aria-hidden="true" />
-                  ) : null}
-                  {active ? t("Working now") : (milestone ?? t("Waiting"))}
-                </small>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <p className="hint">
-        {t(
-          "Work continues if you close this tab. You can return from your library.",
-        )}
-      </p>
-    </section>
+    <TeamProgress
+      lead={lead}
+      name={member ? t(member[1]) : "Embota"}
+      title={t(title)}
+      team={team.map(([id, name]) => ({
+        id,
+        name: t(name),
+        done: milestones[id],
+      }))}
+      inLine={story.inLine}
+    >
+      <p>{description(language, stage, story)}</p>
+      <PageProgress story={story} />
+    </TeamProgress>
   );
 }

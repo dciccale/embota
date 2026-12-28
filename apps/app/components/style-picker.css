@@ -28,7 +28,7 @@
 .style-options label:has(:checked) {
   outline: 2px solid var(--green);
   outline-offset: -1px;
-  background: #e8f4ef;
+  background: var(--tint);
   color: var(--green);
 }
 .style-options label:has(:focus-visible) {

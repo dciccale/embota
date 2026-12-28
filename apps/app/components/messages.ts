@@ -861,6 +861,153 @@ const spanish = {
   "This person is already a member.": "Esta persona ya es miembro.",
   "Check pending invitations. You can replace an existing link there.":
     "Revisa las invitaciones pendientes. Ahí puedes sustituir un enlace.",
+  "Science book": "Libro de ciencia",
+  "Understanding the question": "Entendiendo la pregunta",
+  "Reading reliable sources": "Leyendo fuentes fiables",
+  "Finding the best explanation": "Buscando la mejor explicación",
+  "Writing the book": "Escribiendo el libro",
+  "Making every page interesting": "Haciendo interesante cada página",
+  "Planning the pictures": "Planificando las imágenes",
+  "Choosing the colors": "Eligiendo los colores",
+  "Painting the pictures": "Pintando las imágenes",
+  "Look at these before you read it together":
+    "Mira esto antes de leerlo juntos",
+  Age: "Edad",
+  Language: "Idioma",
+  "What does your child want to know?": "¿Qué quiere saber tu peque?",
+  "Make the book": "Crear el libro",
+  "Check your question, age and drawing style.":
+    "Revisa la pregunta, la edad y el estilo de dibujo.",
+  "We can’t make a children’s book about this. Try another question.":
+    "No podemos hacer un libro infantil sobre esto. Prueba con otra pregunta.",
+  "This book can’t be changed here.": "Este libro no se puede cambiar aquí.",
+  Stories: "Cuentos",
+  Science: "Ciencia",
+  "Kind of book": "Tipo de libro",
+  "My science books": "Mis libros de ciencia",
+  "Start with a question.": "Empieza con una pregunta.",
+  "Your child asks. The team reads, checks the facts and makes a book that explains the answer.":
+    "Tu peque pregunta. El equipo lee, comprueba los datos y crea un libro que explica la respuesta.",
+  Researcher: "Investigadora",
+  "Sources & facts": "Fuentes y datos",
+  Explainer: "Divulgadora",
+  "Ideas & words": "Ideas y palabras",
+  "Fact checker": "Verificadora",
+  "Every page twice": "Cada página, dos veces",
+  "Pictures & diagrams": "Dibujos y esquemas",
+  "Who makes your book": "Quién crea tu libro",
+  "New science book": "Nuevo libro de ciencia",
+  "Write the question as your child asks it. You can add what they already know.":
+    "Escribe la pregunta como la hace tu peque. Puedes añadir lo que ya sabe.",
+  "Or start from one of these:": "O empieza por una de estas:",
+  "Your book includes": "Tu libro incluye",
+  "Diagrams with names where they help": "Esquemas con nombres cuando ayudan",
+  "Facts that come from sources you can open":
+    "Datos con fuentes que puedes consultar",
+  "Something to try at home and a list of new words":
+    "Una actividad para casa y una lista de palabras nuevas",
+  "A PDF to read on screen or print at home":
+    "Un PDF para leer en pantalla o imprimir en casa",
+  years: "años",
+  "One idea, short sentences and things that a child can touch or see. To read together.":
+    "Una sola idea, frases cortas y cosas que se pueden tocar o ver. Para leer juntos.",
+  "One cause leads to the next, with everyday comparisons. To read together or alone.":
+    "Una causa lleva a la siguiente, con comparaciones de cada día. Para leer en compañía o a solas.",
+  "Longer pages with evidence, numbers and how scientists found it out. To read alone.":
+    "Páginas más largas con pruebas, números y cómo lo descubrió la ciencia. Para leer a solas.",
+  "A science book takes between 30 and 50 minutes.":
+    "Un libro de ciencia tarda entre 30 y 50 minutos.",
+  "What does your child want to know, and what do they know at this age?":
+    "¿Qué quiere saber tu peque y qué sabe ya a esta edad?",
+  "Looking for pages from museums, universities and scientists.":
+    "Buscamos páginas de museos, universidades y personas que investigan.",
+  "Collecting the facts": "Reuniendo los datos",
+  "Every fact goes on a card with the place it comes from.":
+    "Cada dato va en una ficha con el lugar de donde sale.",
+  "Choosing one clear path from the question to the answer.":
+    "Elegimos un camino claro de la pregunta a la respuesta.",
+  "Only facts with a source can go on a page.":
+    "Solo los datos con fuente pueden ir en una página.",
+  "Shorter sentences, better comparisons and a reason to turn the page.":
+    "Frases más cortas, mejores comparaciones y un motivo para pasar la página.",
+  "Checking every sentence": "Comprobando cada frase",
+  "A scientist and a teacher read the book and ask for corrections.":
+    "Una revisión científica y otra didáctica leen el libro y piden correcciones.",
+  "Each picture must explain something that the words cannot.":
+    "Cada imagen debe explicar algo que las palabras no pueden.",
+  "Colors that are easy to read on every page.":
+    "Colores que se leen bien en todas las páginas.",
+  "Every picture is checked for mistakes, and painted again if it needs it.":
+    "Buscamos errores en cada imagen y la pintamos otra vez si hace falta.",
+  "Painting a new picture": "Pintando un dibujo nuevo",
+  "Your book stays the same until the new picture is ready.":
+    "Tu libro sigue igual hasta que el dibujo nuevo esté listo.",
+  "Putting the picture on the page": "Colocando el dibujo en la página",
+  "The names need new places on this picture.":
+    "Los nombres necesitan otro lugar en este dibujo.",
+  "Putting the pictures, the words and the sources together.":
+    "Unimos las imágenes, los textos y las fuentes.",
+  "Facts collected": "Datos reunidos",
+  "Book written": "Libro escrito",
+  "Sentences checked": "Frases comprobadas",
+  Step: "Paso",
+  Read: "Leer",
+  "Last page": "Última página",
+  "Update the PDF": "Actualizar el PDF",
+  "You have changes that are not saved.": "Tienes cambios sin guardar.",
+  "The text does not fit on this page. Make it shorter.":
+    "El texto no cabe en la página. Hazlo más corto.",
+  "Some text does not fit:": "Hay textos que no caben:",
+  "Our reviewers were not sure": "Nuestra revisión no estaba segura",
+  "I checked it": "Ya lo he mirado",
+  Heading: "Encabezado",
+  Text: "Texto",
+  "Extra line": "Frase extra",
+  "Leave it empty if the page does not need it.":
+    "Déjala vacía si la página no la necesita.",
+  "Names on the picture": "Nombres en el dibujo",
+  Name: "Nombre",
+  "Remove the name": "Quitar el nombre",
+  "Add a name": "Añadir un nombre",
+  "Move the name": "Mover el nombre",
+  "Move a point on the picture with the mouse, your finger or the arrow keys.":
+    "Mueve un punto del dibujo con el ratón, el dedo o las flechas del teclado.",
+  "Where these facts come from": "De dónde salen estos datos",
+  "Change the picture": "Cambiar el dibujo",
+  "This book has no new pictures left.":
+    "A este libro no le quedan dibujos nuevos.",
+  "Make the heart larger and remove the clouds":
+    "Haz el corazón más grande y quita las nubes",
+  "Paint it with this change": "Pintarlo con este cambio",
+  "Paint it again from the start": "Pintarlo otra vez desde cero",
+  "It takes a few minutes. The book keeps the old picture, so you can go back to it.":
+    "Tarda unos minutos. El libro guarda el dibujo anterior y puedes volver a él.",
+  "Paint it": "Pintarlo",
+  "Earlier pictures": "Dibujos anteriores",
+  Picture: "Dibujo",
+  "· Use this one": "· Usar este",
+  "The title is part of the cover picture. To change it there, save it and paint the cover again.":
+    "El título forma parte del dibujo de la portada. Para cambiarlo ahí, guárdalo y vuelve a pintar la portada.",
+  Activity: "Actividad",
+  "You need · one thing on each line": "Necesitas · una cosa en cada línea",
+  "Steps · one on each line, from 2 to 5":
+    "Pasos · uno en cada línea, de 2 a 5",
+  "What happened?": "¿Qué ha pasado?",
+  "New words": "Palabras nuevas",
+  Word: "Palabra",
+  "Meaning of": "Significado de",
+  "Remove the word": "Quitar la palabra",
+  "Add a word": "Añadir una palabra",
+  "Some text is empty or too long. Check each page.":
+    "Hay algún texto vacío o demasiado largo. Revisa cada página.",
+  "Check the names on the pictures.": "Revisa los nombres de los dibujos.",
+  "Describe the change in up to 500 characters.":
+    "Describe el cambio con un máximo de 500 caracteres.",
+  "Wait for the current operation.": "Espera a que termine la tarea actual.",
+  "Book generation is temporarily unavailable.":
+    "Ahora mismo no podemos crear libros. Inténtalo más tarde.",
+  "This purchase is unavailable for this book.":
+    "Esta compra no está disponible para este libro.",
 };
 
 export type Message = keyof typeof spanish;

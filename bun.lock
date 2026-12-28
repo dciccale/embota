@@ -21,7 +21,9 @@
         "@embota/backend": "workspace:*",
         "@embota/press": "workspace:*",
         "@embota/ui": "workspace:*",
+        "@embota/world-science": "workspace:*",
         "@embota/world-stories": "workspace:*",
+        "@embota/worlds": "workspace:*",
         "@fontsource-variable/fraunces": "5.3.2",
         "@fontsource-variable/nunito": "5.3.1",
         "convex": "1.52.0",
@@ -90,6 +92,7 @@
         "@convex-dev/stripe": "0.2.0",
         "@convex-dev/workflow": "0.5.1",
         "@embota/press": "workspace:*",
+        "@embota/world-science": "workspace:*",
         "@embota/world-stories": "workspace:*",
         "@embota/worlds": "workspace:*",
         "aws4fetch": "^1.0.20",
@@ -121,6 +124,7 @@
         "image-size": "^2.0.2",
         "jose": "^6",
         "pdf-lib": "^1.17.1",
+        "sharp": "0.35.6",
         "zod": "^4.3.6",
       },
       "devDependencies": {
@@ -171,6 +175,9 @@
       "name": "@embota/world-science",
       "dependencies": {
         "@embota/press": "workspace:*",
+        "pdf-lib": "^1.17.1",
+        "sharp": "0.35.6",
+        "zod": "^4.3.6",
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.11",

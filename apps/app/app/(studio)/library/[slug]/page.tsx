@@ -1,5 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
+import { worldOf } from "@embota/worlds";
 import { useConvex, useMutation, usePaginatedQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { LoaderCircle, Trash2 } from "lucide-react";
@@ -15,7 +16,9 @@ import { generationStage, stages } from "@/components/generation-stage";
 import { useLanguage } from "@/components/language";
 import { type Library, LibraryPage } from "@/components/library";
 import { MoveBook } from "@/components/move-book";
+import { scienceActivity } from "@/components/science/activity";
 import { Art, useAssets, useTask } from "@/components/studio";
+import { useWorld } from "@/components/world";
 
 function Card({
   book,
@@ -30,8 +33,12 @@ function Card({
   const remove = useMutation(api.assets.remove);
   const ask = useConfirmation();
   const { notice, busy, run } = useTask();
+  const science = worldOf(book) === "science";
   const stage = generationStage(book);
-  const progress = stage && stages[stage];
+  const progress = science
+    ? scienceActivity(book.status)
+    : stage && stages[stage];
+  const animal = progress?.[0] ?? (science ? "otter" : undefined);
   const statusLabel = label(book.status.replaceAll("_", " "));
   const href = `/books/${book._id}`;
   // Keep the shelf balance available and fetch the book as the route opens.
@@ -49,8 +56,8 @@ function Card({
             <div
               className="library-art"
               style={
-                progress
-                  ? { backgroundImage: `url(/app/studio/${progress[0]}.webp)` }
+                animal
+                  ? { backgroundImage: `url(/app/studio/${animal}.webp)` }
                   : undefined
               }
             />
@@ -84,7 +91,9 @@ function Card({
               : book.status === "ready"
                 ? t("Edit book")
                 : book.status === "draft"
-                  ? t("Continue writing")
+                  ? science
+                    ? t("Finish checkout")
+                    : t("Continue writing")
                   : book.status === "plan_ready"
                     ? t("Review with the team")
                     : book.status === "preview_ready"
@@ -139,9 +148,11 @@ function Card({
 }
 function Books({ library }: { library: Library }) {
   const { t } = useLanguage();
+  const { world } = useWorld();
+  const science = world === "science";
   const { results, status, loadMore } = usePaginatedQuery(
     api.books.list,
-    { workspaceId: library.workspaceId },
+    { workspaceId: library.workspaceId, world },
     { initialNumItems: 12 },
   );
   return (
@@ -153,11 +164,17 @@ function Books({ library }: { library: Library }) {
         <Shelf />
       ) : !results.length ? (
         <div className="empty">
-          <h2>{t("Start with a story.")}</h2>
+          <h2>
+            {science ? t("Start with a question.") : t("Start with a story.")}
+          </h2>
           <p>
-            {t(
-              "Write for free, plan the pages and see your characters before you pay.",
-            )}
+            {science
+              ? t(
+                  "Your child asks. The team reads, checks the facts and makes a book that explains the answer.",
+                )
+              : t(
+                  "Write for free, plan the pages and see your characters before you pay.",
+                )}
           </p>
           <Link
             className="button primary"

@@ -9,6 +9,8 @@ import "@embota/ui/book-reader.css";
 import "./studio.css";
 import "./atelier.css";
 import "./review.css";
+import "@/components/science/science.css";
+import "@/components/science/theme.css";
 export const metadata = {
   title: "Embota · Book Studio",
   description: "Your picture books and illustrations",

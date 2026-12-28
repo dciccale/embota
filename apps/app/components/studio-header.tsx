@@ -24,6 +24,7 @@ import {
   useLibrary,
   useLibraryName,
 } from "./library";
+import { WorldSwitch } from "./world";
 
 function StudioAccount() {
   const { lang } = useLanguage();
@@ -153,16 +154,20 @@ export function StudioHeader() {
   const settings = pathname.endsWith("/settings");
   return (
     <header>
-      <Link className="brand" href={home}>
-        <Image
-          unoptimized
-          src="/app/embota.svg"
-          alt=""
-          width={49}
-          height={44}
-        />
-        embota
-      </Link>
+      <div className="home-links">
+        <Link className="brand" href={home}>
+          <Image
+            unoptimized
+            src="/app/embota.svg"
+            alt=""
+            width={49}
+            height={44}
+          />
+          embota
+        </Link>
+        {/* A new book stays a new book, and every other page goes to the library. */}
+        <WorldSwitch to={pathname.endsWith("/new") ? pathname : home} />
+      </div>
       <div className="row">
         {current && pathname !== home && !settings && (
           <Link

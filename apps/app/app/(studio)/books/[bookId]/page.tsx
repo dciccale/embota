@@ -1,6 +1,7 @@
 "use client";
 import { api } from "@embota/backend/api";
 import { isPaid, offers } from "@embota/backend/catalog";
+import { worldOf } from "@embota/worlds";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { Billing } from "@/components/billing";
@@ -12,6 +13,7 @@ import { useLanguage } from "@/components/language";
 import { OpeningBook } from "@/components/opening-book";
 import { Recovery } from "@/components/recovery";
 import { Review } from "@/components/review";
+import { ScienceBook } from "@/components/science/science-book";
 import { SharedBook } from "@/components/shared-book";
 import { Spreads } from "@/components/spreads";
 import { type Story, Studio } from "@/components/studio";
@@ -19,6 +21,7 @@ import { type Story, Studio } from "@/components/studio";
 function Book({ story }: { story: Story }) {
   const { t, label } = useLanguage();
   const { book } = story;
+  if (worldOf(book) === "science") return <ScienceBook bookId={book._id} />;
   if (!story.canEdit && book.status !== "deleting")
     return (
       <section className="workshop">
@@ -52,6 +55,8 @@ function Book({ story }: { story: Story }) {
         ? t("Illustrated sample")
         : t("Illustrated proof"),
     generating_finals: t("Final artwork"),
+    writing: t("Your creative team"),
+    painting: t("Final artwork"),
     exporting_pdf: t("Book export"),
     failed: t("Work paused"),
     deleting: t("Removing this book"),
