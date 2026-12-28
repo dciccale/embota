@@ -58,6 +58,8 @@ export const offers = {
   redraws: { name: "10 redraws", cents: 399, redraws: 10, onSale: false },
 } as const;
 export const bookPlans = ["mini", "plus", "pro"] as const;
+// A science book has one length, so it has one plan.
+export const sciencePlan = "plus" as const;
 export const packs = ["redraws_5", "redraws_15", "redraws_40"] as const;
 export const catalog = [...bookPlans, ...packs, "language"] as const;
 export type Pack = (typeof packs)[number];

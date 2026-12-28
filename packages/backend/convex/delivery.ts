@@ -1,3 +1,4 @@
+import { worldOf } from "@embota/worlds";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -71,6 +72,8 @@ export const recipient = internalQuery({
     return {
       email: profile?.email,
       bookId: book._id,
+      // Spanish has another word for a book that is not a story.
+      noun: worldOf(book) === "science" ? "libro" : "cuento",
       es: (order.locale ?? book.language).startsWith("es"),
     };
   },
@@ -104,7 +107,7 @@ export const send = internalAction({
     if (process.env.PLUNK_TEST_MODE === "true") state = "test";
     else if (mail && buyer.email) {
       const subject = buyer.es
-        ? "Tu cuento de Embota está listo"
+        ? `Tu ${buyer.noun} de Embota está listo`
         : "Your Embota book is ready";
       const link = mail.origin + "/app/books/" + buyer.bookId;
       state = await sendMail(mail, {
@@ -117,7 +120,7 @@ export const send = internalAction({
           '.</p><p><a href="' +
           link +
           '">' +
-          (buyer.es ? "Abrir mi cuento" : "Open my book") +
+          (buyer.es ? `Abrir mi ${buyer.noun}` : "Open my book") +
           "</a></p>",
       });
     }

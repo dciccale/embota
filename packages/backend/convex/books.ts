@@ -24,7 +24,7 @@ import { checkPageLimit, deletionBlock, load, owned } from "./access";
 import { billingEnabled, requireFit } from "./billing";
 import { failedSteps, finishing, workflow } from "./jobs";
 import { packBalance, reserveRedraw } from "./redraws";
-import { brief, editors, format, scene, tier } from "./schema";
+import { brief, editors, format, scene, tier, world } from "./schema";
 
 import {
   actor,
@@ -58,8 +58,13 @@ function valid<T>(schema: z.ZodType<T>, value: unknown, message: string) {
 }
 const briefError = "Check your story, page count and book settings.";
 export const list = query({
-  args: { ...workspaceArg, paginationOpts: paginationOptsValidator },
-  handler: async (ctx, { workspaceId, paginationOpts }) => {
+  args: {
+    ...workspaceArg,
+    // Only the books of this world. All books if it is not set.
+    world: v.optional(world),
+    paginationOpts: paginationOptsValidator,
+  },
+  handler: async (ctx, { workspaceId, world, paginationOpts }) => {
     const current = await workspaceAccess(ctx, workspaceId);
     if (!current) return { page: [], isDone: true, continueCursor: "" };
     const result = await ctx.db
@@ -68,6 +73,15 @@ export const list = query({
         q.eq("workspaceId", workspaceId),
       )
       .order("desc")
+      .filter((q) => {
+        const saved = q.field("world");
+        // A book without a saved world is a story.
+        return world === "stories"
+          ? q.or(q.eq(saved, undefined), q.eq(saved, world))
+          : world
+            ? q.eq(saved, world)
+            : true;
+      })
       .paginate(paginationOpts);
     const page = await Promise.all(
       result.page.map(async (book) => ({

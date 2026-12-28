@@ -47,6 +47,7 @@ function lineTier(task: Infer<typeof pictureTask>): Tier {
     case "page":
       return task.tier;
     case "cover":
+    case "science":
       return "final";
   }
 }
@@ -70,7 +71,11 @@ async function begin(ctx: MutationCtx, picture: Picture, delay = 0) {
   const startedAt = Date.now() + delay;
   await ctx.db.patch("pictures", picture._id, { startedAt });
   const a = { pictureId: picture._id, tier: picture.tier, startedAt };
-  await ctx.scheduler.runAfter(delay, internal.render.paint, a);
+  const painter =
+    picture.task.kind === "science"
+      ? internal.science.render.paint
+      : internal.render.paint;
+  await ctx.scheduler.runAfter(delay, painter, a);
   // Convex runs an action at most once, so an interrupted one never reports back.
   await ctx.scheduler.runAfter(delay + lease, internal.pictures.settle, {
     ...a,

@@ -20,11 +20,22 @@ export const pageArgs = {
   instruction: v.optional(s),
   useDraft: v.optional(b),
 };
-// The tasks that wait for a place in the picture line.
-export const pictureTask = v.union(
+export const storyPicture = v.union(
   v.object({ kind: v.literal("sheet"), round: n }),
   v.object({ kind: v.literal("cover"), correction: v.optional(s) }),
   v.object({ kind: v.literal("page"), ...pageArgs }),
+);
+// The tasks that wait for a place in the picture line, from every world.
+export const pictureTask = v.union(
+  ...storyPicture.members,
+  v.object({
+    kind: v.literal("science"),
+    picture: s,
+    round: n,
+    // The parent asked for a new picture. The note says what must change.
+    asked: v.optional(b),
+    note: v.optional(s),
+  }),
 );
 export const format = v.union(v.literal("digital"), v.literal("print"));
 export const brief = {
@@ -125,6 +136,9 @@ export const status = v.union(
   v.literal("generating_drafts"),
   v.literal("reviewing_drafts"),
   v.literal("generating_finals"),
+  // Science books only.
+  v.literal("writing"),
+  v.literal("painting"),
   v.literal("exporting_pdf"),
   v.literal("ready"),
   v.literal("failed"),
@@ -159,6 +173,15 @@ export const world = v.union(
   v.literal("stories"),
   v.literal("science"),
 ) satisfies Validator<WorldId, "required", never>;
+// A name printed on a science picture. The numbers go from 0 to 1.
+export const label = v.object({
+  word: s,
+  x: n,
+  y: n,
+  under: v.optional(b),
+  above: v.optional(n),
+});
+export const fault = v.object({ text: s, weight: n });
 export const editors = v.union(v.literal("everyone"), v.array(s));
 export default defineSchema({
   trials: defineTable({ actorId: s, bookId: v.id("books") }).index("by_actor", [
@@ -352,6 +375,35 @@ export default defineSchema({
     errorMessage: v.optional(s),
     createdAt: n,
   }).index("by_bookId", ["bookId"]),
+  // What each step of a science book wrote. Only the science engine reads it.
+  scienceNotes: defineTable({ ...authored, name: s, value: v.any() })
+    .index("by_bookId", ["bookId"])
+    .index("by_bookId_name", ["bookId", "name"]),
+  sciencePictures: defineTable({
+    ...authored,
+    workflowId: vWorkflowId,
+    picture: s,
+    round: n,
+    key: s,
+    // Not set until the reviewer has seen the picture.
+    faults: v.optional(v.array(fault)),
+    corrections: v.optional(strs),
+    // When the parent chose this picture. The last choice wins.
+    picked: v.optional(n),
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_bookId_picture", ["bookId", "picture"]),
+  sciencePages: defineTable({
+    ...authored,
+    page: n,
+    key: s,
+    labels: v.array(label),
+    // What the last reader still doubts. The parent decides.
+    problems: strs,
+    sources: v.array(v.id("sciencePictures")),
+  })
+    .index("by_bookId", ["bookId"])
+    .index("by_bookId_page", ["bookId", "page"]),
   // One line per image model, shared by all books.
   pictureLines: defineTable({
     tier,

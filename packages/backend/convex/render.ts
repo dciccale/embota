@@ -1,7 +1,7 @@
 "use node";
 import { vWorkflowId } from "@convex-dev/workflow";
 import { estimate, models } from "@embota/press";
-import { illustrate, isBusy } from "@embota/press/ai";
+import { illustrate } from "@embota/press/ai";
 import {
   authorNotes,
   bibleSchema,
@@ -22,48 +22,17 @@ import {
 } from "@embota/world-stories/ai";
 import { renderBookPdf as assemble } from "@embota/world-stories/pdf";
 import { type Infer, v } from "convex/values";
-import { copyKey, coveredFace, type Size, sideBands, sizes } from "../artwork";
+import { addCopies, drawFromLine, readForPdf } from "../art";
+import { copyKey, coveredFace, sideBands } from "../artwork";
 import { hasSideBands } from "../borders";
 import { avoidFaces } from "../captions";
 import { internal } from "./_generated/api";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { job, task } from "./jobs";
-import { attempt, type outcome as pictureOutcome } from "./pictures";
-import { type activity, type format, workflowScope } from "./schema";
+import { attempt } from "./pictures";
+import { type activity, workflowScope } from "./schema";
 import { exportKey, prefix, storage } from "./storage";
 
-// The studio shows the original when a copy is missing, so a failure is not fatal.
-async function addCopies(
-  store: ReturnType<typeof storage>,
-  key: string,
-  bytes?: Uint8Array,
-) {
-  try {
-    // Load the native library here so that a load error cannot stop generation.
-    const { default: sharp } = await import("sharp");
-    const original = bytes ?? (await store.read(key));
-    const copy = async (size: Size) =>
-      store.put(
-        copyKey(key, size),
-        await sharp(original)
-          .resize({
-            width: sizes[size],
-            height: sizes[size],
-            fit: "inside",
-            withoutEnlargement: true,
-          })
-          .flatten({ background: "#ffffff" })
-          .jpeg({ quality: 80, mozjpeg: true })
-          .toBuffer(),
-      );
-    await Promise.all([copy("small"), copy("view")]);
-  } catch (error) {
-    console.error("Could not save smaller copies", {
-      key,
-      error: error instanceof Error ? error.name : "Unknown",
-    });
-  }
-}
 async function emptySides(art?: Uint8Array): Promise<string[]> {
   try {
     return art && (await hasSideBands(art)) ? [sideBands] : [];
@@ -362,75 +331,14 @@ export const generate = internalAction({
     }
   },
 });
-// Draw one picture from the line and report the outcome.
 export const paint = internalAction({
   args: attempt,
-  handler: async (ctx, a): Promise<void> => {
-    const picture = await ctx.runQuery(internal.pictures.current, a);
-    if (!picture) return;
-    let outcome: Infer<typeof pictureOutcome> = { kind: "drawn" };
-    try {
-      await perform(ctx, picture);
-    } catch (error) {
-      if (isBusy(error)) outcome = { kind: "busy" };
-      else {
-        console.error("Could not draw a picture", {
-          bookId: picture.bookId,
-          task: picture.task.kind,
-          error: error instanceof Error ? error.name : "Unknown",
-        });
-        outcome = { kind: "failed", error: "Picture generation failed." };
-      }
-    }
-    await ctx.runMutation(internal.pictures.settle, { ...a, outcome });
-  },
+  handler: (ctx, a): Promise<void> =>
+    drawFromLine(ctx, a, async ({ task, ...picture }) => {
+      if (task.kind === "science") throw Error("Wrong world");
+      await perform(ctx, { ...picture, task });
+    }),
 });
-async function compressJpeg(
-  bytes: Uint8Array,
-  options: { maxSide?: number; quality: number },
-): Promise<Uint8Array> {
-  try {
-    const { default: sharp } = await import("sharp");
-    let pipeline = sharp(bytes);
-    if (options.maxSide)
-      pipeline = pipeline.resize({
-        width: options.maxSide,
-        height: options.maxSide,
-        fit: "inside",
-        withoutEnlargement: true,
-      });
-    const encoded = new Uint8Array(
-      await pipeline
-        .flatten({ background: "#ffffff" })
-        .jpeg({ quality: options.quality, mozjpeg: true })
-        .toBuffer(),
-    );
-    return encoded.length < bytes.length ? encoded : bytes;
-  } catch (error) {
-    console.error("Could not compress PDF artwork", {
-      error: error instanceof Error ? error.name : "Unknown",
-    });
-    return bytes;
-  }
-}
-async function readForPdf(
-  store: ReturnType<typeof storage>,
-  key: string,
-  pdfFormat: Infer<typeof format>,
-): Promise<Uint8Array> {
-  if (pdfFormat === "digital") {
-    try {
-      const view = await store.read(copyKey(key, "view"));
-      if (view && view.length > 0) return view;
-    } catch {
-      // Older books or failed thumbnail jobs may lack a view copy; compress original.
-    }
-    const original = await store.read(key);
-    return compressJpeg(original, { maxSide: sizes.view, quality: 80 });
-  }
-  const original = await store.read(key);
-  return compressJpeg(original, { quality: 90 });
-}
 export const renderBookPdf = internalAction({
   args: {
     ...workflowScope,

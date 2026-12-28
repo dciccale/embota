@@ -12,7 +12,12 @@ export function deletionBlock(
 ) {
   if (book.pendingOrder) return "Cancel checkout before deleting this book.";
   if (book.status === "deleting") return "This book is already being deleted.";
-  if (book.status.startsWith("generating_") || book.status === "exporting_pdf")
+  if (
+    book.status.startsWith("generating_") ||
+    book.status === "writing" ||
+    book.status === "painting" ||
+    book.status === "exporting_pdf"
+  )
     return "Wait for processing to finish before deleting this book.";
   return null;
 }

@@ -38,6 +38,7 @@
     "@convex-dev/stripe": "0.2.0",
     "@convex-dev/workflow": "0.5.1",
     "@embota/press": "workspace:*",
+    "@embota/world-science": "workspace:*",
     "@embota/world-stories": "workspace:*",
     "@embota/worlds": "workspace:*",
     "aws4fetch": "^1.0.20",

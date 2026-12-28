@@ -1,7 +1,8 @@
 import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
 import { manuscriptTooLong } from "@embota/world-stories";
+import { worldOf } from "@embota/worlds";
 import { ConvexError, v } from "convex/values";
-import { isPack, offers } from "../catalog";
+import { isPack, offers, sciencePlan } from "../catalog";
 import { checkoutMode, developmentSite, generationReady } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -16,6 +17,7 @@ import { owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
 import { packBalance, packs } from "./redraws";
 import { plan, purchase } from "./schema";
+import { start as startScience } from "./science/books";
 import { actor, ensureWorkspace, requireBook, requireEdit } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
@@ -220,7 +222,7 @@ export const reserve = internalMutation({
     if (!offers[plan].onSale)
       throw new ConvexError("This plan is not on sale.");
     if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
-    const target = bookId ? await requireEdit(ctx, bookId) : null;
+    const target = bookId ? await requireEdit(ctx, bookId, "any") : null;
     const personal = await ensureWorkspace(ctx);
     const { workspaceId, actorId } = target ?? personal;
     const book = target?.book;
@@ -251,7 +253,9 @@ export const reserve = internalMutation({
     }
     if (book) {
       const offer = offers[plan];
+      const science = worldOf(book) === "science";
       if (
+        (science && plan !== sciencePlan) ||
         (plan === "mini") !== !!book.miniDraft ||
         (plan === "mini" &&
           (book.edition !== "unpaid" ||
@@ -268,7 +272,7 @@ export const reserve = internalMutation({
         throw new ConvexError(
           "Your story exceeds the page limit for this plan.",
         );
-      if (book.status === "draft") requireFit(book);
+      if (book.status === "draft" && !science) requireFit(book);
     }
     const orderId = await ctx.db.insert("orders", {
       workspaceId,
@@ -381,6 +385,8 @@ export const settle = internalMutation({
         name: book.status === "plan_ready" ? "sample" : "purchase",
         value: book.status === "preview_ready" && !book.sheetNeedsUpdate,
       });
-    } else await start(ctx, { workspaceId, actorId, bookId }, book, false);
+    } else if (worldOf(book) === "science")
+      await startScience(ctx, { workspaceId, actorId, bookId });
+    else await start(ctx, { workspaceId, actorId, bookId }, book, false);
   },
 });

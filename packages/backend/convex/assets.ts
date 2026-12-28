@@ -257,6 +257,9 @@ export const drop = internalMutation({
       "pageVersions",
       "usageEvents",
       "bookExports",
+      "scienceNotes",
+      "sciencePictures",
+      "sciencePages",
     ] as const) {
       const batch = await ctx.db
         .query(table)

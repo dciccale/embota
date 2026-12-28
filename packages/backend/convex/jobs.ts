@@ -27,9 +27,9 @@ import {
   type failedPicture,
   format,
   pageArgs,
-  pictureTask,
   scene,
   status,
+  storyPicture,
   styleSheet,
   tier,
   usage,
@@ -100,7 +100,7 @@ export const task = v.union(
   v.object({ kind: v.literal("storyboard") }),
   v.object(coverReview),
   v.object(pageReview),
-  ...pictureTask.members,
+  ...storyPicture.members,
 );
 export const job = { ...run, operation: v.string() };
 export function savedOperation(
@@ -113,6 +113,33 @@ export function savedOperation(
       q.eq("bookId", bookId).eq("operation", operation),
     )
     .first();
+}
+// Add the cost of one finished job to the book.
+export async function charge(
+  ctx: MutationCtx,
+  { _id: bookId, workspaceId, totalCostMicros }: Doc<"books">,
+  a: {
+    actorId: string;
+    operation: string;
+    stage: string;
+    usage: { [K in keyof typeof usage]: Infer<(typeof usage)[K]> };
+  },
+) {
+  const now = Date.now();
+  await ctx.db.insert("usageEvents", {
+    ...a.usage,
+    workspaceId,
+    bookId,
+    actorId: a.actorId,
+    operation: a.operation,
+    stage: a.stage,
+    createdAt: now,
+  });
+  await ctx.db.patch("books", bookId, {
+    totalCostMicros: totalCostMicros + a.usage.costMicros,
+    activity: undefined,
+    updatedAt: now,
+  });
 }
 
 // Report handoffs within an action without changing the durable workflow's step order.
@@ -182,27 +209,14 @@ const result = v.union(
 export const save = internalMutation({
   args: { ...job, usage: v.object(usage), result },
   handler: async (ctx, a) => {
-    const { bookId, workspaceId, result: r, operation, usage } = a;
+    const { bookId, workspaceId, result: r, usage } = a;
     const id = { bookId, workspaceId, createdBy: a.actorId };
     const book = owned(await ctx.db.get("books", bookId), workspaceId);
     if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
       throw Error("Inactive workflow");
     if (await savedOperation(ctx, a)) return;
     const now = Date.now();
-    await ctx.db.insert("usageEvents", {
-      workspaceId,
-      bookId,
-      actorId: a.actorId,
-      ...usage,
-      operation,
-      stage: r.kind,
-      createdAt: now,
-    });
-    await ctx.db.patch("books", bookId, {
-      totalCostMicros: book.totalCostMicros + usage.costMicros,
-      activity: undefined,
-      updatedAt: now,
-    });
+    await charge(ctx, book, { ...a, stage: r.kind });
     if (r.kind === "sheet" || r.kind === "page" || r.kind === "cover")
       await settleRedraw(ctx, book, true);
     switch (r.kind) {
@@ -490,7 +504,7 @@ export const finish = internalMutation({
   },
 });
 // Finish the other pictures before the book pauses, so the author sees every problem at once.
-async function all(work: Promise<void>[]) {
+export async function all(work: Promise<unknown>[]) {
   const results = await Promise.allSettled(work);
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw failed.reason;

@@ -1,5 +1,6 @@
 import { TeamsClient } from "@clipin/convex-teams";
 import { HOUR, RateLimiter } from "@convex-dev/rate-limiter";
+import { type WorldId, worldOf } from "@embota/worlds";
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
 import { libraryLimits, packs } from "../catalog";
@@ -135,8 +136,15 @@ export async function canDelete(ctx: QueryCtx, member: Member, book: Moved) {
     : member.role !== "member" || book.createdBy === member.actorId;
 }
 
-export async function requireEdit(ctx: QueryCtx, bookId: Id<"books">) {
+// Each world changes only its own books.
+export async function requireEdit(
+  ctx: QueryCtx,
+  bookId: Id<"books">,
+  world: WorldId | "any" = "stories",
+) {
   const found = await requireBook(ctx, bookId);
+  if (world !== "any" && worldOf(found.book) !== world)
+    throw new ConvexError("This book can’t be changed here.");
   if (!(await canEdit(ctx, found, found.book)))
     throw new ConvexError("Ask the author for permission to edit this book.");
   return found;

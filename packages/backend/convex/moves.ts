@@ -127,6 +127,27 @@ export const finish = internalMutation({
       .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
       .collect())
       await ctx.db.patch("usageEvents", item._id, { workspaceId });
+    for (const item of await ctx.db
+      .query("scienceNotes")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .collect())
+      await ctx.db.patch("scienceNotes", item._id, { workspaceId });
+    for (const item of await ctx.db
+      .query("sciencePictures")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .collect())
+      await ctx.db.patch("sciencePictures", item._id, {
+        workspaceId,
+        key: move(item.key),
+      });
+    for (const item of await ctx.db
+      .query("sciencePages")
+      .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
+      .collect())
+      await ctx.db.patch("sciencePages", item._id, {
+        workspaceId,
+        key: move(item.key),
+      });
     await ctx.db.patch("books", bookId, {
       workspaceId,
       coverKey: moveAny(book.coverKey),
