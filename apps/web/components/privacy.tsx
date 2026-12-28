@@ -5,26 +5,40 @@ import "./privacy.css";
 
 export function Privacy({
   lang,
+  page = "privacy",
+  date = "2026-12-22",
   children,
 }: {
   lang: Locale;
+  page?: "privacy" | "terms";
+  date?: string;
   children: ReactNode;
 }) {
+  const formatted = new Intl.DateTimeFormat(lang === "es" ? "es-ES" : "en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+  const t = copy[lang];
   return (
     <>
       <header>
         <Brand lang={lang} />
-        <Language lang={lang} page="privacy" />
+        <Language lang={lang} page={page} />
       </header>
       <main className="privacy">
-        <time dateTime="2026-12-22">
-          {lang === "es" ? "22 de diciembre de 2026" : "22 December 2026"}
-        </time>
+        <time dateTime={date}>{formatted}</time>
         {children}
       </main>
       <footer>
         <Brand lang={lang} />
-        <ArrowLink href={copy[lang].home}>
+        {page === "privacy" ? (
+          <a href={t.terms}>{t.termsLabel}</a>
+        ) : (
+          <a href={t.privacy}>{t.privacyLabel}</a>
+        )}
+        <ArrowLink href={t.home}>
           {lang === "es" ? "Volver al inicio" : "Back home"}
         </ArrowLink>
       </footer>

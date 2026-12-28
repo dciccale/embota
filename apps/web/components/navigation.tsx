@@ -36,7 +36,7 @@ export function Language({
   links = { en: copy.en[page], es: copy.es[page] },
 }: {
   lang: Locale;
-  page?: "home" | "pricing" | "privacy";
+  page?: "home" | "pricing" | "privacy" | "terms";
   links?: Record<Locale, string>;
 }) {
   return <LanguageMenu lang={lang} links={links} />;

@@ -192,11 +192,22 @@ export function Pricing({ lang }: { lang: Locale }) {
               </li>
             ))}
           </ul>
+          <h2>
+            {es
+              ? "¿Puedo traducir mi cuento a otro idioma?"
+              : "Can I translate my book into another language?"}
+          </h2>
+          <p>
+            {es
+              ? `Sí. Cuando termines cualquier cuento de pago, puedes crear una edición en otro idioma por ${amount("language")}. Traducimos el texto actual, pintamos una portada nueva y creamos un cuento editable con su PDF.`
+              : `Yes. Once any paid book is finished, you can create an edition in another language for ${amount("language")}. We translate your current text, paint a new cover and create a new editable book and PDF.`}
+          </p>
         </section>
       </main>
       <footer>
         <Brand lang={lang} />
         <a href={t.privacy}>{t.privacyLabel}</a>
+        <a href={t.terms}>{t.termsLabel}</a>
         <ArrowLink href={t.home}>
           {es ? "Volver al inicio" : "Back home"}
         </ArrowLink>

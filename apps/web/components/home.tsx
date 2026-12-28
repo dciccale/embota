@@ -121,6 +121,7 @@ export function Home({ lang }: { lang: Locale }) {
         <Brand lang={lang} />
         <nav>{links}</nav>
         <a href={t.privacy}>{t.privacyLabel}</a>
+        <a href={t.terms}>{t.termsLabel}</a>
         <ArrowLink href="/app">{t.myBooks}</ArrowLink>
       </footer>
     </>
