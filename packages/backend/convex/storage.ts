@@ -150,8 +150,8 @@ export function storage(scope: StorageScope) {
     return { keys: files.map((file) => file.Key), next };
   }
   return {
-    // Copy every file to another library. Returns the original keys.
-    async copy(target: StorageScope) {
+    // Copy files to another book or library. Returns the copied source keys.
+    async copy(target: StorageScope, only?: ReadonlySet<string>) {
       const destination = prefix(target);
       const copied: string[] = [];
       let next: string | undefined;
@@ -160,9 +160,12 @@ export function storage(scope: StorageScope) {
           "max-keys=1000" +
             (next ? "&continuation-token=" + encodeURIComponent(next) : ""),
         );
-        for (let i = 0; i < page.keys.length; i += 16)
+        const keys = only
+          ? page.keys.filter((key) => only.has(key))
+          : page.keys;
+        for (let i = 0; i < keys.length; i += 16)
           await Promise.all(
-            page.keys.slice(i, i + 16).map(async (key) => {
+            keys.slice(i, i + 16).map(async (key) => {
               const to = destination + key.slice(path.length);
               const source = new URL(url(key)).pathname;
               const response = await checked(base + validateKey(target, to), {
@@ -174,7 +177,7 @@ export function storage(scope: StorageScope) {
                 throw Error("Storage copy failed");
             }),
           );
-        copied.push(...page.keys);
+        copied.push(...keys);
         next = page.next;
       } while (next);
       return copied;

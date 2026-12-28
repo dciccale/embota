@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { canPrint, canUseDrafts } from "@embota/backend/catalog";
+import { canPrint, canUseDrafts, isPaid } from "@embota/backend/catalog";
 import { ratios } from "@embota/press";
 import { BookReader } from "@embota/ui/components/book-reader";
 import { geometry, type Page } from "@embota/world-stories";
@@ -28,6 +28,7 @@ import {
   useTask,
   useUnsavedChanges,
 } from "./studio";
+import { TranslateButton, TranslateCard } from "./translate-book";
 import { Wireframe } from "./wireframe";
 
 function Preview({
@@ -417,6 +418,12 @@ export function Spreads(story: Story) {
           )}
           {saved && !edits && <small role="status">{t("Saved ✓")}</small>}
           <Billing story={story} disabled={!!edits || task.busy} />
+          {ready && isPaid(book.edition) && !story.pendingPlan && (
+            <TranslateButton
+              story={story}
+              disabled={!!edits || task.busy || !hasFinal}
+            />
+          )}
           {board && canUseDrafts(book.edition) && (
             <button
               type="button"
@@ -554,6 +561,10 @@ export function Spreads(story: Story) {
                   )}
                 </div>
               ))}
+            <TranslateCard
+              story={story}
+              disabled={task.busy || !hasFinal || !!edits}
+            />
           </aside>
         </div>
       ) : (

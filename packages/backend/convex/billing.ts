@@ -1,8 +1,12 @@
 import { DAY, HOUR, RateLimiter } from "@convex-dev/rate-limiter";
-import { manuscriptTooLong } from "@embota/world-stories";
+import {
+  isBookLanguage,
+  manuscriptTooLong,
+  sameLanguage,
+} from "@embota/world-stories";
 import { worldOf } from "@embota/worlds";
 import { ConvexError, v } from "convex/values";
-import { isPack, offers, sciencePlan } from "../catalog";
+import { isPack, isPaid, minPages, offers, sciencePlan } from "../catalog";
 import { checkoutMode, developmentSite, generationReady } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -13,11 +17,12 @@ import {
   type QueryCtx,
   query,
 } from "./_generated/server";
-import { owned, type WorkflowScope } from "./access";
+import { load, owned, type WorkflowScope } from "./access";
 import { workflow } from "./jobs";
 import { packBalance, packs } from "./redraws";
 import { plan, purchase } from "./schema";
 import { start as startScience } from "./science/books";
+import { prefix, validateKey } from "./storage";
 import { actor, ensureWorkspace, requireBook, requireEdit } from "./workspaces";
 
 const limits = new RateLimiter(components.rateLimiter, {
@@ -34,6 +39,14 @@ export function requireFit(book: Parameters<typeof manuscriptTooLong>[0]) {
     throw new ConvexError(
       "Your manuscript doesn’t fit in this book. Add pages, choose another composition or let the storyteller adapt it.",
     );
+}
+// Check a draft before its page count is fixed by a preview or a purchase.
+function requireLength(book: Doc<"books">) {
+  if (book.targetPageCount < minPages)
+    throw new ConvexError(
+      "Your story is below the page minimum. Add pages to continue.",
+    );
+  requireFit(book);
 }
 async function trial(ctx: QueryCtx, actorId: string) {
   return ctx.db
@@ -98,7 +111,7 @@ export const preview = mutation({
       book.createdBy !== actorId
     )
       throw new ConvexError("Preview unavailable.");
-    requireFit(book);
+    requireLength(book);
     if (
       !(await ctx.auth.getUserIdentity())?.emailVerified ||
       (await trial(ctx, actorId))
@@ -218,11 +231,20 @@ export const abandon = internalMutation({
 });
 export const reserve = internalMutation({
   args: purchase,
-  handler: async (ctx, { bookId, plan, locale }) => {
+  handler: async (ctx, { bookId, plan, locale, targetLanguage }) => {
     if (!offers[plan].onSale)
       throw new ConvexError("This plan is not on sale.");
     if (isPack(plan) === !!bookId) throw new ConvexError("Invalid purchase.");
-    const target = bookId ? await requireEdit(ctx, bookId, "any") : null;
+    if (plan !== "language" && targetLanguage !== undefined)
+      throw new ConvexError("Invalid purchase.");
+    if (
+      plan === "language" &&
+      (!targetLanguage || !isBookLanguage(targetLanguage))
+    )
+      throw new ConvexError("Choose a supported language.");
+    const target = bookId
+      ? await requireEdit(ctx, bookId, plan === "language" ? "stories" : "any")
+      : null;
     const personal = await ensureWorkspace(ctx);
     const { workspaceId, actorId } = target ?? personal;
     const book = target?.book;
@@ -240,7 +262,8 @@ export const reserve = internalMutation({
       if (
         existing.plan !== plan ||
         existing.status !== "pending" ||
-        existing.actorId !== actorId
+        existing.actorId !== actorId ||
+        existing.targetLanguage !== targetLanguage
       )
         throw new ConvexError("Finish or cancel the current checkout first.");
       // Stripe remembers a request for 24 hours.
@@ -251,7 +274,32 @@ export const reserve = internalMutation({
         return existing;
       await expire(ctx, existing);
     }
-    if (book) {
+    if (book && plan === "language") {
+      if (
+        !targetLanguage ||
+        !isPaid(book.edition) ||
+        book.status !== "ready" ||
+        book.activeWorkflowId ||
+        !book.coverKey ||
+        !book.coverSpec ||
+        !book.styleSheet
+      )
+        throw new ConvexError("This purchase is unavailable for this book.");
+      if (sameLanguage(book.language, targetLanguage))
+        throw new ConvexError("Choose a different language from this book.");
+      const { characters, pages } = await load(ctx, {
+        workspaceId,
+        bookId: book._id,
+      });
+      if (
+        !characters[0]?.sheetImageKey ||
+        !pages.length ||
+        pages.some((p) => p.version?.tier !== "final")
+      )
+        throw new ConvexError(
+          "Finish all illustrations before translating this book.",
+        );
+    } else if (book) {
       const offer = offers[plan];
       const science = worldOf(book) === "science";
       if (
@@ -272,11 +320,12 @@ export const reserve = internalMutation({
         throw new ConvexError(
           "Your story exceeds the page limit for this plan.",
         );
-      if (book.status === "draft" && !science) requireFit(book);
+      if (book.status === "draft" && !science) requireLength(book);
     }
     const orderId = await ctx.db.insert("orders", {
       workspaceId,
       bookId,
+      targetLanguage,
       actorId,
       plan,
       locale,
@@ -311,6 +360,7 @@ export const settle = internalMutation({
     currency: v.string(),
     orgId: v.string(),
     bookId: v.optional(v.string()),
+    targetLanguage: v.optional(v.string()),
     plan,
   },
   handler: async (ctx, a): Promise<void> => {
@@ -321,6 +371,7 @@ export const settle = internalMutation({
       order.sessionId !== a.sessionId ||
       a.orgId !== workspaceId ||
       a.bookId !== bookId ||
+      a.targetLanguage !== order.targetLanguage ||
       a.plan !== plan ||
       a.currency !== "eur" ||
       a.cents !== order.cents
@@ -349,7 +400,7 @@ export const settle = internalMutation({
       });
       return;
     }
-    if (!bookId || plan === "language") throw Error("Invalid book order.");
+    if (!bookId) throw Error("Invalid book order.");
     const target = await ctx.db.get("books", bookId);
     if (!target || target.status === "deleting" || !account) {
       if (a.paid)
@@ -364,6 +415,161 @@ export const settle = internalMutation({
     }
     const book = owned(target, workspaceId);
     if (book.pendingOrder !== order._id) throw Error("Unexpected order.");
+    if (plan === "language") {
+      if (!order.targetLanguage || !isBookLanguage(order.targetLanguage))
+        throw Error("Invalid language order.");
+      await ctx.db.patch("books", bookId, { pendingOrder: undefined });
+      if (!a.paid) {
+        await ctx.db.patch("orders", order._id, { status: "expired" });
+        return;
+      }
+      const { characters, pages } = await load(ctx, { workspaceId, bookId });
+      const sheetKey = characters[0]?.sheetImageKey;
+      if (
+        !isPaid(book.edition) ||
+        !book.coverKey ||
+        !book.coverSpec ||
+        !book.styleSheet ||
+        !sheetKey ||
+        !pages.length ||
+        pages.some((p) => p.version?.tier !== "final")
+      ) {
+        console.error("Refund needed: incomplete book for translation", {
+          orderId: order._id,
+          bookId,
+        });
+        await ctx.db.patch("orders", order._id, { status: "refund_due" });
+        return;
+      }
+      const now = Date.now();
+      const targetLanguage = order.targetLanguage;
+      const newBookId = await ctx.db.insert("books", {
+        world: "stories",
+        composition: book.composition,
+        userPrompt: book.userPrompt,
+        keepNarration: book.keepNarration,
+        ageGroup: book.ageGroup,
+        language: targetLanguage,
+        targetPageCount: pages.length,
+        aspectRatio: book.aspectRatio,
+        artStylePreset: book.artStylePreset,
+        workspaceId,
+        createdBy: book.authorOnly ? book.createdBy : actorId,
+        updatedBy: actorId,
+        title: book.title,
+        authorOnly: book.authorOnly,
+        editors: book.editors,
+        narration: book.narration,
+        styleSheet: book.styleSheet,
+        coverSpec: book.coverSpec,
+        sheetVersion: book.sheetVersion,
+        coverVersion: Math.max(book.coverVersion ?? 1, 1),
+        status: "generating_finals",
+        activity: "translate",
+        totalCostMicros: 0,
+        createdAt: now,
+        updatedAt: now,
+        revision: 0,
+        reviewStoryboard: false,
+        edition: book.edition,
+        redraws: offers.language.redraws,
+        sourceBookId: book._id,
+        copyingFrom: { workspaceId, bookId: book._id },
+      });
+      const sourceScope = { workspaceId, bookId: book._id };
+      const fromPrefix = prefix(sourceScope);
+      const toPrefix = prefix({ workspaceId, bookId: newBookId });
+      const sourceKeySet = new Set<string>();
+      const remap = (key: string) => {
+        validateKey(sourceScope, key);
+        sourceKeySet.add(key);
+        return toPrefix + key.slice(fromPrefix.length);
+      };
+      const sourceCoverKey = remap(book.coverKey);
+      const mappedSheetKey = remap(sheetKey);
+      for (const c of characters) {
+        await ctx.db.insert("characters", {
+          workspaceId,
+          bookId: newBookId,
+          createdBy: actorId,
+          slug: c.slug,
+          name: c.name,
+          role: c.role,
+          description: c.description,
+          artNote: c.artNote,
+          referencePhotoKey: c.referencePhotoKey
+            ? remap(c.referencePhotoKey)
+            : undefined,
+          sheetImageKey: c.sheetImageKey
+            ? remap(c.sheetImageKey)
+            : mappedSheetKey,
+          sheetVersion: c.sheetVersion,
+          approved: true,
+          updatedAt: now,
+        });
+      }
+      for (const page of pages) {
+        const version = page.version;
+        if (!version) throw Error("Missing page version");
+        const pageId = await ctx.db.insert("pages", {
+          workspaceId,
+          bookId: newBookId,
+          createdBy: actorId,
+          pageNumber: page.pageNumber,
+          layout: page.layout,
+          vignettes: page.vignettes,
+          versionCount: 1,
+          status: version.qaPassed === false ? "qa_flagged" : "ready",
+          updatedAt: now,
+        });
+        const versionId = await ctx.db.insert("pageVersions", {
+          workspaceId,
+          bookId: newBookId,
+          createdBy: actorId,
+          pageId,
+          versionNumber: 1,
+          tier: "final",
+          kind: version.kind,
+          model: version.model,
+          promptUsed: version.promptUsed,
+          editInstruction: version.editInstruction,
+          referenceKeys: [mappedSheetKey],
+          imageKey: remap(version.imageKey),
+          width: version.width,
+          height: version.height,
+          costMicros: 0,
+          qaPassed: version.qaPassed,
+          qaSkipped: version.qaSkipped,
+          qaIssues: version.qaIssues,
+          lowCaptions: version.lowCaptions,
+          createdAt: now,
+        });
+        await ctx.db.patch("pages", pageId, { activeVersionId: versionId });
+      }
+      const newContext = { workspaceId, actorId, bookId: newBookId };
+      const activeWorkflowId = await workflow.start(
+        ctx,
+        internal.jobs.translateBookWorkflow,
+        {
+          ...newContext,
+          sourceLanguage: book.language,
+          sourceCoverKey,
+          sourceKeys: [...sourceKeySet],
+          queued: true,
+        },
+        {
+          context: newContext,
+          onComplete: internal.jobs.finish,
+          startAsync: true,
+        },
+      );
+      await ctx.db.patch("books", newBookId, { activeWorkflowId });
+      await ctx.db.patch("orders", order._id, {
+        status: "paid",
+        translatedBookId: newBookId,
+      });
+      return;
+    }
     await ctx.db.patch("orders", order._id, {
       status: a.paid ? "paid" : "expired",
     });

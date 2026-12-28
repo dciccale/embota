@@ -73,6 +73,7 @@ const pages = [1, 2].map((pageNumber) => ({
 const calls = vi.hoisted(() => ({
   narrate: vi.fn(),
   storyboard: vi.fn(),
+  translateBook: vi.fn(),
   illustrate: vi.fn(),
   design: vi.fn(),
   inspect: vi.fn(),
@@ -99,6 +100,17 @@ vi.mock("./stripe", async (original) => ({
   connect: async () => ({ checkout: { sessions: stripeApi } }),
   findPrice: async () => "price_test",
 }));
+// Most fixtures are shorter than a real book to keep the tests small.
+const floor = vi.hoisted(() => ({ enforced: false }));
+vi.mock("./catalog", async (original) => {
+  const catalog = await original<typeof import("./catalog")>();
+  return {
+    ...catalog,
+    get minPages() {
+      return floor.enforced ? catalog.minPages : 1;
+    },
+  };
+});
 vi.mock("./convex/storage", async (original) => ({
   ...(await original<typeof import("./convex/storage")>()),
   storage: (scope: Parameters<typeof prefix>[0]) => ({
@@ -109,10 +121,13 @@ vi.mock("./convex/storage", async (original) => ({
       for (const key of images.keys())
         if (key.startsWith(prefix(scope))) images.delete(key);
     },
-    copy: async (target: Parameters<typeof prefix>[0]) => {
+    copy: async (
+      target: Parameters<typeof prefix>[0],
+      only?: ReadonlySet<string>,
+    ) => {
       await calls.copy();
-      const keys = [...images.keys()].filter((k) =>
-        k.startsWith(prefix(scope)),
+      const keys = [...images.keys()].filter(
+        (k) => k.startsWith(prefix(scope)) && (!only || only.has(k)),
       );
       for (const key of keys) {
         const bytes = images.get(key);
@@ -198,6 +213,32 @@ describe("Book studio", () => {
     calls.storyboard.mockImplementation(async () => ({
       value: structuredClone(pages),
       usage: estimate(models.text, 10, 20),
+    }));
+    calls.translateBook.mockImplementation(async (book) => ({
+      value: {
+        title: `${book.title} (${book.targetLanguage})`,
+        subtitle: book.subtitle
+          ? `${book.subtitle} (${book.targetLanguage})`
+          : "",
+        narration: book.narration
+          ? `${book.narration} (${book.targetLanguage})`
+          : undefined,
+        pages: book.pages.map(
+          (p: {
+            pageNumber: number;
+            vignettes: { vignetteId: string; bubbleText: string }[];
+          }) => ({
+            pageNumber: p.pageNumber,
+            captions: p.vignettes.map((v) => ({
+              vignetteId: v.vignetteId,
+              bubbleText: v.bubbleText
+                ? `${v.bubbleText} (${book.targetLanguage})`
+                : "",
+            })),
+          }),
+        ),
+      },
+      usage: estimate(models.text, 15, 25),
     }));
     calls.inspect.mockResolvedValue({
       value: [],
@@ -926,6 +967,54 @@ describe("Book studio", () => {
     ).rejects.toThrow("unavailable");
     expect(calls.illustrate).not.toHaveBeenCalled();
   });
+  test.each(["plus", "pro"] as const)(
+    "%s starts at 8 pages, before a preview or a purchase",
+    async (plan) => {
+      floor.enforced = true;
+      try {
+        const { owner, t } = checkout();
+        const { reviewStoryboard: _review, ...draft } = brief;
+        const bookId = await owner.mutation(api.books.create, brief);
+        const reserve = () =>
+          owner.mutation(internal.billing.reserve, { bookId, plan });
+        const resize = (count: number, revision: number) =>
+          owner.mutation(api.books.saveDraft, {
+            ...draft,
+            bookId,
+            revision,
+            title: "",
+            targetPageCount: count,
+            pagePlan: Array.from({ length: count }, () => ({
+              caption: "",
+              scene: "",
+            })),
+          });
+        // A short draft stays editable.
+        await resize(7, 0);
+        await expect(reserve()).rejects.toThrow("page minimum");
+        await expect(
+          owner.mutation(api.billing.preview, { bookId }),
+        ).rejects.toThrow("page minimum");
+        await resize(8, 1);
+        expect((await reserve()).cents).toBe(offers[plan].cents);
+        // A planned preview can no longer add pages, so it can still be bought.
+        const planned = await owner.mutation(api.books.create, brief);
+        await t.run((ctx) =>
+          ctx.db.patch("books", planned, {
+            edition: "preview",
+            status: "plan_ready",
+          }),
+        );
+        const order = await owner.mutation(internal.billing.reserve, {
+          bookId: planned,
+          plan,
+        });
+        expect(order.cents).toBe(offers[plan].cents);
+      } finally {
+        floor.enforced = false;
+      }
+    },
+  );
   async function paidBook(plan: "mini" | "plus" | "pro") {
     const fixture = checkout();
     const { owner, t } = fixture;
@@ -1140,7 +1229,7 @@ describe("Book studio", () => {
       vi.unstubAllGlobals();
     }
   });
-  test.each(["language", "studio", "storybook", "redraws", "upgrade"] as const)(
+  test.each(["studio", "storybook", "redraws", "upgrade"] as const)(
     "rejects %s before opening checkout",
     async (plan) => {
       const { owner } = checkout();
@@ -3728,5 +3817,349 @@ describe("Book studio", () => {
         })),
       }),
     ).rejects.toThrow("Add illustration notes to every panel");
+  });
+  test("translates a finished paid book once, reuses interior art, repaints the cover and emails the buyer", async () => {
+    const mailMock = vi.fn().mockImplementation(async () =>
+      Response.json({
+        success: true,
+        data: { emails: [{ email: "queued-id" }] },
+      }),
+    );
+    vi.stubGlobal("fetch", mailMock);
+    vi.stubEnv("PLUNK_TEST_MODE", "false");
+    vi.stubEnv("PLUNK_API_KEY", "test");
+    vi.stubEnv("PLUNK_FROM_EMAIL", "books@example.com");
+    vi.stubEnv("APP_ORIGIN", "https://example.com");
+    try {
+      const { owner, t, bookId, flush, get } = await paidBook("pro");
+      await flush();
+      await owner.mutation(api.books.characters, {
+        bookId,
+        approve: true,
+        descriptions: cast.map(({ description, slug }) => ({
+          description,
+          slug,
+        })),
+      });
+      await flush();
+      await owner.mutation(api.books.approve, {
+        bookId,
+        stage: "storyboard",
+        drafts: false,
+      });
+      await flush();
+      const source = await get();
+      if (!source?.book.coverKey) throw Error("Missing finished source book");
+      // Mark a low caption on page 1 so we verify it carries over to the translation.
+      const firstVersion = source.pages[0]?.version?._id;
+      if (!firstVersion) throw Error("Missing first page version");
+      await t.run((ctx) =>
+        ctx.db.patch("pageVersions", firstVersion, { lowCaptions: [0] }),
+      );
+      expect(mailMock).toHaveBeenCalledTimes(1);
+      mailMock.mockClear();
+      calls.illustrate.mockClear();
+      calls.translateBook.mockClear();
+
+      // Reject invalid translation targets before opening Stripe checkout.
+      await expect(
+        owner.action(api.checkout.open, { bookId, plan: "language" }),
+      ).rejects.toThrow("supported language");
+      await expect(
+        owner.action(api.checkout.open, {
+          bookId,
+          plan: "language",
+          targetLanguage: "es",
+        }),
+      ).rejects.toThrow("different language");
+      await expect(
+        owner.action(api.checkout.open, {
+          bookId,
+          plan: "language",
+          targetLanguage: "jp",
+        }),
+      ).rejects.toThrow("supported language");
+
+      stripeApi.create.mockImplementationOnce(async (input) => ({
+        id: "cs_lang_en",
+        livemode: false,
+        metadata: input.metadata,
+        amount_total: offers.language.cents,
+        currency: "eur",
+        status: "open",
+        url: "https://checkout.stripe.com/lang-en",
+      }));
+      const url = await owner.action(api.checkout.open, {
+        bookId,
+        plan: "language",
+        targetLanguage: "en",
+        locale: "es",
+      });
+      expect(url).toBe("https://checkout.stripe.com/lang-en");
+      const openState = await get();
+      expect(openState?.pendingPlan).toBe("language");
+      expect(openState?.pendingTargetLanguage).toBe("en");
+      // Editing, exporting, or requesting another language stays locked during checkout.
+      await expect(
+        owner.mutation(api.books.run, {
+          bookId,
+          action: { kind: "export", format: "digital" },
+        }),
+      ).rejects.toThrow("checkout");
+      await expect(
+        owner.action(api.checkout.open, {
+          bookId,
+          plan: "language",
+          targetLanguage: "fr",
+        }),
+      ).rejects.toThrow("checkout");
+
+      const metadata = stripeApi.create.mock.lastCall?.[0].metadata;
+      expect(stripeApi.create.mock.lastCall?.[0]).toMatchObject({
+        locale: "es",
+        automatic_tax: { enabled: true },
+        consent_collection: { terms_of_service: "required" },
+        custom_text: {
+          terms_of_service_acceptance: {
+            message: expect.stringContaining("https://embota.com/es/terminos"),
+          },
+        },
+      });
+      expect(metadata).toMatchObject({
+        plan: "language",
+        bookId,
+        targetLanguage: "en",
+      });
+      const successUrl = stripeApi.create.mock.lastCall?.[0].success_url;
+      expect(successUrl).toContain(
+        "?checkout=success&order=" + metadata.orderId,
+      );
+
+      // Flag the first translated cover once to verify automatic cover repair runs.
+      calls.inspect.mockResolvedValueOnce({
+        value: ["lettering: Title typo Fix spelling"],
+        usage: estimate(models.text, 20, 20),
+      });
+      const payload = JSON.stringify({
+        id: "evt_lang_en",
+        type: "checkout.session.completed",
+        livemode: false,
+        object: "event",
+        created: Math.floor(Date.now() / 1000),
+        data: {
+          object: {
+            id: "cs_lang_en",
+            object: "checkout.session",
+            mode: "payment",
+            payment_status: "paid",
+            client_reference_id: metadata.orderId,
+            amount_total: offers.language.cents,
+            currency: "eur",
+            livemode: false,
+            metadata,
+          },
+        },
+      });
+      const signature = new Stripe(
+        "sk_test_offline",
+      ).webhooks.generateTestHeaderString({ payload, secret: "whsec_offline" });
+      // Deliver twice to verify idempotency.
+      for (let i = 0; i < 2; i++)
+        expect(
+          (
+            await t.fetch("/stripe/webhook", {
+              method: "POST",
+              headers: { "stripe-signature": signature },
+              body: payload,
+            })
+          ).status,
+        ).toBe(200);
+      await flush();
+
+      const updatedSource = await get();
+      expect(updatedSource?.pendingPlan).toBeUndefined();
+      expect(updatedSource?.translations).toHaveLength(1);
+      expect(updatedSource?.translatedOrders).toEqual([
+        {
+          orderId: metadata.orderId,
+          bookId: updatedSource?.translations[0]?._id,
+        },
+      ]);
+      const translatedId = updatedSource?.translations[0]?._id;
+      if (!translatedId) throw Error("Missing translated book");
+      const translated = await owner.query(api.books.get, {
+        bookId: translatedId,
+      });
+      if (!translated) throw Error("Cannot load translated book");
+      expect(translated.book).toMatchObject({
+        status: "ready",
+        language: "en",
+        edition: "pro",
+        redraws: 0,
+        title: "Roque (en)",
+        sourceBookId: bookId,
+      });
+      expect(translated.sourceBook).toEqual({
+        _id: bookId,
+        title: "Roque",
+        language: "es",
+      });
+      expect(translated.pages.map((p) => p.vignettes[0]?.bubbleText)).toEqual([
+        "¡Hola! (en)",
+        "¡Hola! (en)",
+      ]);
+      expect(translated.pages[0]?.version?.lowCaptions).toEqual([0]);
+      // Only cover + 1 repair cover were painted; interior pages were reused without regenerating.
+      expect(calls.translateBook).toHaveBeenCalledTimes(1);
+      expect(calls.illustrate).toHaveBeenCalledTimes(2);
+      expect(calls.illustrate.mock.calls[0]?.[0].prompt).toContain(
+        "Repaint the first cover with the new translated title",
+      );
+      expect(calls.illustrate.mock.calls[0]?.[0].images).toHaveLength(2);
+      // Ready email sent once with link to the translated book.
+      expect(mailMock).toHaveBeenCalledTimes(1);
+      const emailBody = JSON.parse(mailMock.mock.calls[0]?.[1].body);
+      expect(emailBody.body).toContain(
+        "https://example.com/app/books/" + translatedId,
+      );
+      // Print-shop PDF works on a translated Pro book, and edits stay independent of the original.
+      await owner.mutation(api.books.savePages, {
+        bookId: translatedId,
+        revision: translated.book.revision,
+        pages: translated.pages.map(
+          ({ _id, pageNumber, layout, vignettes }) => ({
+            id: _id,
+            pageNumber,
+            layout,
+            vignettes: vignettes.map((v) => ({ ...v, bubbleText: "Edited!" })),
+          }),
+        ),
+      });
+      await owner.mutation(api.books.run, {
+        bookId: translatedId,
+        action: { kind: "export", format: "print" },
+      });
+      await flush();
+      expect(
+        (await owner.query(api.books.get, { bookId: translatedId }))?.latest,
+      ).toMatchObject({ format: "print", status: "ready" });
+      expect((await get())?.pages[0]?.vignettes[0]?.bubbleText).toBe("¡Hola!");
+      // Moving the translated book to a shared library succeeds cleanly.
+      const shared = await owner.mutation(api.workspaces.create, {
+        name: "Family",
+      });
+      await owner.action(api.moves.move, {
+        bookId: translatedId,
+        workspaceId: shared.workspaceId,
+      });
+      // Deleting the source book leaves the translated book intact.
+      await owner.mutation(api.assets.remove, { bookId });
+      await flush();
+      const stillThere = await owner.query(api.books.get, {
+        bookId: translatedId,
+      });
+      expect(stillThere?.book.status).toBe("ready");
+      expect(stillThere?.sourceBook).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  test("rejects language checkout on unpaid, non-ready and science books, and cancels cleanly", async () => {
+    const { owner, t, flush } = checkout();
+    const draftId = await owner.mutation(api.books.create, brief);
+    await expect(
+      owner.action(api.checkout.open, {
+        bookId: draftId,
+        plan: "language",
+        targetLanguage: "en",
+      }),
+    ).rejects.toThrow("unavailable");
+    await expect(
+      owner.action(api.checkout.open, {
+        bookId: draftId,
+        plan: "plus",
+        targetLanguage: "en",
+      }),
+    ).rejects.toThrow("Invalid purchase");
+
+    // A Plus book translates cleanly, inherits non-print tier, and supports cancel.
+    const plus = await paidBook("plus");
+    await plus.flush();
+    await plus.owner.mutation(api.books.characters, {
+      bookId: plus.bookId,
+      approve: true,
+      descriptions: cast.map(({ description, slug }) => ({
+        description,
+        slug,
+      })),
+    });
+    await plus.flush();
+    await plus.owner.mutation(api.books.approve, {
+      bookId: plus.bookId,
+      stage: "storyboard",
+      drafts: false,
+    });
+    await plus.flush();
+
+    stripeApi.create.mockImplementationOnce(async (input) => ({
+      id: "cs_lang_cancel",
+      livemode: false,
+      metadata: input.metadata,
+      amount_total: offers.language.cents,
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/lang-cancel",
+    }));
+    stripeApi.retrieve.mockImplementationOnce(async () => ({
+      id: "cs_lang_cancel",
+      livemode: false,
+      metadata: stripeApi.create.mock.lastCall?.[0].metadata,
+      amount_total: offers.language.cents,
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/lang-cancel",
+    }));
+    await plus.owner.action(api.checkout.open, {
+      bookId: plus.bookId,
+      plan: "language",
+      targetLanguage: "fr",
+    });
+    await plus.owner.action(api.checkout.open, {
+      bookId: plus.bookId,
+      plan: "language",
+      targetLanguage: "fr",
+      cancel: true,
+    });
+    expect(stripeApi.expire).toHaveBeenCalledWith("cs_lang_cancel");
+    expect((await plus.get())?.pendingPlan).toBeUndefined();
+    expect((await plus.get())?.translations).toEqual([]);
+
+    // Non-stories (science) book rejects language checkout.
+    const workspaceId = await owner.mutation(api.workspaces.ensure, {});
+    const scienceId = await t.run((ctx) =>
+      ctx.db.insert("books", {
+        ...brief,
+        world: "science",
+        workspaceId,
+        createdBy: "user_ana",
+        updatedBy: "user_ana",
+        title: "Stars",
+        status: "ready",
+        edition: "pro",
+        totalCostMicros: 0,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        revision: 0,
+        sheetVersion: 0,
+      }),
+    );
+    await expect(
+      owner.action(api.checkout.open, {
+        bookId: scienceId,
+        plan: "language",
+        targetLanguage: "en",
+      }),
+    ).rejects.toThrow("can’t be changed here");
+    await flush();
   });
 });

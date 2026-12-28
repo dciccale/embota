@@ -15,6 +15,7 @@ export const stages = {
   sheet: ["rabbit", "Drawing the character sheet"],
   storyboard: ["bear", "Planning the illustrations"],
   review: ["owl", "Reviewing the storyboard"],
+  translate: ["owl", "Translating your book"],
   cover: ["bear", "Painting the cover"],
   coverQA: ["owl", "Checking the cover"],
   pageEdit: ["bear", "Reworking an illustration"],

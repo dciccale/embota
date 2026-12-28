@@ -157,7 +157,11 @@ export const get = query({
     if (!current) return null;
     const { workspaceId } = current;
     const story = await load(ctx, { bookId, workspaceId });
-    const { leftovers: _leftovers, ...book } = story.book;
+    const {
+      leftovers: _leftovers,
+      copyingFrom: _copyingFrom,
+      ...book
+    } = story.book;
     const pending = story.book.pendingOrder
       ? await ctx.db.get("orders", story.book.pendingOrder)
       : null;
@@ -165,6 +169,47 @@ export const get = query({
       .query("pictures")
       .withIndex("by_bookId", (q) => q.eq("bookId", bookId))
       .take(50);
+    const translations = (
+      await ctx.db
+        .query("books")
+        .withIndex("by_sourceBookId", (q) => q.eq("sourceBookId", bookId))
+        .order("desc")
+        .take(20)
+    )
+      .filter(
+        (item) =>
+          item.workspaceId === workspaceId && item.status !== "deleting",
+      )
+      .map(({ _id, title, language, status }) => ({
+        _id,
+        title,
+        language,
+        status,
+      }));
+    const translatedIds = new Set(translations.map((item) => item._id));
+    const translatedOrders = (
+      await ctx.db
+        .query("orders")
+        .withIndex("by_book", (q) => q.eq("bookId", bookId))
+        .order("desc")
+        .take(20)
+    ).flatMap((order) =>
+      order.plan === "language" &&
+      order.status === "paid" &&
+      order.translatedBookId &&
+      translatedIds.has(order.translatedBookId)
+        ? [{ orderId: order._id, bookId: order.translatedBookId }]
+        : [],
+    );
+    const source = book.sourceBookId
+      ? await ctx.db.get("books", book.sourceBookId)
+      : null;
+    const sourceBook =
+      source &&
+      source.workspaceId === workspaceId &&
+      source.status !== "deleting"
+        ? { _id: source._id, title: source.title, language: source.language }
+        : null;
     return {
       ...story,
       book: book.edition === "mini" ? { ...book, coverIssues: [] } : book,
@@ -183,6 +228,10 @@ export const get = query({
       })),
       packBalance: await packBalance(ctx, current.actorId),
       pendingPlan: pending?.plan,
+      pendingTargetLanguage: pending?.targetLanguage,
+      translations,
+      translatedOrders,
+      sourceBook,
       // Any member can pay. Only the buyer can return to an open checkout.
       buyer: pending?.actorId === current.actorId,
       canCancelCheckout:
@@ -711,6 +760,8 @@ export const run = mutation({
     }
     if (book.status !== "ready" || book.activeWorkflowId)
       throw new ConvexError("Wait for the current operation.");
+    if (book.pendingOrder)
+      throw new ConvexError("Finish or cancel the current checkout first.");
     if (
       action.kind === "export" &&
       action.format === "print" &&

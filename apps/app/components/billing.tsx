@@ -15,6 +15,7 @@ import { ArrowRight, LoaderCircle, Sparkles, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLanguage } from "@/components/language";
 import { type Story, useTask } from "./studio";
+import { TranslateButton } from "./translate-book";
 
 export function Billing({
   story,
@@ -39,6 +40,8 @@ export function Billing({
   const draft = status === "draft" && !pendingPlan;
   const available =
     edition === "unpaid" || planned || status === "preview_ready";
+  if (pendingPlan === "language")
+    return <TranslateButton story={story} disabled={disabled} />;
   if (isPaid(edition) && !pendingPlan) return <PackShop disabled={disabled} />;
   if (!available && !pendingPlan) return null;
   if (!options.generationReady && !pendingPlan)
@@ -341,7 +344,7 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
     run(async () => {
       setPending(plan);
       try {
-        const url = await open({ plan });
+        const url = await open({ plan, locale: lang });
         if (!url) throw new Error(t("Checkout is temporarily unavailable."));
         window.location.assign(url);
         // Keep the dialog locked through navigation, then unlock on browser Back.

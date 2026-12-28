@@ -55,6 +55,7 @@ registerRoutes(http, components.stripe, {
           currency: s.currency ?? "",
           orgId: m.orgId,
           bookId: m.bookId,
+          targetLanguage: m.targetLanguage,
           plan,
         });
       }

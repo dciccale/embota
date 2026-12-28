@@ -54,7 +54,7 @@ The studio and digital PDFs use smaller copies of each picture. Print PDFs re-en
 
 ## Book plans and redraws
 
-The catalog in `catalog.ts` controls checkout, page limits, included redraws and print-shop PDFs. A verified account can try one free sample with up to two illustrated pages and one correction. Plus includes up to ten pages and two redraws. Pro includes up to twenty pages, three redraws and a print-shop PDF. The cover is separate from the page count. Every PDF can be printed at home. Mini includes eight pages and one redraw. Another language is provisioned but unavailable. Retired purchases keep their original rights.
+The catalog in `catalog.ts` controls checkout, page limits, included redraws and print-shop PDFs. A verified account can try one free sample with up to two illustrated pages and one correction. Plus includes up to ten pages and two redraws. Pro includes up to twenty pages, three redraws and a print-shop PDF. Every plan starts at eight pages. The cover is separate from the page count. Every PDF can be printed at home. Mini includes eight pages and one redraw. Another language is provisioned but unavailable. Retired purchases keep their original rights.
 
 The library offers packs of 5, 15 and 40 redraws. A pack order has no book. Its workspace ID identifies the buyer’s personal account even when a shared library is selected. Signed payment events settle the order and grant the pack once. A redraw uses the book allowance first, then the editor’s pack balance. Pack redraws never expire. The server reserves a redraw before work starts and completes it when it saves the image. A retry keeps the reservation. A terminal failure or book deletion releases it.
 

@@ -7,6 +7,7 @@ import {
   bibleSchema,
   briefSchema,
   coverPrompt,
+  isBookLanguage,
   type Page,
   pagePrompt,
   pageReview,
@@ -19,6 +20,7 @@ import {
   inspect,
   narrate,
   storyboard,
+  translateBook,
 } from "@embota/world-stories/ai";
 import { renderBookPdf as assemble } from "@embota/world-stories/pdf";
 import { type Infer, v } from "convex/values";
@@ -93,6 +95,37 @@ async function perform(
       ...a,
       usage,
       result: { kind: task.kind, text: value, firstDraft },
+    });
+    return;
+  }
+  if (task.kind === "translate") {
+    if (!book.coverSpec || !isBookLanguage(book.language))
+      throw Error("Invalid translation book");
+    const { value, usage } = await translateBook({
+      sourceLanguage: task.sourceLanguage,
+      targetLanguage: book.language,
+      ageGroup: book.ageGroup,
+      title: book.coverSpec.title,
+      subtitle: book.coverSpec.subtitle,
+      narration: book.narration,
+      characters,
+      pages,
+    });
+    const byNumber = new Map(pages.map((p) => [p.pageNumber, p] as const));
+    await ctx.runMutation(internal.jobs.save, {
+      ...a,
+      usage,
+      result: {
+        kind: task.kind,
+        title: value.title,
+        subtitle: value.subtitle,
+        narration: value.narration,
+        pages: value.pages.map((p) => {
+          const page = byNumber.get(p.pageNumber);
+          if (!page) throw Error("Missing translated page");
+          return { pageId: page._id, captions: p.captions };
+        }),
+      },
     });
     return;
   }
@@ -224,16 +257,24 @@ async function perform(
         : undefined;
   const startOver = !!correction?.includes(sideBands);
   if (task.kind === "cover") {
+    const edited = !!task.correction && !startOver && !!book.coverKey;
+    const repainted = !edited && !startOver && !!task.sourceCoverKey;
+    const reference = edited
+      ? book.coverKey
+      : repainted
+        ? task.sourceCoverKey
+        : undefined;
+    const preamble = edited
+      ? "Correct the first cover using the second image as authoritative character sheet. Keep all unaffected art. "
+      : repainted
+        ? "Repaint the first cover with the new translated title and subtitle below. Keep the same scene, composition, colors, mood and characters, using the second image as the authoritative character sheet. Replace all text from the original language completely with only the new title and any subtitle. "
+        : "";
     const { key, usage } = await image(
       "cover/v" + ((book.coverVersion ?? 0) + 1),
-      (task.correction && !startOver
-        ? "Correct the first cover using the second image as authoritative character sheet. Keep all unaffected art. "
-        : "") +
+      preamble +
         coverPrompt(bible, book.aspectRatio) +
         (task.correction ? " Corrections: " + task.correction : ""),
-      task.correction && !startOver && book.coverKey
-        ? [book.coverKey, sheet]
-        : [sheet],
+      reference ? [reference, sheet] : [sheet],
     );
     await ctx.runMutation(internal.jobs.save, {
       ...a,
@@ -320,6 +361,44 @@ async function perform(
     result: { ...task, ...art, prompt, references },
   });
 }
+export const copyArtwork = internalAction({
+  args: {
+    ...workflowScope,
+    workflowId: vWorkflowId,
+    sourceKeys: v.array(v.string()),
+  },
+  handler: async (ctx, a): Promise<void> => {
+    const data = await ctx.runQuery(internal.jobs.snapshot, {
+      bookId: a.bookId,
+      workspaceId: a.workspaceId,
+      actorId: a.actorId,
+      workflowId: a.workflowId,
+      operation: "copy-artwork",
+    });
+    if (!data?.book.copyingFrom) return;
+    const only = new Set(
+      a.sourceKeys.flatMap((key) => [
+        key,
+        copyKey(key, "small"),
+        copyKey(key, "view"),
+      ]),
+    );
+    const copied = new Set(
+      await storage(data.book.copyingFrom).copy(
+        { workspaceId: a.workspaceId, bookId: a.bookId },
+        only,
+      ),
+    );
+    if (a.sourceKeys.some((key) => !copied.has(key)))
+      throw Error("Missing source artwork");
+    await ctx.runMutation(internal.jobs.artworkCopied, {
+      bookId: a.bookId,
+      workspaceId: a.workspaceId,
+      actorId: a.actorId,
+      workflowId: a.workflowId,
+    });
+  },
+});
 export const generate = internalAction({
   args: { ...job, task },
   handler: async (ctx, a) => {

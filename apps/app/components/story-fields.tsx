@@ -1,3 +1,4 @@
+import { bookLanguages } from "@embota/world-stories";
 import { type ReactNode, type Ref, useId } from "react";
 import { useLanguage } from "./language";
 import { type BookDraft, editorIdeaLimit, miniIdeaLimit } from "./mini-brief";
@@ -69,13 +70,11 @@ export function StoryFields({
             onChange={(event) => update({ language: event.target.value })}
             required
           >
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="fr">Français</option>
-            <option value="de">Deutsch</option>
-            <option value="it">Italiano</option>
-            <option value="pt">Português</option>
-            <option value="ca">Català</option>
+            {Object.entries(bookLanguages).map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
         <label>

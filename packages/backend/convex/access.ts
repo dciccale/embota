@@ -98,3 +98,16 @@ export function checkPageLimit(book: Doc<"books">, count: number) {
   )
     throw new ConvexError("Your story exceeds the page limit for this plan.");
 }
+// Block removing or moving a book while a new translation copies its artwork.
+export async function hasActiveCopy(ctx: QueryCtx, bookId: Id<"books">) {
+  const copies = await ctx.db
+    .query("books")
+    .withIndex("by_sourceBookId", (q) => q.eq("sourceBookId", bookId))
+    .take(20);
+  return copies.some(
+    (copy) =>
+      !!copy.copyingFrom &&
+      copy.status !== "deleting" &&
+      copy.status !== "failed",
+  );
+}

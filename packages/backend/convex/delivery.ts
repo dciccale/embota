@@ -14,22 +14,29 @@ import { deleted } from "./workspaces";
 // Claim the first completed export in the same transaction that finishes the book.
 // Preview workflows start before the purchase, so resolve the payer from the order.
 export async function queueReadyEmail(ctx: MutationCtx, book: Doc<"books">) {
-  if (
-    book.edition !== "mini" &&
-    book.edition !== "plus" &&
-    book.edition !== "pro"
-  )
-    return;
-  const order = await ctx.db
+  const translatedOrder = await ctx.db
     .query("orders")
-    .withIndex("by_book", (q) => q.eq("bookId", book._id))
+    .withIndex("by_translatedBookId", (q) => q.eq("translatedBookId", book._id))
     .filter((q) =>
-      q.and(
-        q.eq(q.field("status"), "paid"),
-        q.eq(q.field("plan"), book.edition),
-      ),
+      q.and(q.eq(q.field("status"), "paid"), q.eq(q.field("plan"), "language")),
     )
     .first();
+  const order =
+    translatedOrder ??
+    (book.edition === "mini" ||
+    book.edition === "plus" ||
+    book.edition === "pro"
+      ? await ctx.db
+          .query("orders")
+          .withIndex("by_book", (q) => q.eq("bookId", book._id))
+          .filter((q) =>
+            q.and(
+              q.eq(q.field("status"), "paid"),
+              q.eq(q.field("plan"), book.edition),
+            ),
+          )
+          .first()
+      : null);
   if (!order || order.readyEmail || order.workspaceId !== book.workspaceId)
     return;
   const pdf = await ctx.db
@@ -50,13 +57,16 @@ export const recipient = internalQuery({
   args,
   handler: async (ctx, { orderId }) => {
     const order = await ctx.db.get("orders", orderId);
+    const targetBookId =
+      order?.plan === "language" ? order.translatedBookId : order?.bookId;
     if (
-      !order?.bookId ||
+      !order ||
+      !targetBookId ||
       order.status !== "paid" ||
       order.readyEmail !== "queued"
     )
       return null;
-    const book = await ctx.db.get("books", order.bookId);
+    const book = await ctx.db.get("books", targetBookId);
     if (
       !book ||
       book.workspaceId !== order.workspaceId ||

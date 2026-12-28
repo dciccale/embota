@@ -1,10 +1,28 @@
 "use node";
 import { ConvexError, v } from "convex/values";
+import { isPack, type Offer } from "../catalog";
 import { checkoutMode, connect, findPrice, stripeConfig } from "../stripe";
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { appOrigin } from "./access";
 import { purchase } from "./schema";
+
+const termsUrls = {
+  en: "https://embota.com/terms",
+  es: "https://embota.com/es/terminos",
+} as const;
+
+function termsConsent(locale: "es" | "en" | undefined, plan: Offer) {
+  const es = locale === "es";
+  const url = es ? termsUrls.es : termsUrls.en;
+  if (isPack(plan))
+    return es
+      ? `Acepto las [Condiciones de uso](${url}), solicito la entrega inmediata de los redibujos digitales y reconozco que pierdo el derecho de desistimiento de 14 días al usarlos.`
+      : `I accept the [Terms of Service](${url}), request immediate delivery of the digital redraws, and acknowledge I lose the 14-day right of withdrawal once used.`;
+  return es
+    ? `Acepto las [Condiciones de uso](${url}), solicito que la creación digital empiece de inmediato y reconozco que pierdo el derecho de desistimiento de 14 días una vez iniciada.`
+    : `I accept the [Terms of Service](${url}), request immediate digital generation, and acknowledge I lose the 14-day right of withdrawal once generation starts.`;
+}
 
 export const open = action({
   args: {
@@ -13,7 +31,7 @@ export const open = action({
   },
   handler: async (
     ctx,
-    { bookId, plan, cancel, locale },
+    { bookId, plan, cancel, locale, targetLanguage },
   ): Promise<string | null> => {
     if (!(await ctx.auth.getUserIdentity()))
       throw new ConvexError("Sign in first.");
@@ -32,6 +50,7 @@ export const open = action({
         bookId,
         plan,
         locale,
+        targetLanguage,
       }));
     if (cancel && !order.sessionId)
       throw new ConvexError("Checkout no longer available.");
@@ -40,14 +59,15 @@ export const open = action({
       app: "embota",
       orgId: order.workspaceId,
       ...(bookId ? { bookId } : {}),
+      ...(order.targetLanguage ? { targetLanguage: order.targetLanguage } : {}),
       orderId: order._id,
-      plan,
+      plan: order.plan,
     };
     const returnUrl =
       (appOrigin() ?? "http://localhost:3000") +
       (bookId ? "/app/books/" + bookId : "/app");
     const create = async () => {
-      const price = await findPrice(stripe, plan, { live: config.live });
+      const price = await findPrice(stripe, order.plan, { live: config.live });
       if (!price) throw new ConvexError("Price unavailable.");
       return stripe.checkout.sessions.create(
         {
@@ -62,9 +82,20 @@ export const open = action({
           payment_intent_data: { metadata },
           integration_identifier: "embota_book_zqhalpve",
           client_reference_id: order._id,
-          success_url: returnUrl + "?checkout=success",
+          success_url:
+            returnUrl +
+            "?checkout=success" +
+            (order.plan === "language" ? "&order=" + order._id : ""),
           cancel_url: returnUrl,
+          locale: order.locale,
           adaptive_pricing: { enabled: false },
+          automatic_tax: { enabled: true },
+          consent_collection: { terms_of_service: "required" },
+          custom_text: {
+            terms_of_service_acceptance: {
+              message: termsConsent(order.locale, order.plan),
+            },
+          },
         },
         { idempotencyKey: "embota-" + order._id },
       );
@@ -75,6 +106,7 @@ export const open = action({
     if (
       session.livemode !== config.live ||
       session.metadata?.orderId !== order._id ||
+      session.metadata?.targetLanguage !== order.targetLanguage ||
       session.amount_total !== order.cents ||
       session.currency !== "eur"
     )
@@ -93,6 +125,7 @@ export const open = action({
       await ctx.runMutation(internal.billing.settle, {
         orgId: order.workspaceId,
         bookId,
+        targetLanguage: order.targetLanguage,
         orderId: order._id,
         plan: order.plan,
         sessionId: session.id,

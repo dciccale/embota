@@ -1,9 +1,10 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { offers, price } from "@embota/backend/catalog";
+import { minPages, offers, price } from "@embota/backend/catalog";
 import { Reader } from "@embota/ui/components/reader";
 import {
   type Brief,
+  bookLanguages,
   compositionLabels,
   compositions,
   manuscriptTooLong,
@@ -123,6 +124,8 @@ function EditableDraft({ story }: { story: Story }) {
   const rev = useRef(book.revision);
   const [at, pick] = useState(0);
   const plan = data.pagePlan;
+  // Drafts from before the page minimum can keep their length until checkout.
+  const fewest = Math.min(plan.length, minPages);
   const dirty = data !== saved;
   const locked = !!story.pendingPlan;
   const stale = !saving && book.revision !== rev.current;
@@ -148,7 +151,7 @@ function EditableDraft({ story }: { story: Story }) {
     pick(next);
   }
   async function resize(n: number) {
-    if (n < 1 || n > offers.pro.pages) return;
+    if (n < fewest || n > offers.pro.pages) return;
     if (
       n < plan.length &&
       plan.slice(n).some((p) => p.caption || p.scene) &&
@@ -193,6 +196,7 @@ function EditableDraft({ story }: { story: Story }) {
   useUnsavedChanges(dirty);
   const hasNotes = plan.some((p) => p.caption.trim() || p.scene.trim());
   const tooLong = manuscriptTooLong({ ...data, targetPageCount: plan.length });
+  const tooShort = !locked && plan.length < minPages;
   const limit = textLimit(plan.length, data.composition).toLocaleString(lang);
   const trial =
     options?.generationReady && !options.used && story.creator && !locked;
@@ -283,6 +287,13 @@ function EditableDraft({ story }: { story: Story }) {
                           "You can keep editing for free. The book’s creator can request a preview if they have one available.",
                         )}
             </p>
+            {tooShort && (
+              <p className="error">
+                {lang === "es"
+                  ? `Tu cuento tiene ${plan.length} ${plan.length === 1 ? "página" : "páginas"}. Añade páginas hasta llegar a ${minPages} para continuar.`
+                  : `Your story has ${plan.length} ${plan.length === 1 ? "page" : "pages"}. Add pages to reach ${minPages} before you continue.`}
+              </p>
+            )}
             {tooLong && (
               <p className="error">
                 {lang === "es"
@@ -305,7 +316,7 @@ function EditableDraft({ story }: { story: Story }) {
           </div>
           <Billing
             story={story}
-            disabled={dirty || saving || stale || tooLong}
+            disabled={dirty || saving || stale || tooLong || tooShort}
           />
         </section>
       )}
@@ -534,9 +545,12 @@ function EditableDraft({ story }: { story: Story }) {
                       value={plan.length}
                       onChange={(e) => resize(Number(e.target.value))}
                     >
-                      {Array.from({ length: offers.pro.pages }, (_, i) => (
-                        <option key={String(i + 1)}>{i + 1}</option>
-                      ))}
+                      {Array.from(
+                        { length: offers.pro.pages - fewest + 1 },
+                        (_, i) => (
+                          <option key={String(fewest + i)}>{fewest + i}</option>
+                        ),
+                      )}
                     </select>
                   </label>
                   <label>
@@ -559,15 +573,7 @@ function EditableDraft({ story }: { story: Story }) {
                     value={data.language}
                     onChange={(e) => change({ language: e.target.value })}
                   >
-                    {Object.entries({
-                      en: "English",
-                      es: "Español",
-                      fr: "Français",
-                      de: "Deutsch",
-                      it: "Italiano",
-                      pt: "Português",
-                      ca: "Català",
-                    }).map(([v, n]) => (
+                    {Object.entries(bookLanguages).map(([v, n]) => (
                       <option key={v} value={v}>
                         {n}
                       </option>

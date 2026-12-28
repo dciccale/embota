@@ -488,6 +488,32 @@ dialog {
 .purchase-dialog small {
   margin-top: 14px;
 }
+.purchase-dialog label,
+.export-option label {
+  margin-top: 14px;
+}
+.translation-list {
+  margin-top: 12px;
+}
+.translation-list small {
+  margin-top: 0;
+}
+.translation-list ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.translation-list a,
+.translation-links a,
+.work-title p a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.translation-links {
+  margin-top: 6px;
+}
 .offer {
   width: 100%;
   text-align: left;

@@ -22,7 +22,11 @@ export const pageArgs = {
 };
 export const storyPicture = v.union(
   v.object({ kind: v.literal("sheet"), round: n }),
-  v.object({ kind: v.literal("cover"), correction: v.optional(s) }),
+  v.object({
+    kind: v.literal("cover"),
+    correction: v.optional(s),
+    sourceCoverKey: v.optional(s),
+  }),
   v.object({ kind: v.literal("page"), ...pageArgs }),
 );
 // The tasks that wait for a place in the picture line, from every world.
@@ -120,6 +124,7 @@ export const activity = v.union(
   v.literal("sheet"),
   v.literal("storyboard"),
   v.literal("review"),
+  v.literal("translate"),
   v.literal("cover"),
   v.literal("coverQA"),
   v.literal("pageEdit"),
@@ -167,6 +172,7 @@ export const purchase = {
   bookId: v.optional(v.id("books")),
   plan,
   locale: v.optional(v.union(v.literal("es"), v.literal("en"))),
+  targetLanguage: v.optional(s),
 };
 // Keep in step with the list in the worlds package.
 export const world = v.union(
@@ -199,6 +205,8 @@ export default defineSchema({
     ),
     ...workflowScope,
     bookId: v.optional(v.id("books")),
+    targetLanguage: v.optional(s),
+    translatedBookId: v.optional(v.id("books")),
     plan,
     cents: n,
     status: v.union(
@@ -212,6 +220,7 @@ export default defineSchema({
   })
     .index("by_buyer_plan_status", ["actorId", "plan", "status"])
     .index("by_book", ["bookId"])
+    .index("by_translatedBookId", ["translatedBookId"])
     .index("by_workspaceId_status", ["workspaceId", "status"]),
   workspaceAccounts: defineTable({
     teamPublicId: s,
@@ -306,9 +315,12 @@ export default defineSchema({
     pendingRedraw: v.optional(b),
     packChargeId: v.optional(s),
     pendingOrder: v.optional(v.id("orders")),
+    sourceBookId: v.optional(v.id("books")),
+    copyingFrom: v.optional(v.object(bookScope)),
   })
     .index("by_workspaceId_updatedAt", ["workspaceId", "updatedAt"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_sourceBookId", ["sourceBookId"]),
   characters: defineTable({
     ...authored,
     ...character,

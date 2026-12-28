@@ -2,12 +2,14 @@ export const sample = { pages: 2, corrections: 1 } as const;
 // Shared libraries are free. People includes the owner and open invitations.
 export const libraryLimits = { owned: 3, people: 12 } as const;
 
+// The fewest pages in a book on any plan. The cover is extra.
+export const minPages = 8;
 export const offers = {
   mini: {
     name: "Mini",
     cents: 299,
     redraws: 1,
-    pages: 8,
+    pages: minPages,
     print: false,
     onSale: true,
   },
@@ -35,7 +37,7 @@ export const offers = {
     nameEs: "Otro idioma",
     cents: 199,
     redraws: 0,
-    onSale: false,
+    onSale: true,
   },
   // Existing purchases retain their original allowances.
   storybook: {

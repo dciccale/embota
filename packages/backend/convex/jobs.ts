@@ -98,6 +98,7 @@ export const task = v.union(
   v.object({ kind: v.literal("narrate") }),
   v.object({ kind: v.literal("design") }),
   v.object({ kind: v.literal("storyboard") }),
+  v.object({ kind: v.literal("translate"), sourceLanguage: v.string() }),
   v.object(coverReview),
   v.object(pageReview),
   ...storyPicture.members,
@@ -184,6 +185,20 @@ const result = v.union(
   }),
   v.object({ kind: v.literal("sheet"), key: v.string() }),
   v.object({ kind: v.literal("storyboard"), pages: v.array(v.object(scene)) }),
+  v.object({
+    kind: v.literal("translate"),
+    title: v.string(),
+    subtitle: v.string(),
+    narration: v.optional(v.string()),
+    pages: v.array(
+      v.object({
+        pageId: v.id("pages"),
+        captions: v.array(
+          v.object({ vignetteId: v.string(), bubbleText: v.string() }),
+        ),
+      }),
+    ),
+  }),
   v.object({ kind: v.literal("cover"), key: v.string() }),
   v.object({
     ...coverReview,
@@ -273,6 +288,41 @@ export const save = internalMutation({
             updatedAt: now,
           });
         return;
+      case "translate": {
+        if (!book.coverSpec) throw Error("Missing cover spec");
+        await ctx.db.patch("books", bookId, {
+          title: r.title,
+          coverSpec: {
+            ...book.coverSpec,
+            title: r.title,
+            subtitle: r.subtitle,
+          },
+          narration: r.narration,
+          revision: book.revision + 1,
+        });
+        for (const item of r.pages) {
+          const page = owned(
+            await ctx.db.get("pages", item.pageId),
+            workspaceId,
+          );
+          if (
+            page.bookId !== bookId ||
+            page.vignettes.length !== item.captions.length
+          )
+            throw Error("Wrong translated page");
+          const vignettes = page.vignettes.map((vignette, i) => {
+            const caption = item.captions[i];
+            if (!caption || caption.vignetteId !== vignette.vignetteId)
+              throw Error("Wrong translated panel");
+            return { ...vignette, bubbleText: caption.bubbleText };
+          });
+          await ctx.db.patch("pages", page._id, {
+            vignettes,
+            updatedAt: now,
+          });
+        }
+        return;
+      }
       case "cover":
         return ctx.db.patch("books", bookId, {
           coverKey: r.key,
@@ -359,6 +409,16 @@ export const save = internalMutation({
         return;
       }
     }
+  },
+});
+export const artworkCopied = internalMutation({
+  args: run,
+  handler: async (ctx, a) => {
+    const book = owned(await ctx.db.get("books", a.bookId), a.workspaceId);
+    if (book.activeWorkflowId !== a.workflowId || book.status === "deleting")
+      throw Error("Inactive workflow");
+    if (book.copyingFrom)
+      await ctx.db.patch("books", book._id, { copyingFrom: undefined });
   },
 });
 export const transition = internalMutation({
@@ -754,4 +814,52 @@ export const regenerateCoverWorkflow = workflow
     const { invoke } = runner(step, a);
     await invoke({ kind: "cover" });
     await invoke({ kind: "coverQA" });
+  });
+
+export const translateBookWorkflow = workflow
+  .define({
+    args: {
+      ...workflowScope,
+      sourceLanguage: v.string(),
+      sourceCoverKey: v.string(),
+      sourceKeys: v.array(v.string()),
+      queued,
+    },
+  })
+  .handler(async (step, a): Promise<void> => {
+    const { invoke, pdf } = runner(step, a);
+    await step.runAction(
+      internal.render.copyArtwork,
+      {
+        bookId: a.bookId,
+        workspaceId: a.workspaceId,
+        actorId: a.actorId,
+        workflowId: step.workflowId,
+        sourceKeys: a.sourceKeys,
+      },
+      { retry: { maxAttempts: 4, initialBackoffMs: 2000, base: 2 } },
+    );
+    await invoke({ kind: "translate", sourceLanguage: a.sourceLanguage });
+    await invoke({ kind: "cover", sourceCoverKey: a.sourceCoverKey });
+    await invoke({ kind: "coverQA" });
+    const plan = await step.runQuery(internal.jobs.repairs, {
+      bookId: a.bookId,
+      workspaceId: a.workspaceId,
+      actorId: a.actorId,
+      workflowId: step.workflowId,
+    });
+    if (plan.cover) {
+      await invoke(
+        {
+          kind: "cover",
+          correction: plan.cover.issues.join("\n"),
+        },
+        "repair-cover",
+      );
+      await invoke(
+        { kind: "coverQA", previous: plan.cover },
+        "check-repaired-cover",
+      );
+    }
+    await pdf("digital");
   });

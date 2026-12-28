@@ -1,6 +1,6 @@
 "use client";
 import { api } from "@embota/backend/api";
-import { offers } from "@embota/backend/catalog";
+import { minPages, offers } from "@embota/backend/catalog";
 import { briefSchema } from "@embota/world-stories";
 import { useMutation } from "convex/react";
 import { Check, Info } from "lucide-react";
@@ -128,7 +128,7 @@ export function EditorForm({
                 type="number"
                 name="targetPageCount"
                 aria-describedby={coverNote}
-                min={1}
+                min={minPages}
                 max={offers.pro.pages}
                 required
                 disabled={story}

@@ -1,6 +1,5 @@
 import { sample as freeSample } from "@embota/backend/catalog";
-import { Check, Sparkles } from "lucide-react";
-import Image from "next/image";
+import { bookLanguages, isBookLanguage } from "@embota/world-stories";
 import { useLanguage } from "@/components/language";
 import { generationStage, stages } from "./generation-stage";
 import type { Story } from "./studio";
@@ -14,6 +13,9 @@ function description(
 ) {
   const count = book.targetPageCount;
   const length = count === 1 ? t("one page") : `${count} ${t("pages")}`;
+  const languageName = isBookLanguage(book.language)
+    ? bookLanguages[book.language]
+    : book.language.toUpperCase();
   const cast = characters.map((c) => c.name).join(", ");
   const draft = t(
     "Using the character sheet and your page layouts to illustrate the story.",
@@ -46,6 +48,10 @@ function description(
     review: t(
       "Checking that the dialogue, pictures and page turns tell the same story.",
     ),
+    translate:
+      lang === "es"
+        ? `Traducimos tu cuento a ${languageName} conservando todas las ilustraciones.`
+        : `Translating your story into ${languageName} while keeping every illustration intact.`,
     cover: t(
       "Bringing the title and characters together for the first impression.",
     ),

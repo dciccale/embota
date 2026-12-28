@@ -9,7 +9,7 @@ import {
   type MutationCtx,
   mutation,
 } from "./_generated/server";
-import { acceptsPhotos, deletionBlock, owned } from "./access";
+import { acceptsPhotos, deletionBlock, hasActiveCopy, owned } from "./access";
 import { closeCheckout } from "./billing";
 import { workflow } from "./jobs";
 import { packBalance, settleRedraw } from "./redraws";
@@ -172,6 +172,10 @@ export const remove = mutation({
       );
     const reason = deletionBlock(book);
     if (reason) throw new ConvexError(reason);
+    if (await hasActiveCopy(ctx, bookId))
+      throw new ConvexError(
+        "Wait a moment for the translation to finish preparing.",
+      );
     // Reserve deletion in the same transaction so checkout and generation can't start.
     await freezeBook(ctx, book);
     await ctx.scheduler.runAfter(0, internal.assets.purge, {

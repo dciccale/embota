@@ -192,6 +192,8 @@ const spanish = {
   "One payment. Tax included. No subscription.":
     "Pago único. Impuestos incluidos. Sin suscripción.",
   "No redraws left for this book.": "No te quedan redibujos para este cuento.",
+  "Your story is below the page minimum. Add pages to continue.":
+    "Tu cuento no llega al mínimo de páginas. Añade páginas para continuar.",
   "Your story exceeds the page limit for this plan.":
     "Tu cuento supera el límite de páginas de este plan.",
   "Payment is processing. Your purchase will update automatically.":
@@ -1006,6 +1008,27 @@ const spanish = {
   "Wait for the current operation.": "Espera a que termine la tarea actual.",
   "Book generation is temporarily unavailable.":
     "Ahora mismo no podemos crear libros. Inténtalo más tarde.",
+  "Translating your book": "Traduciendo tu libro",
+  "Another language": "Otro idioma",
+  "Translate this book": "Traducir este libro",
+  "We translate your current text, paint a new cover and create a new editable book and PDF. Later edits stay separate.":
+    "Traducimos el texto actual, pintamos una portada nueva y creamos un libro editable con su PDF. Los cambios posteriores se mantienen separados.",
+  "Target language": "Idioma de destino",
+  "Translate book": "Traducir libro",
+  "Cancel checkout": "Cancelar la compra",
+  "Payment received. Starting your translated book…":
+    "Pago recibido. Preparando tu libro traducido…",
+  "Translated from": "Traducido de",
+  "Other languages": "Otros idiomas",
+  "Already created": "Ya creados",
+  "In progress": "En curso",
+  "Choose a supported language.": "Elige un idioma disponible.",
+  "Choose a different language from this book.":
+    "Elige un idioma distinto al de este libro.",
+  "Finish all illustrations before translating this book.":
+    "Termina todas las ilustraciones antes de traducir este libro.",
+  "Wait a moment for the translation to finish preparing.":
+    "Espera un momento a que la traducción termine de prepararse.",
   "This purchase is unavailable for this book.":
     "Esta compra no está disponible para este libro.",
 };

@@ -3,7 +3,9 @@ import { api } from "@embota/backend/api";
 import { isPaid, offers } from "@embota/backend/catalog";
 import { worldOf } from "@embota/worlds";
 import { useConvexAuth, useQuery } from "convex/react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Billing } from "@/components/billing";
 import { Characters } from "@/components/characters";
 import { Draft } from "@/components/draft";
@@ -20,7 +22,22 @@ import { type Story, Studio } from "@/components/studio";
 
 function Book({ story }: { story: Story }) {
   const { t, label } = useLanguage();
+  const router = useRouter();
+  const [returnOrder, setReturnOrder] = useState<string | null>(null);
   const { book } = story;
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("checkout") === "success") {
+      setReturnOrder(params.get("order"));
+    }
+  }, []);
+  useEffect(() => {
+    if (!returnOrder) return;
+    const match = story.translatedOrders.find(
+      (item) => item.orderId === returnOrder,
+    );
+    if (match) router.replace(`/books/${match.bookId}`);
+  }, [returnOrder, story.translatedOrders, router]);
   if (worldOf(book) === "science") return <ScienceBook bookId={book._id} />;
   if (!story.canEdit && book.status !== "deleting")
     return (
@@ -73,7 +90,31 @@ function Book({ story }: { story: Story }) {
             {book.targetPageCount}{" "}
             {book.targetPageCount === 1 ? t("page") : t("pages")} ·{" "}
             {label(book.artStylePreset)} · {book.language.toUpperCase()}
+            {story.sourceBook && (
+              <>
+                {" "}
+                · {t("Translated from")}{" "}
+                <Link href={`/books/${story.sourceBook._id}`}>
+                  {story.sourceBook.title} (
+                  {story.sourceBook.language.toUpperCase()})
+                </Link>
+              </>
+            )}
           </p>
+          {story.translations.length > 0 && (
+            <p className="translation-links">
+              {t("Other languages")}:{" "}
+              {story.translations.map((item, i) => (
+                <span key={item._id}>
+                  {i > 0 ? " · " : ""}
+                  <Link href={`/books/${item._id}`}>
+                    {item.language.toUpperCase()}
+                    {item.status !== "ready" ? ` (${t("In progress")})` : ""}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
         </div>
         {story.canChooseEditors && <Editors story={story} />}
         {isPaid(book.edition) && book.redraws !== undefined && (
@@ -86,6 +127,11 @@ function Book({ story }: { story: Story }) {
           </div>
         )}
       </div>
+      {returnOrder && story.pendingPlan === "language" && (
+        <p role="status">
+          {t("Payment received. Starting your translated book…")}
+        </p>
+      )}
       {book.status === "failed" ? (
         <Recovery story={story} />
       ) : book.status === "plan_ready" || book.status === "preview_ready" ? (

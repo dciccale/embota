@@ -9,6 +9,7 @@ import {
   internalQuery,
   type QueryCtx,
 } from "./_generated/server";
+import { hasActiveCopy } from "./access";
 import { bookScope } from "./schema";
 import { prefix, storage } from "./storage";
 import { requireBook, requireWorkspace } from "./workspaces";
@@ -34,6 +35,10 @@ async function check(
     throw new ConvexError("This book can’t move to that library.");
   if (book.status !== "ready" || book.pendingOrder || book.activeWorkflowId)
     throw new ConvexError("Finish this book before you move it.");
+  if (await hasActiveCopy(ctx, bookId))
+    throw new ConvexError(
+      "Wait a moment for the translation to finish preparing.",
+    );
   return { book, target };
 }
 export const begin = internalMutation({
