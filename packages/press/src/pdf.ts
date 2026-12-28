@@ -16,6 +16,21 @@ const shapes = {
   portrait: 3 / 4,
 } satisfies Record<AspectRatio, number>;
 
+const widths = new WeakMap<PDFFont, Map<string, number>>();
+// Width scales linearly with font size, so shape each string once per document font.
+export function textWidth(font: PDFFont, value: string, size: number) {
+  let cache = widths.get(font);
+  if (!cache) {
+    cache = new Map();
+    widths.set(font, cache);
+  }
+  let unit = cache.get(value);
+  if (unit === undefined) {
+    unit = font.widthOfTextAtSize(value, 1);
+    cache.set(value, unit);
+  }
+  return unit * size;
+}
 export function wrap(
   text: string,
   font: PDFFont,
@@ -23,7 +38,7 @@ export function wrap(
   size: number,
   split: boolean,
 ) {
-  const fits = (value: string) => font.widthOfTextAtSize(value, size) <= width;
+  const fits = (value: string) => textWidth(font, value, size) <= width;
   const result: string[] = [];
   for (const paragraph of text.split("\n")) {
     let row = "";

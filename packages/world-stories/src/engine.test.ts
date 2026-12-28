@@ -496,18 +496,19 @@ test("every caption an author can save fits every panel", async () => {
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
     "base64",
   );
-  for (const text of [
+  const texts = [
     "W".repeat(180),
     `R${"o".repeat(90)}ar!`,
     "Boom!\n".repeat(30),
     "W\n".repeat(90),
     "WWWWWWWWWWWWWW ".repeat(12),
-  ])
-    for (const aspectRatio of ["landscape", "square", "portrait"] as const)
-      await renderBookPdf({
-        title: "Fit",
-        aspectRatio,
-        pages: layouts.map((layout, i) => ({
+  ];
+  for (const aspectRatio of ["landscape", "square", "portrait"] as const)
+    await renderBookPdf({
+      title: "Fit",
+      aspectRatio,
+      pages: texts.flatMap((text) =>
+        layouts.map((layout, i) => ({
           art,
           page: {
             pageNumber: i + 1,
@@ -519,7 +520,8 @@ test("every caption an author can save fits every panel", async () => {
             })),
           },
         })),
-      });
+      ),
+    });
 }, 30_000);
 test("kept wording must fit the pages and composition", () => {
   const book = {

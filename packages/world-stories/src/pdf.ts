@@ -5,6 +5,7 @@ import {
   createBook,
   embedFont,
   sheetFrame,
+  textWidth,
   wrap,
 } from "@embota/press/pdf";
 import { PDFDocument, type PDFFont, type PDFPage, rgb } from "pdf-lib";
@@ -39,14 +40,13 @@ function fitText(
   ] as const) {
     let size = base;
     let lines = wrap(value, font, max, size, split);
-    const wide = () => lines.some((l) => font.widthOfTextAtSize(l, size) > max);
+    const wide = () => lines.some((l) => textWidth(font, l, size) > max);
     while (size > 7 && (lines.length * size * 1.25 > h * 0.25 || wide())) {
       size -= 0.5;
       lines = wrap(value, font, max, size, split);
     }
     const width =
-      Math.max(...lines.map((l) => font.widthOfTextAtSize(l, size))) +
-      size * 1.6;
+      Math.max(...lines.map((l) => textWidth(font, l, size))) + size * 1.6;
     const height = (lines.length * 1.22 + 0.85) * size;
     if (width <= w * 0.96 && height <= h * 0.4)
       return { lines, size, width, height };
@@ -122,7 +122,7 @@ function caption(
       font,
       size,
       color: ink,
-      x: left + (width - font.widthOfTextAtSize(l, size)) / 2,
+      x: left + (width - textWidth(font, l, size)) / 2,
       y: top - size * (1.31 + 1.22 * i),
     });
   });
