@@ -24,7 +24,7 @@ export function Privacy({
   return (
     <>
       <header>
-        <Brand lang={lang} />
+        <Brand lang={lang} showSwitch />
         <Language lang={lang} page={page} />
       </header>
       <main className="privacy">

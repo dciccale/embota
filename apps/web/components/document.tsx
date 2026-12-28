@@ -5,6 +5,7 @@ import "@embota/ui/book-reader.css";
 import "@/app/site.css";
 import type { ReactNode } from "react";
 import type { Locale } from "./copy";
+import { WorldProvider, worldScript } from "./world";
 
 export function Document({
   lang,
@@ -14,8 +15,14 @@ export function Document({
   children: ReactNode;
 }) {
   return (
-    <html lang={lang}>
-      <body>{children}</body>
+    <html lang={lang} suppressHydrationWarning>
+      <body>
+        <script
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Static script prevents world theme flash before hydration.
+          dangerouslySetInnerHTML={{ __html: worldScript }}
+        />
+        <WorldProvider>{children}</WorldProvider>
+      </body>
     </html>
   );
 }

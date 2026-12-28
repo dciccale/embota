@@ -1,6 +1,8 @@
 import examples from "./books.json";
 import { copy, type Locale } from "./copy";
+import scienceExamples from "./science-books.json";
 import { stories } from "./stories";
+import type { World } from "./world";
 
 type Scene = {
   text: string;
@@ -10,6 +12,7 @@ type Scene = {
 };
 export type Book = {
   slug: string;
+  world: World;
   lang: Locale;
   title: string;
   age: number;
@@ -27,19 +30,31 @@ export type Book = {
   pages: Scene[];
 };
 
-export const books: Book[] = examples.map(({ pages, lang, ...book }) => ({
-  ...book,
-  lang: lang === "es" ? "es" : "en",
-  folder: `/books/${book.slug}`,
-  cover: `/books/${book.slug}/cover.webp`,
-  pdf: `/books/${book.slug}/${book.slug}.pdf`,
-  pages: pages.map((text) => ({ text })),
-}));
+const toBook =
+  (world: World) =>
+  ({
+    pages,
+    lang,
+    ...book
+  }: (typeof examples)[number] | (typeof scienceExamples)[number]): Book => ({
+    ...book,
+    world,
+    lang: lang === "es" ? "es" : "en",
+    folder: `/books/${book.slug}`,
+    cover: `/books/${book.slug}/cover.webp`,
+    pdf: `/books/${book.slug}/${book.slug}.pdf`,
+    pages: pages.map((text) => ({ text })),
+  });
+
+export const storyBooks: Book[] = examples.map(toBook("stories"));
+export const scienceBooks: Book[] = scienceExamples.map(toBook("science"));
+export const books: Book[] = [...storyBooks, ...scienceBooks];
 
 export function dandy(lang: Locale): Book {
   const { dandy: title, dandyBlurb: blurb, dandyAssets: folder } = copy[lang];
   return {
     slug: "dandy",
+    world: "stories",
     lang,
     title,
     blurb,
@@ -59,11 +74,24 @@ export function bookPath(lang: Locale, { slug }: Pick<Book, "slug">) {
   return `${lang === "es" ? "/es" : ""}/books/${slug}`;
 }
 
+export function scienceSample(lang: Locale) {
+  return bookPath(lang, {
+    slug: lang === "es" ? "virus-y-fiebre" : "why-does-ice-bob",
+  });
+}
+
 // Books in the reader's language come first.
 export function shelf(lang: Locale) {
   return [
     dandy(lang),
-    ...books.filter((book) => book.lang === lang),
-    ...books.filter((book) => book.lang !== lang),
+    ...storyBooks.filter((book) => book.lang === lang),
+    ...storyBooks.filter((book) => book.lang !== lang),
+  ];
+}
+
+export function scienceShelf(lang: Locale) {
+  return [
+    ...scienceBooks.filter((book) => book.lang === lang),
+    ...scienceBooks.filter((book) => book.lang !== lang),
   ];
 }

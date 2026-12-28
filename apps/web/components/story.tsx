@@ -5,14 +5,19 @@ import { BookViewer } from "./book-viewer";
 import { type Book, bookPath } from "./books";
 import { copy, type Locale } from "./copy";
 import { Brand, Language } from "./navigation";
+import { scienceCopy } from "./science-copy";
+import { ForceWorld } from "./world";
 
 export function Story({ lang, book }: { lang: Locale; book: Book }) {
   const t = copy[lang];
+  const s = scienceCopy[lang];
+  const science = book.world === "science";
   const { title, folder, width, height, pages } = book;
   return (
     <>
+      <ForceWorld world={book.world} />
       <header className="story-header">
-        <Brand lang={lang} />
+        <Brand lang={lang} showSwitch switchTo={t.home} />
         <Language
           lang={lang}
           links={{ en: bookPath("en", book), es: bookPath("es", book) }}
@@ -73,10 +78,13 @@ export function Story({ lang, book }: { lang: Locale; book: Book }) {
               {t.aloudPdf}
             </a>
           )}
-          <Link href={`${t.home}#stories`}>{t.back}</Link>
+          <Link href={`${t.home}#stories`}>{science ? s.back : t.back}</Link>
         </div>
-        <a className="button primary" href="/app">
-          {t.create}
+        <a
+          className="button primary"
+          href={science ? "/app/books/new" : "/app"}
+        >
+          {science ? s.create : t.create}
           <ArrowRight aria-hidden />
         </a>
       </main>

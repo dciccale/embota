@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { copy, type Locale } from "./copy";
 import { SiteAccount } from "./site-account";
+import { WorldSwitch } from "./world";
 
 export function ArrowLink({
   href,
@@ -21,12 +22,27 @@ export function ArrowLink({
   );
 }
 
-export function Brand({ lang }: { lang: Locale }) {
-  return (
+export function Brand({
+  lang,
+  showSwitch = false,
+  switchTo,
+}: {
+  lang: Locale;
+  showSwitch?: boolean;
+  switchTo?: string;
+}) {
+  const brand = (
     <Link className="brand" href={copy[lang].home}>
       <Image src="/embota.svg" alt="" width={54} height={48} unoptimized />
       embota
     </Link>
+  );
+  if (!showSwitch) return brand;
+  return (
+    <div className="home-links">
+      {brand}
+      <WorldSwitch lang={lang} to={switchTo} />
+    </div>
   );
 }
 

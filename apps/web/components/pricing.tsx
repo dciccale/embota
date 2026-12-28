@@ -7,17 +7,21 @@ import {
 } from "@embota/backend/catalog";
 import { ArrowRight, Check } from "lucide-react";
 import Image from "next/image";
+import { scienceSample } from "./books";
 import { copy, type Locale } from "./copy";
 import { Account, ArrowLink, Brand, Language } from "./navigation";
+import { scienceCopy } from "./science-copy";
 import "./pricing.css";
 
 export function Pricing({ lang }: { lang: Locale }) {
   const es = lang === "es",
     t = copy[lang],
+    s = scienceCopy[lang],
     amount = (plan: Offer) => price(plan, lang);
   const plans = [
     {
       art: "rabbit",
+      scienceArt: "tortoise",
       mini: false,
       title: es ? "Gratis" : "Free",
       amount: es ? "0 €" : "€0",
@@ -40,6 +44,7 @@ export function Pricing({ lang }: { lang: Locale }) {
     },
     {
       art: "bear",
+      scienceArt: "chameleon",
       mini: true,
       title: offers.mini.name,
       amount: amount("mini"),
@@ -65,6 +70,7 @@ export function Pricing({ lang }: { lang: Locale }) {
       return {
         mini: false,
         art: id === "plus" ? "fox" : "owl",
+        scienceArt: id === "plus" ? "otter" : "elephant",
         title: plan.name,
         amount: amount(id),
         intro:
@@ -98,7 +104,7 @@ export function Pricing({ lang }: { lang: Locale }) {
   return (
     <>
       <header className="masthead">
-        <Brand lang={lang} />
+        <Brand lang={lang} showSwitch />
         <div className="actions">
           <Language lang={lang} page="pricing" />
           <Account lang={lang} />
@@ -107,49 +113,63 @@ export function Pricing({ lang }: { lang: Locale }) {
       <main className="prices wrap">
         <section className="price-intro">
           <p>{es ? "Precios con impuestos incluidos" : "Prices include tax"}</p>
-          <h1>{es ? "Elige tu cuento" : "Choose your book"}</h1>
+          <h1>{es ? "Elige tu libro" : "Choose your book"}</h1>
           <p>
             {es
-              ? "Un pago por cuento. Sin suscripción."
+              ? "Un pago por libro. Sin suscripción."
               : "One payment per book. No subscription."}
+          </p>
+          <p className="science-price-hint" data-only="science">
+            {s.pricingHint}
           </p>
         </section>
         <div className="editions">
-          {plans.map(({ art, title, amount, items, intro, mini }) => (
-            <section key={art}>
-              <Image
-                src={"/studio/" + art + ".webp"}
-                alt=""
-                width={136}
-                height={136}
-                unoptimized
-              />
-              <h2>{title}</h2>
-              <strong>{amount}</strong>
-              <p>{intro}</p>
-              <ul>
-                {items.map((item) => (
-                  <li key={item}>
-                    <Check aria-hidden size={18} />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <a
-                className="button"
-                href={mini ? "/app/mini" : "/app/books/new"}
-              >
-                {mini
-                  ? es
-                    ? "Crear un Mini"
-                    : "Create a Mini"
-                  : es
-                    ? "Crear un cuento"
-                    : "Start a story"}
-                <ArrowRight size={17} aria-hidden />
-              </a>
-            </section>
-          ))}
+          {plans.map(
+            ({ art, scienceArt, title, amount, items, intro, mini }) => (
+              <section key={art}>
+                <Image
+                  src={`/studio/${art}.webp`}
+                  alt=""
+                  width={136}
+                  height={136}
+                  data-only="stories"
+                  unoptimized
+                />
+                <Image
+                  src={`/studio/${scienceArt}.webp`}
+                  alt=""
+                  width={136}
+                  height={136}
+                  data-only="science"
+                  unoptimized
+                />
+                <h2>{title}</h2>
+                <strong>{amount}</strong>
+                <p>{intro}</p>
+                <ul>
+                  {items.map((item) => (
+                    <li key={item}>
+                      <Check aria-hidden size={18} />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+                <a
+                  className="button"
+                  href={mini ? "/app/mini" : "/app/books/new"}
+                >
+                  {mini
+                    ? es
+                      ? "Crear un Mini"
+                      : "Create a Mini"
+                    : es
+                      ? "Crear un cuento"
+                      : "Start a story"}
+                  <ArrowRight size={17} aria-hidden />
+                </a>
+              </section>
+            ),
+          )}
         </div>
         <div className="price-action">
           <p>
@@ -157,9 +177,18 @@ export function Pricing({ lang }: { lang: Locale }) {
               ? "Te avisaremos por correo cuando tu cuento de pago esté listo."
               : "We’ll email you when your paid book is ready."}
           </p>
-          <ArrowLink href={t.story}>
-            {es ? "Leer un cuento de ejemplo" : "Read a sample book"}
-          </ArrowLink>
+          <span data-only="stories">
+            <ArrowLink href={t.story}>
+              {es ? "Leer un cuento de ejemplo" : "Read a sample book"}
+            </ArrowLink>
+          </span>
+          <span data-only="science">
+            <ArrowLink href={scienceSample(lang)}>
+              {es
+                ? "Leer un libro de ciencia de ejemplo"
+                : "Read a sample science book"}
+            </ArrowLink>
+          </span>
         </div>
         <section className="purchase-notes">
           <h2>{es ? "¿Puedo imprimir mi cuento?" : "Can I print my book?"}</h2>

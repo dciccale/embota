@@ -1,0 +1,291 @@
+/* Show only the active world's content, including before React hydrates. */
+html:not([data-world="science"]) [data-only="science"],
+html[data-world="science"] [data-only="stories"] {
+  display: none;
+}
+
+/* Stories | Science switch beside the brand, matching the studio header. */
+.home-links {
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1.8vw, 22px);
+}
+.world-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 30px;
+  background: #f1eadb;
+}
+.world-switch :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 13px;
+  border: 0;
+  border-radius: 30px;
+  background: transparent;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    color 0.16s,
+    background-color 0.16s,
+    box-shadow 0.16s;
+}
+.world-switch :is(button, a):hover {
+  color: var(--ink);
+  background: transparent;
+}
+html:not([data-world="science"]) .world-switch [data-world-option="stories"],
+html[data-world="science"] .world-switch [data-world-option="science"] {
+  color: var(--teal);
+  background: #fff;
+  box-shadow: 0 2px 6px #19374b1a;
+}
+
+/* Side-by-side real science pages in the landing showcase. */
+.science-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 820px;
+  margin: 44px auto 28px;
+  gap: 5%;
+  align-items: start;
+}
+.science-sample-page {
+  position: relative;
+  overflow: hidden;
+  border: 9px solid #fff;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow:
+    0 10px 26px #0f1d3d24,
+    0 2px 5px #0f1d3d18;
+  transform: rotate(-1.2deg);
+}
+.science-comparison figure:nth-child(2) .science-sample-page {
+  transform: rotate(1.2deg);
+}
+.science-sample-page img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.science-price-hint {
+  display: inline-block;
+  margin-top: 18px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #e1ebfc;
+  color: #1c3b9c;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+/* Universe / Science observatory theme. */
+html[data-world="science"] {
+  --ink: #112142;
+  --secondary: #425579;
+  --orange: #2347b5;
+  --paper: #f2f6ff;
+  --rule: #d0dbef;
+  --teal: #2347b5;
+  --display: "Nunito Variable", system-ui, sans-serif;
+}
+html[data-world="science"] body {
+  background:
+    radial-gradient(ellipse 75% 480px at 75% 150px, #d6e4ff88, transparent 70%),
+    radial-gradient(circle at 14% 120px, #fce7b238, transparent 36%),
+    var(--paper);
+}
+html[data-world="science"] ::selection {
+  background: #cfe0ff;
+  color: var(--ink);
+}
+html[data-world="science"] :is(h1, h2, h3) {
+  font-weight: 870;
+  letter-spacing: -0.025em;
+}
+html[data-world="science"] .brand {
+  font-family: "Fraunces Variable", Georgia, serif;
+}
+html[data-world="science"] .world-switch {
+  background: #dfe8f9;
+}
+html[data-world="science"] .button.primary {
+  background: #2347b5;
+  box-shadow: 0 3px 0 #163082;
+}
+html[data-world="science"] .button.primary:hover {
+  background: #1b3a99;
+}
+html[data-world="science"] .button.dark {
+  background: #112142;
+}
+html[data-world="science"] .button.dark:hover {
+  background: #1e3769;
+}
+html[data-world="science"] .button.secondary {
+  border-color: #b4c6eb;
+}
+html[data-world="science"] .button.secondary:hover {
+  background: #e4ecfc;
+}
+html[data-world="science"] .intro h1 span:after {
+  background:
+    center / 100% 100% no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 20' preserveAspectRatio='none'%3E%3Cpath fill='%23f5b83d' d='M1 17C47 4 222 -8 327 9Q349 15 331 15C235 6 81 10 5 20Z'/%3E%3C/svg%3E");
+}
+html[data-world="science"] .hero-art {
+  width: 108%;
+  margin-left: -1%;
+}
+
+/* Cosmic night-sky team chapter with twinkling starfield. */
+html[data-world="science"] .team {
+  color: #f4f8ff;
+  background-color: #101f40;
+  background-image:
+    radial-gradient(1.6px 1.6px at 8% 18%, #ffffffb3 50%, transparent 100%),
+    radial-gradient(2px 2px at 22% 12%, #f5c34bcc 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 38% 24%, #ffffff99 50%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 61% 14%, #9ec2ffcc 50%, transparent 100%),
+    radial-gradient(2px 2px at 78% 20%, #f5c34bcc 50%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 91% 16%, #ffffffb3 50%, transparent 100%),
+    radial-gradient(1.4px 1.4px at 14% 76%, #ffffff88 50%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 84% 78%, #9ec2ff99 50%, transparent 100%),
+    radial-gradient(ellipse 65% 55% at 50% 0%, #24438e66, transparent 70%),
+    linear-gradient(180deg, #0f1d3d 0%, #162a56 100%);
+}
+html[data-world="science"] .team:before {
+  background: #0f1d3d;
+}
+html[data-world="science"] .team :is(h2, h3) {
+  color: #fff;
+}
+html[data-world="science"] .team :is(.lead, .agents p) {
+  color: #c8d7f3;
+}
+html[data-world="science"] .team .agents article:not(:last-child):after {
+  border-top-color: #f5c34b70;
+}
+html[data-world="science"] .team .agents img {
+  padding: 12px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #ffffff22 0%,
+    #9ec2ff0d 62%,
+    transparent 72%
+  );
+  filter: drop-shadow(0 10px 18px #050c1f80);
+}
+html[data-world="science"] .flourish:before,
+html[data-world="science"] .flourish:after {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M20 4l2.5 8.5L31 15l-8.5 2.5L20 26l-2.5-8.5L9 15l8.5-2.5z' fill='%23f5c34b'/%3E%3Ccircle cx='33' cy='7' r='2.3' fill='%239ec2ff'/%3E%3Ccircle cx='7' cy='28' r='1.8' fill='%23f5c34b'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+html[data-world="science"] figure:before {
+  background: #9ec2ffa8;
+}
+html[data-world="science"] figure:nth-child(2):before {
+  background: #f5c34ba8;
+}
+
+/* Squared science-notebook shelf for real science books. */
+html[data-world="science"] .stories {
+  background-color: #e6effd;
+  background-image:
+    linear-gradient(#2347b514 1px, transparent 1px),
+    linear-gradient(90deg, #2347b514 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+html[data-world="science"] .stories:before {
+  background: #e6effd;
+}
+html[data-world="science"] .shelf-cover {
+  box-shadow:
+    3px 3px 0 #f7faff,
+    4px 4px 0 #b8c9e8,
+    4px 16px 24px #11214233;
+}
+html[data-world="science"] .shelf a:hover .shelf-cover {
+  box-shadow:
+    3px 3px 0 #f7faff,
+    4px 4px 0 #b8c9e8,
+    6px 24px 32px #11214242;
+}
+
+/* Deep-space closing banner. */
+html[data-world="science"] .closing {
+  color: #f4f8ff;
+  background-color: #0f1d3d;
+  background-image:
+    radial-gradient(1.8px 1.8px at 12% 28%, #ffffffcc 50%, transparent 100%),
+    radial-gradient(2.2px 2.2px at 26% 74%, #f5c34bcc 50%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 78% 26%, #9ec2ffcc 50%, transparent 100%),
+    radial-gradient(2px 2px at 88% 70%, #f5c34bcc 50%, transparent 100%),
+    radial-gradient(ellipse 60% 80% at 80% 0%, #2a4fa866, transparent 70%),
+    linear-gradient(135deg, #0d1a38 0%, #192f63 55%, #112142 100%);
+}
+html[data-world="science"] .closing .button.primary {
+  background: #f5b83d;
+  color: #112142;
+  box-shadow: 0 3px 0 #c98e1b;
+}
+html[data-world="science"] .closing .button.primary:hover {
+  background: #e9aa2d;
+}
+
+/* Science observatory palette on the pricing page. */
+html[data-world="science"] .editions section {
+  background: #e9f0fc;
+}
+html[data-world="science"] .editions section:nth-child(2) {
+  background: #e2ecfb;
+}
+html[data-world="science"] .editions section:nth-child(3) {
+  background: #dce5fa;
+  box-shadow: inset 0 0 0 2px #2347b538;
+}
+html[data-world="science"] .editions section:last-child {
+  background: #e2f0f5;
+}
+html[data-world="science"] .editions ul {
+  border-top-color: #11214224;
+}
+html[data-world="science"] .pack-prices li {
+  background: #e5eefc;
+}
+
+@media (max-width: 1240px) {
+  .world-switch :is(button, a) {
+    padding: 4px 10px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 720px) {
+  .world-switch :is(button, a) {
+    min-width: 36px;
+    justify-content: center;
+    padding: 5px 9px;
+  }
+  .world-switch span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 630px) {
+  .science-comparison {
+    grid-template-columns: 1fr;
+    gap: 36px;
+    max-width: 390px;
+  }
+}
