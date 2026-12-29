@@ -43,7 +43,9 @@ const toBook =
     folder: `/books/${book.slug}`,
     cover: `/books/${book.slug}/cover.webp`,
     pdf: `/books/${book.slug}/${book.slug}.pdf`,
-    pages: pages.map((text) => ({ text })),
+    pages: pages.map((page) =>
+      typeof page === "string" ? { text: page } : page,
+    ),
   });
 
 export const storyBooks: Book[] = examples.map(toBook("stories"));
