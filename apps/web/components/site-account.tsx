@@ -108,8 +108,34 @@ function SignedInActions({
   );
 }
 
+function LoadingActions(props: Props) {
+  const { labels, children } = props;
+  return (
+    <>
+      <span className="auth-slot" data-auth-only="out">
+        <GuestActions {...props} />
+      </span>
+      <span className="auth-slot" data-auth-only="in">
+        <LibraryLink {...props} />
+        <span className="account-placeholder" aria-hidden="true">
+          <span className="account-avatar" />
+        </span>
+        {children && (
+          <MobileMenu label={labels.menu}>
+            {children}
+            <a href="/app">{labels.myBooks}</a>
+          </MobileMenu>
+        )}
+      </span>
+    </>
+  );
+}
+
 function SessionActions(props: Props) {
   const { session } = useSession();
+  useEffect(() => {
+    document.documentElement.dataset.auth = session ? "in" : "out";
+  }, [session]);
   return session ? (
     <SignedInActions {...props} key={session.id} session={session} />
   ) : (
@@ -130,10 +156,7 @@ export function SiteAccount(props: Props) {
       signUpFallbackRedirectUrl="/app"
     >
       <ClerkLoading>
-        <LibraryLink {...props} />
-        {props.children && (
-          <MobileMenu label={props.labels.menu}>{props.children}</MobileMenu>
-        )}
+        <LoadingActions {...props} />
       </ClerkLoading>
       <ClerkFailed>
         <GuestActions {...props} />

@@ -138,7 +138,7 @@ const en = {
 
 const es: typeof en = {
   inside: "Por dentro",
-  library: "Libros de ciencia",
+  library: "Libros",
   create: "Crear un libro de ciencia",
   browse: "Ver libros",
   heading: "Convierte su gran pregunta",

@@ -13,9 +13,6 @@ import type { Locale } from "./copy";
 export type World = "stories" | "science";
 export const worldCookie = "embota-world";
 
-// Runs before first paint so the chosen world never flashes.
-export const worldScript = `try{var q=new URLSearchParams(location.search).get("world"),c=document.cookie.match(/(?:^|; )${worldCookie}=(stories|science)(?:;|$)/),w=q==="science"||q==="stories"?q:c?c[1]:document.documentElement.dataset.world||"stories";if(q==="science"||q==="stories")document.cookie="${worldCookie}="+q+"; Path=/; Max-Age=31536000; SameSite=Lax";document.documentElement.dataset.world=w}catch{}`;
-
 const worlds: Record<World, { en: string; es: string; Icon: LucideIcon }> = {
   stories: { en: "Stories", es: "Cuentos", Icon: BookHeart },
   science: { en: "Science", es: "Ciencia", Icon: Atom },

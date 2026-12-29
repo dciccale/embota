@@ -149,7 +149,7 @@ const es: typeof en = {
   team: "Cómo funciona",
   cast: "Personajes",
   library: "Cuentos",
-  faq: "Preguntas frecuentes",
+  faq: "Preguntas",
   language: "Idioma",
   menu: "Menú",
   signIn: "Iniciar sesión",

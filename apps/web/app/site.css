@@ -9,7 +9,7 @@
   --rule: #dedacb;
   --teal: #185e59;
   --display: "Fraunces Variable", Georgia, serif;
-  --width: min(1216px, 88vw);
+  --width: min(1216px, 92vw);
 }
 body {
   font:
@@ -117,6 +117,7 @@ header {
   border: 0;
   position: relative;
   z-index: 2;
+  flex-wrap: nowrap;
 }
 .brand {
   color: var(--ink);
@@ -125,14 +126,41 @@ header {
   letter-spacing: -0.045em;
   font-variation-settings: "SOFT" 100;
   font-weight: 835;
+  white-space: nowrap;
+}
+:where(header) .brand {
+  font-size: 34px;
 }
 .brand img {
   width: 1.36em;
   transition: transform 0.22s;
 }
+.desktop-nav {
+  gap: clamp(14px, 1.5vw, 22px);
+}
+.desktop-nav a,
+.actions a {
+  white-space: nowrap;
+}
+.actions {
+  flex: none;
+  gap: 16px;
+}
+.auth-slot {
+  display: contents;
+}
+html:not([data-auth="in"]) [data-auth-only="in"],
+html[data-auth="in"] [data-auth-only="out"] {
+  display: none;
+}
+.account-placeholder {
+  display: inline-flex;
+  padding: 4px;
+  flex: none;
+}
 .actions .button {
   font-size: 15px;
-  padding: 13px 22px;
+  padding: 12px 20px;
 }
 .mobile-menu {
   display: none;
@@ -540,19 +568,24 @@ footer .brand {
   .actions {
     gap: 14px;
   }
+  .desktop-nav,
+  .actions {
+    font-size: 14px;
+  }
+  .actions .button {
+    font-size: 14px;
+    padding: 11px 16px;
+  }
   :where(header) .brand {
-    font-size: 32px;
+    font-size: 30px;
   }
 }
 @media (max-width: 1150px) {
   :root {
-    --width: 91vw;
+    --width: 92vw;
   }
   footer nav {
     gap: 16px;
-  }
-  .brand {
-    font-size: 32px;
   }
   .button {
     font-size: 15px;
@@ -574,7 +607,7 @@ footer .brand {
     width: 109%;
   }
 }
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
   .desktop-nav,
   footer nav {
     display: none;
@@ -600,6 +633,8 @@ footer .brand {
   .mobile-menu a {
     padding: 12px;
   }
+}
+@media (max-width: 1080px) {
   .intro p {
     margin: 24px 0;
   }
@@ -696,6 +731,7 @@ footer .brand {
     gap: 12px;
   }
   .actions:has(.account-trigger) .button,
+  html[data-auth="in"] .actions:has(.account-placeholder) .button,
   .sign-in {
     display: none;
   }
@@ -798,9 +834,14 @@ footer .brand {
     margin-top: 16px;
   }
 }
+@media (max-width: 480px) {
+  .masthead:has(.mobile-menu) .button {
+    display: none;
+  }
+}
 @media (max-width: 395px) {
   .actions {
-    gap: 9px;
+    gap: 8px;
   }
   .actions .button {
     padding: 10px;
@@ -818,7 +859,6 @@ footer .brand {
   }
 }
 @media (max-width: 360px) {
-  .masthead .button,
   .hero .primary svg {
     display: none;
   }

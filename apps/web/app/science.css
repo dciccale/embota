@@ -8,7 +8,8 @@ html[data-world="science"] [data-only="stories"] {
 .home-links {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.8vw, 22px);
+  flex: none;
+  gap: clamp(8px, 1.3vw, 18px);
 }
 .world-switch {
   display: flex;
@@ -21,9 +22,9 @@ html[data-world="science"] [data-only="stories"] {
 .world-switch :is(button, a) {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-height: 36px;
-  padding: 5px 13px;
+  padding: 5px 12px;
   border: 0;
   border-radius: 30px;
   background: transparent;
@@ -31,6 +32,7 @@ html[data-world="science"] [data-only="stories"] {
   font-size: 14px;
   font-weight: 800;
   line-height: 1.2;
+  white-space: nowrap;
   box-shadow: none;
   cursor: pointer;
   transition:
@@ -271,7 +273,7 @@ html[data-world="science"] .pack-prices li {
     font-size: 13px;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 760px) {
   .world-switch :is(button, a) {
     min-width: 36px;
     justify-content: center;
@@ -287,5 +289,12 @@ html[data-world="science"] .pack-prices li {
     grid-template-columns: 1fr;
     gap: 36px;
     max-width: 390px;
+  }
+}
+@media (max-width: 395px) {
+  .world-switch :is(button, a) {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 4px 7px;
   }
 }
