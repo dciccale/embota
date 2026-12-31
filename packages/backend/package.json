@@ -23,6 +23,7 @@
   "scripts": {
     "stripe:sandbox": "bun scripts/configure-stripe.ts sandbox",
     "stripe:production": "bun scripts/configure-stripe.ts production",
+    "promo:code": "bun scripts/promo-code.ts",
     "dev": "convex dev",
     "lint": "biome check",
     "deploy": "convex deploy",
