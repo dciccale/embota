@@ -357,6 +357,7 @@ export const settle = internalMutation({
     sessionId: v.string(),
     paid: v.boolean(),
     cents: v.number(),
+    paidCents: v.optional(v.number()),
     currency: v.string(),
     orgId: v.string(),
     bookId: v.optional(v.string()),
@@ -367,6 +368,7 @@ export const settle = internalMutation({
     const order = await ctx.db.get("orders", a.orderId);
     if (order?.status !== "pending") return;
     const { workspaceId, actorId, bookId, plan } = order;
+    const paidCents = a.paidCents ?? a.cents;
     if (
       order.sessionId !== a.sessionId ||
       a.orgId !== workspaceId ||
@@ -374,7 +376,10 @@ export const settle = internalMutation({
       a.targetLanguage !== order.targetLanguage ||
       a.plan !== plan ||
       a.currency !== "eur" ||
-      a.cents !== order.cents
+      a.cents !== order.cents ||
+      !Number.isInteger(paidCents) ||
+      paidCents < 0 ||
+      paidCents > order.cents
     )
       throw Error("Checkout does not match order.");
     const account = await ctx.db.get("workspaceAccounts", workspaceId);
@@ -393,23 +398,33 @@ export const settle = internalMutation({
           reference: order._id,
           reason: "Redraw pack",
         });
-      if (a.paid && !account)
+      const refundNeeded = a.paid && !account && paidCents > 0;
+      if (refundNeeded)
         console.error("Refund needed: deleted buyer", { orderId: order._id });
       await ctx.db.patch("orders", order._id, {
-        status: !a.paid ? "expired" : account ? "paid" : "refund_due",
+        status: !a.paid
+          ? "expired"
+          : account
+            ? "paid"
+            : refundNeeded
+              ? "refund_due"
+              : "expired",
+        ...(a.paid ? { paidCents } : {}),
       });
       return;
     }
     if (!bookId) throw Error("Invalid book order.");
     const target = await ctx.db.get("books", bookId);
     if (!target || target.status === "deleting" || !account) {
-      if (a.paid)
+      const refundNeeded = a.paid && paidCents > 0;
+      if (refundNeeded)
         console.error("Refund needed: payment for a deleted book", {
           orderId: order._id,
           sessionId: a.sessionId,
         });
       await ctx.db.patch("orders", order._id, {
-        status: a.paid ? "refund_due" : "expired",
+        status: refundNeeded ? "refund_due" : "expired",
+        ...(a.paid ? { paidCents } : {}),
       });
       return;
     }
@@ -434,11 +449,16 @@ export const settle = internalMutation({
         !pages.length ||
         pages.some((p) => p.version?.tier !== "final")
       ) {
-        console.error("Refund needed: incomplete book for translation", {
-          orderId: order._id,
-          bookId,
+        const refundNeeded = paidCents > 0;
+        if (refundNeeded)
+          console.error("Refund needed: incomplete book for translation", {
+            orderId: order._id,
+            bookId,
+          });
+        await ctx.db.patch("orders", order._id, {
+          status: refundNeeded ? "refund_due" : "expired",
+          paidCents,
         });
-        await ctx.db.patch("orders", order._id, { status: "refund_due" });
         return;
       }
       const now = Date.now();
@@ -566,12 +586,14 @@ export const settle = internalMutation({
       await ctx.db.patch("books", newBookId, { activeWorkflowId });
       await ctx.db.patch("orders", order._id, {
         status: "paid",
+        paidCents,
         translatedBookId: newBookId,
       });
       return;
     }
     await ctx.db.patch("orders", order._id, {
       status: a.paid ? "paid" : "expired",
+      ...(a.paid ? { paidCents } : {}),
     });
     await ctx.db.patch("books", bookId, { pendingOrder: undefined });
     if (!a.paid) return;

@@ -1,7 +1,13 @@
 "use node";
 import { ConvexError, v } from "convex/values";
 import { isPack, type Offer } from "../catalog";
-import { checkoutMode, connect, findPrice, stripeConfig } from "../stripe";
+import {
+  checkoutAmounts,
+  checkoutMode,
+  connect,
+  findPrice,
+  stripeConfig,
+} from "../stripe";
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { appOrigin } from "./access";
@@ -78,6 +84,7 @@ export const open = action({
             button_color: "#cb4528",
           },
           line_items: [{ price, quantity: 1 }],
+          allow_promotion_codes: true,
           metadata,
           payment_intent_data: { metadata },
           integration_identifier: "embota_book_zqhalpve",
@@ -103,11 +110,13 @@ export const open = action({
     const session = order.sessionId
       ? await stripe.checkout.sessions.retrieve(order.sessionId)
       : await create();
+    const amounts = checkoutAmounts(session);
     if (
       session.livemode !== config.live ||
       session.metadata?.orderId !== order._id ||
       session.metadata?.targetLanguage !== order.targetLanguage ||
-      session.amount_total !== order.cents ||
+      !amounts ||
+      amounts.subtotal !== order.cents ||
       session.currency !== "eur"
     )
       throw Error("Invalid checkout.");
@@ -129,7 +138,8 @@ export const open = action({
         orderId: order._id,
         plan: order.plan,
         sessionId: session.id,
-        cents: order.cents,
+        cents: amounts.subtotal,
+        paidCents: amounts.total,
         currency: "eur",
         paid: false,
       });

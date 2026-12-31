@@ -209,6 +209,7 @@ export default defineSchema({
     translatedBookId: v.optional(v.id("books")),
     plan,
     cents: n,
+    paidCents: v.optional(n),
     status: v.union(
       v.literal("pending"),
       v.literal("paid"),

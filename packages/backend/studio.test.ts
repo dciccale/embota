@@ -1425,6 +1425,7 @@ describe("Book studio", () => {
               mode: "payment",
               payment_status: paid ? "paid" : "unpaid",
               client_reference_id: order._id,
+              amount_subtotal: 999,
               amount_total: 999,
               currency: "eur",
               livemode: mode,
@@ -1503,6 +1504,7 @@ describe("Book studio", () => {
       id: "cs_pack",
       livemode: false,
       metadata: input.metadata,
+      amount_subtotal: 99,
       amount_total: 99,
       currency: "eur",
       status: "open",
@@ -1525,6 +1527,7 @@ describe("Book studio", () => {
           mode: "payment",
           payment_status: "paid",
           client_reference_id: order._id,
+          amount_subtotal: 99,
           amount_total: 99,
           currency: "eur",
           livemode: false,
@@ -1549,6 +1552,221 @@ describe("Book studio", () => {
     expect((await owner.query(api.billing.options, {})).packBalance).toBe(5);
     expect(await t.run((ctx) => ctx.db.query("books").first())).toBeNull();
   });
+  test("promotion codes settle free and discounted orders and reject mismatched amounts", async () => {
+    const { owner, open, orders, t, flush } = checkout();
+    const bookId = await owner.mutation(api.books.create, brief);
+    await open(bookId);
+    expect(stripeApi.create.mock.lastCall?.[0]).toMatchObject({
+      allow_promotion_codes: true,
+    });
+    const [freeOrder] = await orders();
+    const freeMetadata = stripeApi.create.mock.lastCall?.[0].metadata;
+
+    // Reopening a session after a 100%-off promo code is applied still validates.
+    stripeApi.retrieve.mockResolvedValueOnce({
+      id: freeOrder.sessionId,
+      livemode: false,
+      metadata: freeMetadata,
+      amount_subtotal: 999,
+      amount_total: 0,
+      total_details: { amount_discount: 999 },
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/free-reopen",
+    });
+    expect(await open(bookId)).toBe("https://checkout.stripe.com/free-reopen");
+
+    const sign = (payload: string) =>
+      new Stripe("sk_test_offline").webhooks.generateTestHeaderString({
+        payload,
+        secret: "whsec_offline",
+      });
+    const send = (id: string, object: Record<string, unknown>) => {
+      const payload = JSON.stringify({
+        id,
+        type: "checkout.session.completed",
+        livemode: false,
+        object: "event",
+        created: Math.floor(Date.now() / 1000),
+        data: { object },
+      });
+      return t.fetch("/stripe/webhook", {
+        method: "POST",
+        headers: { "stripe-signature": sign(payload) },
+        body: payload,
+      });
+    };
+
+    // no_payment_required with a non-zero total must not settle.
+    expect(
+      (
+        await send("evt_bad_npr", {
+          id: freeOrder.sessionId,
+          object: "checkout.session",
+          mode: "payment",
+          payment_status: "no_payment_required",
+          client_reference_id: freeOrder._id,
+          amount_subtotal: 999,
+          amount_total: 500,
+          total_details: { amount_discount: 499 },
+          currency: "eur",
+          livemode: false,
+          metadata: freeMetadata,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await orders())[0].status).toBe("pending");
+
+    // Discounted total without matching total_details.amount_discount is rejected.
+    await expect(
+      send("evt_bad_discount", {
+        id: freeOrder.sessionId,
+        object: "checkout.session",
+        mode: "payment",
+        payment_status: "paid",
+        client_reference_id: freeOrder._id,
+        amount_subtotal: 999,
+        amount_total: 500,
+        total_details: { amount_discount: 0 },
+        currency: "eur",
+        livemode: false,
+        metadata: freeMetadata,
+      }),
+    ).resolves.toHaveProperty("status", 500);
+    expect((await orders())[0].status).toBe("pending");
+
+    // 100%-off promotion code settles once and starts generation.
+    for (let i = 0; i < 2; i++)
+      expect(
+        (
+          await send("evt_free_pro", {
+            id: freeOrder.sessionId,
+            object: "checkout.session",
+            mode: "payment",
+            payment_status: "no_payment_required",
+            client_reference_id: freeOrder._id,
+            amount_subtotal: 999,
+            amount_total: 0,
+            total_details: { amount_discount: 999 },
+            currency: "eur",
+            livemode: false,
+            metadata: freeMetadata,
+          })
+        ).status,
+      ).toBe(200);
+    await flush();
+    expect((await orders())[0]).toMatchObject({
+      status: "paid",
+      cents: 999,
+      paidCents: 0,
+    });
+    expect((await owner.query(api.books.get, { bookId }))?.book).toMatchObject({
+      edition: "pro",
+      redraws: 3,
+      status: "awaiting_character_approval",
+    });
+
+    // Partial promotion code settles a Plus book and records paidCents.
+    const plusBookId = await owner.mutation(api.books.create, {
+      ...brief,
+      targetPageCount: 10,
+    });
+    stripeApi.create.mockImplementationOnce(async (input) => ({
+      id: "cs_plus_promo",
+      livemode: false,
+      metadata: input.metadata,
+      amount_subtotal: offers.plus.cents,
+      amount_total: offers.plus.cents,
+      currency: "eur",
+      status: "open",
+      url: "https://checkout.stripe.com/plus-promo",
+    }));
+    await owner.action(api.checkout.open, {
+      bookId: plusBookId,
+      plan: "plus",
+    });
+    const plusOrder = (await orders()).at(-1);
+    const plusMetadata = stripeApi.create.mock.lastCall?.[0].metadata;
+    expect(
+      (
+        await send("evt_half_plus", {
+          id: plusOrder?.sessionId,
+          object: "checkout.session",
+          mode: "payment",
+          payment_status: "paid",
+          client_reference_id: plusOrder?._id,
+          amount_subtotal: 499,
+          amount_total: 249,
+          total_details: { amount_discount: 250 },
+          currency: "eur",
+          livemode: false,
+          metadata: plusMetadata,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await orders()).at(-1)).toMatchObject({
+      status: "paid",
+      cents: 499,
+      paidCents: 249,
+    });
+
+    // Canceling a session after a promo code was applied expires it cleanly.
+    const cancelBookId = await owner.mutation(api.books.create, brief);
+    await open(cancelBookId);
+    const cancelOrder = (await orders()).at(-1);
+    const cancelMetadata = stripeApi.create.mock.lastCall?.[0].metadata;
+    stripeApi.retrieve.mockResolvedValueOnce({
+      id: cancelOrder?.sessionId,
+      livemode: false,
+      metadata: cancelMetadata,
+      amount_subtotal: 999,
+      amount_total: 0,
+      total_details: { amount_discount: 999 },
+      currency: "eur",
+      status: "open",
+    });
+    expect(await open(cancelBookId, true)).toBeNull();
+    expect((await orders()).at(-1)?.status).toBe("expired");
+
+    // Out-of-range paidCents is rejected directly at settle.
+    const invalidBookId = await owner.mutation(api.books.create, brief);
+    await open(invalidBookId);
+    const invalidOrder = (await orders()).at(-1);
+    if (!invalidOrder?.sessionId) throw Error("Missing order");
+    for (const badPaidCents of [-1, 1000])
+      await expect(
+        t.mutation(internal.billing.settle, {
+          orderId: invalidOrder._id,
+          sessionId: invalidOrder.sessionId,
+          orgId: invalidOrder.workspaceId,
+          bookId: invalidBookId,
+          plan: "pro",
+          cents: 999,
+          paidCents: badPaidCents,
+          currency: "eur",
+          paid: true,
+        }),
+      ).rejects.toThrow("Checkout does not match order.");
+
+    // A €0 settlement arriving after account deletion expires without refund_due.
+    stripeApi.retrieve.mockResolvedValue({ status: "open" });
+    await t.mutation(internal.workspaces.deleteAccount, { userId: "user_ana" });
+    await t.mutation(internal.billing.settle, {
+      orderId: invalidOrder._id,
+      sessionId: invalidOrder.sessionId,
+      orgId: invalidOrder.workspaceId,
+      bookId: invalidBookId,
+      plan: "pro",
+      cents: 999,
+      paidCents: 0,
+      currency: "eur",
+      paid: true,
+    });
+    expect((await orders()).at(-1)).toMatchObject({
+      status: "expired",
+      paidCents: 0,
+    });
+  });
   function checkout() {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_offline");
     vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_offline");
@@ -1559,6 +1777,7 @@ describe("Book studio", () => {
       id: "cs_" + input.client_reference_id,
       livemode: false,
       metadata: input.metadata,
+      amount_subtotal: 999,
       amount_total: 999,
       currency: "eur",
       status: "open",
@@ -1697,6 +1916,7 @@ describe("Book studio", () => {
         id,
         livemode: false,
         metadata: { orderId: order?._id },
+        amount_subtotal: 999,
         amount_total: 999,
         currency: "eur",
         status: "open",
@@ -3884,6 +4104,7 @@ describe("Book studio", () => {
         id: "cs_lang_en",
         livemode: false,
         metadata: input.metadata,
+        amount_subtotal: offers.language.cents,
         amount_total: offers.language.cents,
         currency: "eur",
         status: "open",
@@ -3953,6 +4174,7 @@ describe("Book studio", () => {
             mode: "payment",
             payment_status: "paid",
             client_reference_id: metadata.orderId,
+            amount_subtotal: offers.language.cents,
             amount_total: offers.language.cents,
             currency: "eur",
             livemode: false,
@@ -4105,6 +4327,7 @@ describe("Book studio", () => {
       id: "cs_lang_cancel",
       livemode: false,
       metadata: input.metadata,
+      amount_subtotal: offers.language.cents,
       amount_total: offers.language.cents,
       currency: "eur",
       status: "open",
@@ -4114,6 +4337,7 @@ describe("Book studio", () => {
       id: "cs_lang_cancel",
       livemode: false,
       metadata: stripeApi.create.mock.lastCall?.[0].metadata,
+      amount_subtotal: offers.language.cents,
       amount_total: offers.language.cents,
       currency: "eur",
       status: "open",

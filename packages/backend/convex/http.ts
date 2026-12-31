@@ -3,7 +3,7 @@ import { httpRouter } from "convex/server";
 import { Webhook } from "svix";
 import { z } from "zod";
 import { isOffer } from "../catalog";
-import { stripeConfig } from "../stripe";
+import { checkoutAmounts, sessionPaid, stripeConfig } from "../stripe";
 import { components, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
@@ -44,14 +44,16 @@ registerRoutes(http, components.stripe, {
         const failed =
           event.type === "checkout.session.expired" ||
           event.type === "checkout.session.async_payment_failed";
-        if (!failed && s.payment_status !== "paid") return;
+        if (!failed && !sessionPaid(s)) return;
         const plan = m.plan;
         if (!plan || !isOffer(plan)) throw Error("Invalid offer");
+        const amounts = checkoutAmounts(s);
         await ctx.runMutation(internal.billing.settle, {
           orderId: m.orderId as Id<"orders">,
           sessionId: s.id,
           paid: !failed,
-          cents: s.amount_total ?? -1,
+          cents: amounts?.subtotal ?? -1,
+          paidCents: amounts?.total ?? -1,
           currency: s.currency ?? "",
           orgId: m.orgId,
           bookId: m.bookId,

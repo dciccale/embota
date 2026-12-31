@@ -78,6 +78,40 @@ export function stripeMetadata(plan: Offer): Record<string, string> {
   };
 }
 
+export function checkoutAmounts(session: {
+  amount_subtotal?: number | null;
+  amount_total?: number | null;
+  total_details?: { amount_discount?: number | null } | null;
+}) {
+  const subtotal = session.amount_subtotal;
+  const total = session.amount_total;
+  const discount = session.total_details?.amount_discount ?? 0;
+  if (
+    typeof subtotal !== "number" ||
+    !Number.isInteger(subtotal) ||
+    typeof total !== "number" ||
+    !Number.isInteger(total) ||
+    !Number.isInteger(discount) ||
+    discount < 0 ||
+    total < 0 ||
+    total > subtotal ||
+    Math.max(0, subtotal - discount) !== total
+  )
+    return null;
+  return { subtotal, total };
+}
+
+export function sessionPaid(session: {
+  payment_status: string;
+  amount_total?: number | null;
+}) {
+  return (
+    session.payment_status === "paid" ||
+    (session.payment_status === "no_payment_required" &&
+      session.amount_total === 0)
+  );
+}
+
 export async function findPrice(
   stripe: Stripe,
   plan: Offer,

@@ -74,6 +74,8 @@ For production, set `APP_ORIGIN`, `STRIPE_ACCOUNT_ID` and a restricted live `STR
 
 Verify model access, private storage, the prices, and webhook delivery before setting `STRIPE_LIVE_ENABLED=true` in Convex production. Clear that flag to stop new checkouts. Signed Stripe events can still settle existing orders. When generation credentials are missing, users can save drafts without using a free preview.
 
+Checkout enables Stripe promotion codes (`allow_promotion_codes: true`). Manage coupons and promotion codes in the Stripe Dashboard. To accept 100%-off codes, enable zero-cost orders in Stripe Dashboard under Settings → Checkout and Payment Links. Embota checks `amount_subtotal` against the catalog price, accepts `payment_status: "no_payment_required"` only when `amount_total === 0`, and stores the charged amount in `orders.paidCents`.
+
 Finish or cancel an open checkout before you delete its book or close its workspace. If Clerk deletes an account during checkout, Embota expires the Stripe session. If the payment completes first, the order gets the status `refund_due` and the log shows `Refund needed`. Refund these orders in Stripe.
 
 A job checks for unfinished book deletions every ten minutes and restarts them.
