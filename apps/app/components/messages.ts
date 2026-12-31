@@ -186,9 +186,8 @@ const spanish = {
   "Includes a print-shop PDF.": "Incluye un PDF para imprenta.",
   "Additional redraws": "Redibujos adicionales",
   "Redraw packs": "Packs de redibujos",
-  "Redraws from packs": "Redibujos de tus packs",
-  "Only you can use these redraws, on any paid book you can edit. They never expire. We use the book’s redraws first.":
-    "Solo tú puedes usar estos redibujos en los cuentos de pago que puedas editar. No caducan. Primero se usan los que incluye el cuento.",
+  "Use them to change a page illustration, the cover or the character sheet. They never expire, and text edits are always free.":
+    "Sirven para cambiar la ilustración de una página, la portada o la ficha de personajes. No caducan y editar el texto es siempre gratis.",
   "One payment. Tax included. No subscription.":
     "Pago único. Impuestos incluidos. Sin suscripción.",
   "No redraws left for this book.": "No te quedan redibujos para este cuento.",

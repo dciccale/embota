@@ -389,12 +389,12 @@ export function PackShop({ disabled = false }: { disabled?: boolean }) {
         </div>
         <p>
           <strong>
-            {t("Redraws from packs")} · {options.packBalance}
+            {t("Additional redraws")}: {options.packBalance}
           </strong>
         </p>
         <p>
           {t(
-            "Only you can use these redraws, on any paid book you can edit. They never expire. We use the book’s redraws first.",
+            "Use them to change a page illustration, the cover or the character sheet. They never expire, and text edits are always free.",
           )}
         </p>
         {packs.map((plan) => (
