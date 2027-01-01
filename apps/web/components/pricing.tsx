@@ -1,4 +1,5 @@
 import {
+  minPages,
   type Offer,
   offers,
   packs,
@@ -83,7 +84,7 @@ export function Pricing({ lang }: { lang: Locale }) {
               : "To give as a gift and keep forever.",
         items: es
           ? [
-              `Portada y hasta ${plan.pages} páginas ilustradas`,
+              `Portada y de ${minPages} a ${plan.pages} páginas ilustradas`,
               "Revisa los personajes y el guion gráfico",
               `${plan.redraws} redibujos incluidos`,
               plan.print
@@ -91,7 +92,7 @@ export function Pricing({ lang }: { lang: Locale }) {
                 : "PDF para leer e imprimir en casa",
             ]
           : [
-              `Cover and up to ${plan.pages} illustrated pages`,
+              `Cover and ${minPages} to ${plan.pages} illustrated pages`,
               "Review the characters and storyboard",
               `${plan.redraws} redraws included`,
               plan.print

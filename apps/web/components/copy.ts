@@ -1,4 +1,4 @@
-import { offers, price } from "@embota/backend/catalog";
+import { minPages, offers, price } from "@embota/backend/catalog";
 
 const en = {
   meta: {
@@ -108,7 +108,7 @@ const en = {
     ],
     [
       "How much does a book cost?",
-      `One payment per book. No subscription. Mini costs ${price("mini")} for ${offers.mini.pages} pages. Plus costs ${price("plus")} for up to ${offers.plus.pages} pages. Pro costs ${price("pro")} for up to ${offers.pro.pages} pages. All prices include the cover and tax.`,
+      `One payment per book. No subscription. Mini costs ${price("mini")} for ${offers.mini.pages} pages. Plus costs ${price("plus")} for ${minPages} to ${offers.plus.pages} pages. Pro costs ${price("pro")} for ${minPages} to ${offers.pro.pages} pages. All prices include the cover and tax.`,
     ],
     [
       "How does Mini work?",
@@ -240,7 +240,7 @@ const es: typeof en = {
     ],
     [
       "¿Cuánto cuesta un cuento?",
-      `Un pago por cuento. Sin suscripción. Mini cuesta ${price("mini", "es")} e incluye ${offers.mini.pages} páginas. Plus cuesta ${price("plus", "es")} e incluye hasta ${offers.plus.pages} páginas. Pro cuesta ${price("pro", "es")} e incluye hasta ${offers.pro.pages} páginas. Todos los precios incluyen la portada y los impuestos.`,
+      `Un pago por cuento. Sin suscripción. Mini cuesta ${price("mini", "es")} e incluye ${offers.mini.pages} páginas. Plus cuesta ${price("plus", "es")} e incluye de ${minPages} a ${offers.plus.pages} páginas. Pro cuesta ${price("pro", "es")} e incluye de ${minPages} a ${offers.pro.pages} páginas. Todos los precios incluyen la portada y los impuestos.`,
     ],
     [
       "¿Cómo funciona Mini?",
